@@ -1878,6 +1878,7 @@ function fmtQty(it){
   if(it.amt!=null) return fmtNum(it.amt)+it.unit+(it.text?" + "+it.text:"");
   return it.text||"";
 }
+const SPOON_TSP={"큰술":3,"작은술":1};
 function addToCart(lines,from){
   const cart=loadCart();
   (lines||[]).forEach(l=>{
@@ -1886,6 +1887,11 @@ function addToCart(lines,from){
     let it=cart.find(x=>x.name===name);
     if(!it){ it={name,amt:q.amt,unit:q.unit,from:[]}; if(q.text) it.text=q.text; cart.push(it); }
     else if(q.amt!=null && it.amt!=null && it.unit===q.unit){ it.amt=Math.round((it.amt+q.amt)*100)/100; }
+    else if(q.amt!=null && it.amt!=null && !it.text && SPOON_TSP[it.unit] && SPOON_TSP[q.unit]){
+      /* 큰술+작은술: 큰술로 합친다(1큰술=3작은술). 장보기용이라 0.5큰술 단위로 넉넉하게 올림 */
+      const tbsp=(it.amt*SPOON_TSP[it.unit]+q.amt*SPOON_TSP[q.unit])/3;
+      it.amt=Math.ceil(Math.round(tbsp*1000)/1000*2)/2; it.unit="큰술";
+    }
     else {
       const add=q.amt!=null?fmtNum(q.amt)+q.unit:q.text;
       if(add){ if(it.amt==null && !it.text && q.amt!=null){ it.amt=q.amt; it.unit=q.unit; } else it.text=it.text?it.text+" + "+add:add; }
@@ -2547,6 +2553,15 @@ function stepMentions(t,n){
   }
   return false;
 }
+/* 아이가 안 먹었을 때 추천 요리 3개: 아이가 잘 먹은 요리 먼저, 안 먹은 요리는 빼고, 나머지는 쉬운 요리 위주로 매번 섞어서 */
+function kidAltDishes(name){
+  const log=loadKidLog(), shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+  const pool=allDishes().filter(d=>d.kid&&d.name!==name&&!(log[d.name]&&log[d.name].no>0&&!(log[d.name].good>0)));
+  const liked=shuffle(pool.filter(d=>log[d.name]&&log[d.name].good>0));
+  const rest=pool.filter(d=>!liked.includes(d)), lv=d=>d.easy?1:2;
+  const easy=shuffle(rest.filter(d=>lv(d)<=1)), more=shuffle(rest.filter(d=>lv(d)>1));
+  return liked.concat(easy,more).slice(0,3);
+}
 function endCookMode(){ stopCookTimer(); cookWake(false); _cook=null; }
 function startCookMode(styleId,dish,serv,onBack){
   const steps=dishSteps(dish).steps; if(!steps.length) return;
@@ -2595,10 +2610,10 @@ function startCookMode(styleId,dish,serv,onBack){
       `<div class="cook-bar"><i style="width:${Math.round((c.i+1)/steps.length*100)}%"></i></div>`+
       `<p class="cook-step">${esc(t)}</p>`+seasHtml(c.i)+
       (sec?`<button class="cook-timer${c.tid?" on":""}" data-ck="timer">${c.tid?`⏸ ${fmtClock(c.left)} 남음`:c.left>0&&c.left<sec?`▶ 이어서 (${fmtClock(c.left)})`:`⏱ ${fmtClock(sec)} 타이머 시작`}</button>`:"")+
-      `<div class="cook-nav"><button data-ck="prev"${c.i?"":" disabled"}>◀ 이전</button><button class="primary" data-ck="next">${c.i===steps.length-1?"다 했어요! 맛보기 ▶":"다음 ▶"}</button></div></div>`;
+      `<div class="cook-nav"><button data-ck="prev">${c.i?"◀ 이전":"◀ 준비"}</button><button class="primary" data-ck="next">${c.i===steps.length-1?"다 했어요! 맛보기 ▶":"다음 ▶"}</button></div></div>`;
   };
   const kidNoHtml=()=>{
-    const h=dish.home, others=allDishes().filter(d=>d.kid&&d.name!==dish.name).slice(0,3);
+    const h=dish.home, others=kidAltDishes(dish.name);
     return `<p class="cook-kid-msg">속상하셨죠. 아이가 안 먹는 건 요리 실력 탓이 아니에요. 아이 입맛은 같은 음식을 여러 번 만나야 열려요. 다음엔 이렇게 해 볼까요?</p>`+
       (h&&h.kidTip?`<div class="howto-kid"><b>👶 아이랑 먹는다면</b>${esc(h.kidTip)}</div>`:"")+
       fixHtml(weight,"kid_reject")+
@@ -2630,7 +2645,7 @@ function startCookMode(styleId,dish,serv,onBack){
     const k=b.dataset.ck;
     if(k==="prepdone"){ if(prepLines.every((_,j)=>c.prep[j])) go(0); }
     else if(k==="next"){ if(c.i<steps.length-1) go(c.i+1); else { stopCookTimer(); c.done=true; draw(); } }
-    else if(k==="prev"&&c.i>0) go(c.i-1);
+    else if(k==="prev") go(c.i-1); // 1단계에서 누르면 준비 체크로(체크한 것은 그대로)
     else if(k==="back"){ c.done=false; draw(); }
     else if(k==="timer"){
       if(c.tid){ stopCookTimer(); draw(); return; }

@@ -115,3 +115,18 @@ test("깨진 냉장고 저장값(비배열)이어도 오류 없이 로드된다"
   assert.deepStrictEqual(await page.evaluate(() => (localStorage.setItem("et_fridge", '"x"'), loadFridge())), []);
   assert.deepStrictEqual(page.__errors, []);
 }));
+
+test("큰술과 작은술은 큰술로 합친다 (1큰술 = 3작은술, 장보기용이라 0.5큰술 단위로 올림)", () => withApp({}, async page => {
+  const r = await page.evaluate(() => {
+    addToCart([{ name: "간장", qty: "2큰술" }], "a");
+    addToCart([{ name: "간장", qty: "1작은술" }], "b");
+    addToCart([{ name: "설탕", qty: "1작은술" }], "a");
+    addToCart([{ name: "설탕", qty: "1큰술" }], "b");
+    addToCart([{ name: "참기름", qty: "3작은술" }], "a");
+    addToCart([{ name: "참기름", qty: "1큰술" }], "b");
+    addToCart([{ name: "소금", qty: "1작은술" }], "a");
+    addToCart([{ name: "소금", qty: "2작은술" }], "b");
+    return cartView().buy.map(fmtQty);
+  });
+  assert.deepStrictEqual(r, ["2.5큰술", "1.5큰술", "2큰술", "3작은술"]);
+}));
