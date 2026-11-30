@@ -210,3 +210,37 @@ test("더보기 화면(요리 레시피)에서 연 요리 모드도 뒤로가기
   await page.waitForTimeout(100);
   assert.ok(await page.evaluate(() => $("view-more").classList.contains("active")));
 }));
+
+test("1단계에서 ◀ 준비 를 누르면 준비 체크로 돌아가고, 체크한 것은 그대로다", () => withApp(async page => {
+  await startCook(page, "된장찌개");
+  await passPrep(page);
+  const prev = page.locator('#dishSheet [data-ck="prev"]');
+  assert.strictEqual(await prev.isDisabled(), false);
+  assert.ok((await prev.innerText()).includes("준비"));
+  await prev.click();
+  assert.ok((await page.innerText("#dishSheet")).includes("불 켜기 전에"));
+  const boxes = await page.locator("#dishSheet .cook-prep input").all();
+  for (const b of boxes) assert.strictEqual(await b.isChecked(), true);
+  assert.strictEqual(await page.locator('#dishSheet [data-ck="prepdone"]').isDisabled(), false);
+}));
+
+test("😢 뒤 추천 요리: 아이가 안 먹은 요리는 빼고, 잘 먹은 요리를 먼저, 지금 요리는 빼고 3개", () => withApp(async page => {
+  const r = await page.evaluate(() => {
+    const kids = allDishes().filter(d => d.kid).map(d => d.name);
+    logKid(kids[1], "no"); logKid(kids[2], "no"); logKid(kids[3], "no");
+    logKid(kids[10], "good");
+    return { kids, alt: kidAltDishes(kids[0]).map(d => d.name) };
+  });
+  assert.strictEqual(r.alt.length, 3);
+  assert.strictEqual(r.alt[0], r.kids[10]);
+  for (const n of [r.kids[0], r.kids[1], r.kids[2], r.kids[3]]) assert.ok(!r.alt.includes(n), r.alt.join(","));
+  assert.strictEqual(new Set(r.alt).size, 3);
+}));
+
+test("😢 뒤 추천 요리는 늘 같은 3개가 아니다 (여러 번 뽑으면 바뀐다)", () => withApp(async page => {
+  const seen = await page.evaluate(() => {
+    const s = new Set(); for (let i = 0; i < 20; i++) s.add(kidAltDishes("된장찌개").map(d => d.name).join(","));
+    return s.size;
+  });
+  assert.ok(seen > 1, String(seen));
+}));

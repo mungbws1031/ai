@@ -90,7 +90,7 @@ test("요리 모드: 한 단계씩 넘기고, 타이머가 끝나면 알리고, 
   await page.click("#dishSheet .dish-cook");
   await passPrep(page);
   assert.ok((await page.innerText("#dishSheet .cook-prog")).includes("1 / 5"));
-  assert.ok(await page.isDisabled('#dishSheet [data-ck="prev"]'));
+  assert.strictEqual(await page.innerText('#dishSheet [data-ck="prev"]'), "◀ 준비"); // 1단계의 ◀ 는 준비 체크로 돌아간다
   // 1단계 "5분 불리고" → 타이머 버튼
   assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("5:00"));
   await page.click('#dishSheet [data-ck="next"]');
