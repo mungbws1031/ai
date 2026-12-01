@@ -18,7 +18,7 @@
     { k: 'pitch', name: '보고·어필', hint: '가시성 ↑ · 동료는 "나대네"' },
     { k: 'boss', name: '상사 관리', hint: '상사 호감 ↑' },
     { k: 'peers', name: '동료와 밥·커피', hint: '동료 호감 ↑' },
-    { k: 'intel', name: '정보 수집', hint: '소문을 듣는다 · 뒷말 수위가 보인다' },
+    { k: 'intel', name: '정보 수집', hint: '다음 주 사건 미리 보기 · 팽 위험이 정확해진다' },
     { k: 'rest', name: '휴식', hint: '체력 ↑' },
     { k: 'recruit', name: '사람 챙기기', hint: '한 사람 호감 크게 ↑ · 내 사람 제안' },
   ];
@@ -149,11 +149,14 @@
     const saved = S.loadGame();
     const meta = S.loadMeta();
     const cont = saved && !saved.ending;
+    const ended = saved && saved.ending;
     let h = '<h1 class="title" tabindex="-1">팽 당하지 <span class="p">마</span></h1>'
       + '<p class="lede">맡은 일만 열심히 했는데, 공은 남이 가져갔다. 이번엔 다르게 해 본다.</p>';
     if (cont) {
       h += '<button class="btn primary" data-act="continue">이어 하기 · ' + esc(RANKS[saved.rank]) + ' ' + esc(seasonLabel(saved)) + '</button>'
         + '<p class="small muted center" style="margin-top:8px">새로 시작하면 이어 하던 판은 지워져요.</p>';
+    } else if (ended) {
+      h += '<button class="btn" data-act="continue">지난 판 결말 보기 · ' + esc((ENDINGS[saved.ending] || ENDINGS.paeng).name) + ' 엔딩</button>';
     }
     h += '<label class="field" for="nm">내 이름</label>'
       + '<input class="input" id="nm" data-fk="nm" maxlength="8" autocomplete="off" placeholder="예: 정민" value="' + esc(ui.name) + '">'
@@ -191,7 +194,7 @@
       + stat('동료 평판', signed(r0(peerAvg(s))), midBar(peerAvg(s)))
       + '</div><p class="formula">인정 성과 <b>' + r0(recog) + '</b> = 실제 성과 ' + r0(s.perf) + ' × 가시성 ' + r0(s.vis * 100) + '%'
       + (pwMin ? '<br>다음 승진엔 세력 ' + pwMin + ' 이상이 필요하다' : '') + gossipLine(s) + '</p>'
-      + '<div class="risk' + (s.paengRisk < 40 ? ' calm' : '') + '"><span class="lbl">팽 위험 ' + r0(s.paengRisk) + '</span>' + bar(s.paengRisk, 100)
+      + riskGauge(S.riskView(s))
       + '</div></div>';
     // 월~금
     const fill = [];
@@ -224,6 +227,13 @@
     h += '<div class="dock"><p class="why" aria-live="polite">' + (left > 0 ? left + '칸을 더 채워야 확정할 수 있어요' : needTarget ? '챙길 사람을 골라 주세요' : '')
       + '</p><button class="btn primary" data-act="confirm" data-fk="confirm"' + (ready ? '' : ' disabled') + '>이번 주 확정</button></div>';
     return h;
+  }
+  // 정보 수집을 최근에 했으면 정확한 값, 아니면 범위(흐린 구간)로
+  function riskGauge(rv) {
+    const calm = rv.hi < 40 ? ' calm' : '';
+    if (rv.exact) return '<div class="risk' + calm + '"><span class="lbl">팽 위험 ' + r0(rv.lo) + '</span>' + bar(rv.lo, 100) + '</div>';
+    return '<div class="risk' + calm + '"><span class="lbl">팽 위험 ' + rv.lo + '~' + rv.hi + '</span><div class="bar band" aria-hidden="true"><i style="left:' + rv.lo + '%;width:' + (rv.hi - rv.lo) + '%"></i></div></div>'
+      + '<p class="small muted" style="margin-top:4px">정확한 값은 정보 수집을 해야 보인다</p>';
   }
   function stat(label, val, barHtml) {
     return '<div class="stat"><div class="lb"><span>' + label + '</span><b>' + val + '</b></div>' + barHtml + '</div>';
@@ -318,8 +328,10 @@
     const c = ui.card, ch = c.choices[ui.choice], st = ui.state;
     let h = '<p class="kicker">' + esc(seasonLabel(ui.mid)) + ' · 결과</p><h1 class="sr" tabindex="-1">결과</h1>'
       + '<p class="picked">' + esc(ch.label) + '</p>';
+    const planChips = planDelta(ui.pre, ui.mid);
+    if (planChips.length) h += '<div class="sec"><h3>이번 주 계획으로</h3><div class="chips">' + planChips.join('') + '</div></div>';
     const chips = fxChips(ch.fx);
-    h += '<div class="sec"><h3>바로 생긴 일</h3>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '<p class="muted small">겉으로는 아무 일도 없었다.</p>') + '</div>';
+    h += '<div class="sec"><h3>선택으로 생긴 일</h3>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '<p class="muted small">겉으로는 아무 일도 없었다.</p>') + '</div>';
     if (c.id === 'betray' && st.lastBetrayer) {
       const nm = BY[st.lastBetrayer].name;
       h += '<div class="sec"><p class="note">' + josa(nm, '은', '는') + ' 이제 ' + SIDE[st.npcs[st.lastBetrayer].side] + '이다.</p></div>';
@@ -333,11 +345,33 @@
     }
     const hist = ch.history && HIST.find(function (x) { return x.id === ch.history; });
     if (hist) h += postit(hist);
+    if (st.nextCard && !st.ending) {
+      const nc = window.PaengEvents.EVENTS.find(function (x) { return x.id === st.nextCard; });
+      if (nc) h += '<div class="sec"><h3>다음 주 예고</h3><div class="notice preview"><span class="tag">정보 수집으로 들은 얘기</span><p>' + esc(firstLine(cardText(nc, st))) + '</p></div></div>';
+    }
     let next = '다음 주 계획하기';
     if (ui.evaluated) next = '인사철 결과 보기';
     else if (st.ending) next = '결말 보기';
     h += '<div class="dock"><button class="btn primary" data-act="next" data-fk="next">' + next + '</button></div>';
     return h;
+  }
+  // 예고는 첫 문장만(너무 짧으면 한 문장 더): 내용은 알려 주되 대사는 아껴 둔다
+  function firstLine(t) {
+    const parts = t.match(/[^.!?…]+[.!?…]+["']?(\s|$)|[^.!?…]+$/g) || [t];
+    let out = '';
+    for (const p of parts) { out += p; if (out.trim().length >= 15) break; }
+    out = out.trim();
+    return (out.split('"').length % 2 === 0) ? out + '"' : out; // 따옴표가 열린 채 끝나면 닫는다
+  }
+  // 계획(5칸)만으로 바뀐 수치: beginWeek 전(pre)과 후(mid)
+  function planDelta(pre, mid) {
+    if (!pre || !mid) return [];
+    const out = [];
+    const add = function (label, v) { if (v) out.push('<span class="chip ' + (v > 0 ? 'up' : 'down') + '">' + label + ' ' + signed(v) + '</span>'); };
+    add('체력', r0(mid.hp - pre.hp)); add('실제 성과', r0(mid.perf - pre.perf)); add('가시성', r0((mid.vis - pre.vis) * 100));
+    const b = bossOf(mid);
+    add(BY[b].name + ' 호감', r0(mid.npcs[b].like - pre.npcs[b].like));
+    return out;
   }
   function postit(hist, rot) {
     return '<aside class="postit' + (rot ? ' r' : '') + '" aria-label="역사에서도 이랬다"><span class="who">역사에서도 이랬다 — ' + esc(hist.who) + '</span>' + esc(hist.line) + '</aside>';
@@ -515,10 +549,8 @@
     ui.evaluated = mid.week === S.WEEKS && (after.reports || []).length > (mid.reports || []).length;
     ui.state = after;
     if (after.name == null) after.name = mid.name;
-    // 이번 주 고른 대상이 더는 챙길 수 없으면 비운다
-    if (ui.target && S.NO_RECRUIT.indexOf(ui.target) >= 0) ui.target = null;
     save();
-    if (after.ending) recordMeta(); else if (ui.evaluated) recordMeta();
+    if (after.ending || ui.evaluated) recordMeta();
     go('result');
   }
   function finishGame() {
@@ -534,6 +566,7 @@
     const s = S.retrySeason(ui.state);
     if (!s) return;
     if (!s.name) s.name = ui.state.name;
+    s.seenReport = s.lastReport ? s.lastReport.season : null; // 되돌아간 시즌의 지난 성적표는 이미 봤다
     ui.state = s; ui.alloc = zero(); ui.quitArm = false;
     save();
     go('plan');
@@ -550,7 +583,9 @@
       ui.state = s; ui.alloc = zero(); ui.target = null;
       const last = s.log.filter(function (e) { return e.alloc; }).pop();
       if (last) { S.KEYS.forEach(function (x) { ui.alloc[x] = last.alloc[x] || 0; }); ui.target = last.alloc.target || null; }
-      return go('plan');
+      // 인사철 화면을 보기 전에 닫았으면 그 화면부터, 끝난 판이면 결말부터
+      if (s.lastReport && s.seenReport !== s.lastReport.season) return go('review');
+      return go(s.ending ? 'ending' : 'plan');
     }
     if (act === 'inc' || act === 'dec') {
       if (act === 'inc' && sumAlloc(ui.alloc) >= S.SLOTS) return;
@@ -573,7 +608,10 @@
     if (act === 'confirm') return confirmWeek();
     if (act === 'choose') return choose(+b.getAttribute('data-i'));
     if (act === 'next') return afterResult();
-    if (act === 'after-review') return ui.state.ending ? finishGame() : go('plan');
+    if (act === 'after-review') {
+      ui.state.seenReport = ui.state.lastReport.season;
+      return ui.state.ending ? finishGame() : (save(), go('plan'));
+    }
     if (act === 'quit') {
       if (!ui.quitArm) { ui.quitArm = true; return render(); }
       ui.state = S.quit(ui.state); ui.quitArm = false;

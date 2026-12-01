@@ -700,5 +700,51 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('핵심 5명은 svg·lan 필드를 가짐', S.CORE.every(id => { const n = NP.find(x => x.id === id); return n && /<ellipse/.test(n.svg) && /^#[0-9a-f]{6}$/i.test(n.lan); }));
 }
 
+// 리뷰 수정 1: 정보 수집 → 다음 사건 미리 보기, 팽 위험 범위 표시
+{
+  const step = (st, al, i) => { const b = S.beginWeek(st, al); return b.card ? { s: S.finishWeek(b.state, b.card.id, i || 0), card: b.card } : { s: b.state, card: null }; };
+  const intelA = A({ work: 2, pitch: 1, boss: 1, intel: 1 }), plainA = A({ work: 2, pitch: 1, boss: 1, rest: 1 });
+  let hits = 0, tries = 0, noneWithout = true, deterministic = true;
+  for (let seed = 1; seed <= 40; seed++) {
+    let st = S.newGame(seed, 'appeal');
+    for (let w = 0; w < 10 && !st.ending; w++) {
+      const r = step(st, w % 2 ? intelA : plainA);
+      if (r.s.ending) break;
+      if (w % 2) {
+        const again = step(st, intelA);
+        if (JSON.stringify(again.s) !== JSON.stringify(r.s)) deterministic = false;
+        if (r.s.nextCard) {
+          tries++;
+          const nb = S.beginWeek(r.s, plainA);
+          if (nb.card && nb.card.id === r.s.nextCard && !('nextCard' in nb.state)) hits++;
+        }
+      } else if ('nextCard' in r.s) noneWithout = false;
+      st = r.s;
+    }
+  }
+  ok('intel 주 → 다음 주 beginWeek 카드 === 미리 본 카드(nextCard는 비워짐)', tries > 20 && hits === tries, `${hits}/${tries}`);
+  ok('intel 없는 주 → nextCard 없음', noneWithout);
+  ok('미리 보기도 결정적', deterministic);
+  // 강제 폭로가 예고보다 우선
+  const pv = Object.assign(S.newGame(4, 'ally'), { nextCard: 'any_meeting', gossip: 80 });
+  ok('강제 expose가 예고(nextCard)를 이긴다', S.beginWeek(pv, A({ rest: 5 })).card.id === 'expose');
+  const pv2 = Object.assign(S.newGame(4, 'ally'), { nextCard: 'any_meeting' });
+  ok('예고 카드가 그대로 나온다', S.beginWeek(pv2, A({ rest: 5 })).card.id === 'any_meeting');
+  // advance도 같은 규칙(두 단계 ≡ advance)
+  let a1 = S.newGame(21, 'network'), a2 = S.newGame(21, 'network'), eq = true;
+  for (let i = 0; i < 18 && !a1.ending; i++) { const al = i % 3 ? plainA : intelA; a1 = S.advance(a1, al, () => 0); a2 = step(a2, al).s; if (JSON.stringify(a1) !== JSON.stringify(a2)) { eq = false; break; } }
+  ok('intel 포함 advance ≡ beginWeek+finishWeek', eq);
+  // riskView
+  const g0 = Object.assign(S.newGame(1, 'ally'), { paengRisk: 43 });
+  const band = S.riskView(g0);
+  ok('정보 수집 없으면 범위(±15, 5 단위)', !band.exact && band.lo === 30 && band.hi === 60, JSON.stringify(band));
+  ok('범위는 0..100 안', (() => { const v = S.riskView(Object.assign(S.newGame(1, 'ally'), { paengRisk: 3 })); return v.lo === 0 && v.hi === 20; })());
+  const withIntel = Object.assign(S.planWeek(S.newGame(1, 'ally'), intelA), { paengRisk: 43 });
+  ok('최근 2주 안 정보 수집 → 정확', S.riskView(withIntel).exact && S.riskView(withIntel).lo === 43);
+  const later2 = Object.assign(S.planWeek(S.planWeek(withIntel, plainA), plainA), { paengRisk: 43 });
+  ok('정보 수집이 2주 넘게 지나면 다시 범위', !S.riskView(later2).exact);
+  ok('riskView는 state를 바꾸지 않음', (() => { const j = JSON.stringify(g0); S.riskView(g0); return JSON.stringify(g0) === j; })());
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

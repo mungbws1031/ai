@@ -449,7 +449,15 @@
     const s = planWeek(state, alloc);
     s.week = wk;
     if (s.hp <= 0) { s.ending = 'burnout'; return { state: s, card: null }; }
-    return { state: s, card: drawEvent(s, deck) };
+    // 정보 수집으로 미리 본 카드(nextCard)가 있으면 그 카드. 단, 강제 카드(폭로·배신)가 우선이다.
+    const preview = s.nextCard;
+    delete s.nextCard;
+    let card = drawEvent(s, deck);
+    if (preview && !SPECIAL_EVENTS.includes(card.id)) {
+      const pc = (deck || EVENTS).find(c => c.id === preview) || EVENTS.find(c => c.id === preview);
+      if (pc) card = pc;
+    }
+    return { state: s, card };
   }
   // finishWeek: beginWeek가 준 state에 선택을 적용하고, 지연 효과·(6주차면) 인사철 평가·달력 넘김까지 한다.
   function finishWeek(state, cardId, choiceIdx, deck) {
@@ -458,9 +466,32 @@
     s = tickPending(s);
     if (s.ending) return s;
     if (s.hp <= 0) { s.ending = 'burnout'; return s; } // 사건·지연 효과로 쓰러진 경우
-    if (wk >= WEEKS) return evaluate(s);
-    s.week = wk + 1;
+    if (wk >= WEEKS) s = evaluate(s);
+    else s.week = wk + 1;
+    return withPreview(s, deck);
+  }
+
+  // 이번 주에 정보 수집(intel ≥ 1)을 했으면 다음 주 카드를 지금 뽑아 nextCard(id)에 둔다("다음 사건 미리 보기").
+  // 강제 카드(폭로·배신)는 미리 볼 수 없다. drawEvent는 state를 바꾸지 않으므로 결정성은 그대로다.
+  function withPreview(state, deck) {
+    if (state.ending) return state;
+    const last = state.history[state.history.length - 1];
+    if (!last || !(last.alloc.intel >= 1)) return state;
+    const c = drawEvent(state, deck);
+    if (SPECIAL_EVENTS.includes(c.id)) return state;
+    const s = copy(state);
+    s.nextCard = c.id;
     return s;
+  }
+
+  // 화면용 팽 위험 표시. 최근 2주 안에 정보 수집을 했으면 정확한 값, 아니면 5 단위로 반올림한 ±15 범위.
+  const RISK_BAND = 15;
+  function riskView(state) {
+    const v = state.paengRisk;
+    const recent = state.history.slice(-2);
+    if (recent.some(h => h.alloc && h.alloc.intel >= 1)) return { lo: v, hi: v, exact: true };
+    const c = Math.round(v / 5) * 5;
+    return { lo: Math.max(0, c - RISK_BAND), hi: Math.min(100, c + RISK_BAND), exact: false };
   }
 
   function npcLikeAvg(state) {
@@ -529,7 +560,7 @@
 
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, RIVAL_PERF, RIVAL_VIS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
     rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
-    advance, beginWeek, finishWeek, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
+    advance, beginWeek, finishWeek, riskView, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
     CORE, NO_RECRUIT, power, recruitChance, betrayalCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
