@@ -1,4 +1,4 @@
-"""피드세이버 텔레그램 봇 — 인스타/스레드 링크를 보내면 원본 파일로 답장한다.
+"""피드세이버 텔레그램 봇 — 인스타/스레드 링크를 보내면 사진·영상 앨범으로 답장한다.
 
 실행:  python bot.py
 설정:  같은 폴더의 .env (config.example.env 참고)
@@ -8,14 +8,29 @@ import logging
 import os
 from pathlib import Path
 
-from telegram import InputMediaDocument, Update
+from telegram import InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message, Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
-from feedsaver.core import extract_link, is_allowed_user, parse_url, post_dir
+from feedsaver.core import extract_link, is_allowed_user, parse_url, plan_sends, post_dir
 from feedsaver.downloader import download
 from feedsaver.threads import download_threads
 
-TELEGRAM_LIMIT = 50 * 1024 * 1024  # 봇이 올릴 수 있는 파일 크기 한도
+
+def as_media(kind: str, fh, name: str):
+    if kind == "photo":
+        return InputMediaPhoto(fh, filename=name)
+    if kind == "video":
+        return InputMediaVideo(fh, filename=name, supports_streaming=True)
+    return InputMediaDocument(fh, filename=name)
+
+
+async def send_one(msg: Message, kind: str, fh, name: str) -> None:
+    if kind == "photo":
+        await msg.reply_photo(fh, filename=name)
+    elif kind == "video":
+        await msg.reply_video(fh, filename=name, supports_streaming=True)
+    else:
+        await msg.reply_document(fh, filename=name)
 
 
 def load_env(path: Path) -> None:
@@ -33,6 +48,7 @@ TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 ALLOWED = os.environ.get("ALLOWED_USER_IDS", "")
 BROWSER = os.environ.get("COOKIE_BROWSER", "chrome")
 SAVE_DIR = Path(os.path.expanduser(os.environ.get("SAVE_DIR", "~/FeedSaver")))
+SEND_MODE = os.environ.get("SEND_MODE", "album")  # album(갤러리 저장 편함) / file(원본 파일)
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
 log = logging.getLogger("feedsaver")
@@ -67,25 +83,24 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         await status.edit_text(f"❌ {result.error}")
         return
 
-    sendable = [f for f in result.files if f.stat().st_size <= TELEGRAM_LIMIT]
-    too_big = [f for f in result.files if f.stat().st_size > TELEGRAM_LIMIT]
-    head = "이미 받아 둔 게시물이에요." if result.cached else "✅ 저장 완료"
-    await status.edit_text(f"{head} {len(result.files)}개 → {folder}")
+    # 링크와 함께 '원본'이라고 쓰면 그 게시물만 원본 파일로
+    mode = "file" if "원본" in text else SEND_MODE
+    groups, too_big = plan_sends(result.files, mode)
+    head = "이미 받아 둔 게시물이에요." if result.cached else "✅ 받았어요"
+    await status.edit_text(f"{head} ({len(result.files)}개)")
 
-    for i in range(0, len(sendable), 10):  # 텔레그램 묶음 전송은 최대 10개
-        group = sendable[i:i + 10]
-        if len(group) == 1:
-            with group[0].open("rb") as fh:
-                await msg.reply_document(fh, filename=group[0].name)
-        else:
-            handles = [f.open("rb") for f in group]
-            try:
+    for group in groups:
+        handles = [f.open("rb") for _, f in group]
+        try:
+            if len(group) == 1:
+                await send_one(msg, group[0][0], handles[0], group[0][1].name)
+            else:
                 await msg.reply_media_group(
-                    [InputMediaDocument(h, filename=f.name) for h, f in zip(handles, group)]
+                    [as_media(kind, h, f.name) for (kind, f), h in zip(group, handles)]
                 )
-            finally:
-                for h in handles:
-                    h.close()
+        finally:
+            for h in handles:
+                h.close()
 
     if too_big:
         names = ", ".join(f.name for f in too_big)
