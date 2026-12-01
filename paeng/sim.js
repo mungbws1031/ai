@@ -25,8 +25,8 @@
   const K = {
     VIS_DECAY: 0.05,      // 매주 vis 자연 감소
     PITCH_VIS: 0.08,      // pitch 1칸당 vis
-    WORK_PERF: 10,        // work 1칸당 perf (±10% 난수)
-    WORK_HP: -6,
+    WORK_PERF: 8,         // work 1칸당 perf (±10% 난수)  [Task 5 fix: 10→8]
+    WORK_HP: -2.5,        // [Task 5 fix: -6→-2.5] 일만 해도 첫 인사철까지는 버틴다(그리고 팽)
     PITCH_HP: -2, PITCH_PEER_LIKE: -2, PITCH_RIVAL_LIKE: -3, // '나대네'
     BOSS_LIKE: 4, BOSS_HP: -2,
     PEERS_LIKE: 4, PEERS_HP: -1,
@@ -36,26 +36,26 @@
 
   // 평가·승진·라이벌·인사 개편 계수 (Task 5에서 밸런스 조정)
   const E = {
-    BOSS_LIKE_W: 0.4,      // 점수: 상사 호감 × 이 값
-    PEER_LIKE_W: 0.3,      // 점수: 동료 평균 호감 × 이 값
-    NETWORK_W: 2,          // 점수: 인맥(gossip) 1당 보너스
-    PERF_KEEP: 0.5,        // 승진 시 perf 남기는 비율 (Task 5: 0.3→0.5, 균형형이 다음 시즌을 버틸 만큼)
+    BOSS_LIKE_W: 1.0,      // 점수: 상사 호감 × 이 값 (관계가 승진을 가른다)
+    PEER_LIKE_W: 1.2,      // 점수: 동료 평균 호감 × 이 값 (나대기만 하면 깎인다)
+    NETWORK_W: 0,          // 점수: gossip 1당 보너스 — 0 고정. 뒷말(평판 부채)은 점수에 보탬이 되면 안 된다
+    PERF_KEEP: 0.4,        // 승진 시 perf 남기는 비율
     RIVAL_KEEP: 0.5,       // 승진 시 라이벌 perf 남기는 비율
     FAIL_RISK: 35,         // 탈락 시 paengRisk
     REORG_RISK: 20,        // 개편: 약해진 쪽에 기대고 있었을 때 paengRisk
     REORG_LEAN: 50,        // '기대고 있다'의 호감 기준
-    WEAK_FACTOR: 0.5,      // 약해진 파벌 호감 효과 배율
-    MAX_FAILS: 2,          // 연속 탈락 한도
+    WEAK_FACTOR: 0.65,     // 약해진 파벌 호감 효과 배율
+    MAX_FAILS: 1,          // 연속 탈락 한도 (Task 5 fix: 2→1, 인사철 한 번 미끄러지면 팽 — '이 시즌부터 다시'로 재도전)
     REORG_EVERY: 3,        // 몇 시즌마다 개편
     QUIT_RANK: 2,          // 사표(범려 엔딩) 가능 최소 직급: 과장
     QUIT_PERF: 60,         // 사표 가능 최소 perf
     QUIT_LIKE: 30,         // 사표 가능 최소 NPC 평균 호감
   };
   // 사원→대리, 대리→과장, 과장→팀장, 팀장→임원, 임원→사장
-  // Task 5 밸런스: 상위 직급 기준선을 낮춤(균형형 전략 시드 1~100 사장 도달 ≥ 60%)
-  const THRESHOLDS = [50, 90, 130, 170, 210];
+  // Task 5 밸런스: 균형형 전략 시드 1~100 사장 도달 60~95%
+  const THRESHOLDS = [50, 75, 108, 141, 174];
   // 박대리 주간 성장: 직급(내 rank)별 고정량 × (0.8~1.2 난수)
-  const RIVAL_PERF = [6, 7, 8, 9, 10]; // Task 5: 상위 직급 성장 완화(라이벌이 균형형을 매번 앞지르지 않게)
+  const RIVAL_PERF = [4.5, 5, 5.5, 6.5, 7]; // Task 5 밸런스
   const RIVAL_VIS = [0.03, 0.03, 0.025, 0.025, 0.02];
 
   // 초기 파벌: kim·lee·park = A, yoon·choi = B (박대리는 라이벌이지만 A 라인)

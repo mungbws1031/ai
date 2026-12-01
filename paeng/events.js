@@ -24,7 +24,7 @@
       choices: [
         { label: '한 잔만 받고 일찍 들어간다', fx: { hp: -2 } },
         { label: '상사 자랑을 늘어놓는다', fx: { hp: -4, like: { kim: 5, yoon: 5 } }, tag: 'flatter' },
-        { label: '동료들 잔도 챙긴다', fx: { hp: -4, like: { lee: 3, choi: 3 } } },
+        { label: '동료들 잔도 챙긴다', fx: { hp: -4, like: { lee: 1, choi: 1 } } },
       ] },
     { id: 'expose', rank: 'any', text: '뒷말이 퍼졌다. 누군가 당신의 이야기를 폭로했다!',
       choices: [

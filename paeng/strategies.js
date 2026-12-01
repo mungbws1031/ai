@@ -43,6 +43,13 @@
       alloc: (s) => s.hp < LOW_HP ? { rest: 5 } : { boss: 4, pitch: 1 },
       choose: firstTagged,
     },
+    // ---- 밸런스 회귀 검사용 (관계를 무시하거나 뒷말로 이기려는 전략) ----
+    // 일만 하되 체력이 바닥나면 한 칸 쉬는 일벌레
+    grinderRest: { trait: 'ally', alloc: (s) => s.hp < LOW_HP ? { work: 4, rest: 1 } : { work: 5 }, choose: () => 0 },
+    // 일 + 어필만, 상사·동료는 무시
+    workPitch: { trait: 'appeal', alloc: (s) => s.hp < LOW_HP ? { rest: 5 } : { work: 4, pitch: 1 }, choose: bestUntagged },
+    // 섞어 하되 사건에선 늘 아부·배신(tag)
+    tagged: { trait: 'flatter', alloc: (s) => s.hp < LOW_HP ? { rest: 5 } : { work: 2, boss: 2, pitch: 1 }, choose: firstTagged },
   };
 
   function playOut(seed, strategy, deck) {
