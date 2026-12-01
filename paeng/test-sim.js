@@ -598,5 +598,76 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('balanced: 체력 30 미만 → 휴식 5', JSON.stringify(P.STRATEGIES.balanced.alloc(Object.assign(S.newGame(1, 'appeal'), { hp: 20 }))) === JSON.stringify({ rest: 5 }));
 }
 
+// ---- Task 6: 콘텐츠 — 사건 카드와 역사 카드 ----
+{
+  const { EVENTS } = require('./events.js');
+  const { NPCS } = require('./npcs.js');
+  let H = null;
+  try { H = require('./history.js'); } catch (e) { H = null; }
+  const HISTORY = (H && H.HISTORY) || [];
+  const npcIds = new Set(NPCS.map(n => n.id));
+  const SPECIAL = ['expose', 'betray'];
+  const byRank = (r) => EVENTS.filter(c => c.rank === r && !SPECIAL.includes(c.id));
+  ok('history.js: HISTORY 배열 export', H && Array.isArray(H.HISTORY));
+  ok('HISTORY 8명(한신·범려·소하장량·정도전·황희·한명회·이순신·조광조)', HISTORY.length === 8
+    && ['한신', '범려', '소하', '장량', '정도전', '황희', '한명회', '이순신', '조광조'].every(n => HISTORY.some(h => h.who.includes(n))),
+    JSON.stringify(HISTORY.map(h => h.who)));
+  ok('HISTORY: id 유일, {id, who, line} 모두 문자열', new Set(HISTORY.map(h => h.id)).size === HISTORY.length
+    && HISTORY.every(h => ['id', 'who', 'line'].every(k => typeof h[k] === 'string' && h[k].length > 0)));
+  const longH = HISTORY.filter(h => h.line.length > 80);
+  ok('HISTORY: line ≤ 80자', longH.length === 0, longH.map(h => h.id + ':' + h.line.length).join(','));
+  ok('HISTORY: 설교 문구 없음(~해야 한다)', HISTORY.every(h => !/해야 한다|해야 합니다|하라\b/.test(h.line)));
+  // 덱 구성(직급별 장수)
+  const counts = [0, 1, 2, 3, 4].map(r => byRank(r).length);
+  ok('덱 장수: 사원 9 · 대리 9 · 과장 3 · 팀장 3 · 임원 3', JSON.stringify(counts) === JSON.stringify([9, 9, 3, 3, 3]), JSON.stringify(counts));
+  ok('공용(any) 8장(expose·betray 제외)', byRank('any').length === 8, String(byRank('any').length));
+  ok('expose 1장 · betray 1장', EVENTS.filter(c => c.id === 'expose').length === 1 && EVENTS.filter(c => c.id === 'betray').length === 1);
+  ok('전체 장수 = 9+9+8+3+3+3+expose+betray', EVENTS.length === 37, String(EVENTS.length));
+  ok('카드 id 중복 없음', new Set(EVENTS.map(c => c.id)).size === EVENTS.length);
+  ok('rank는 0~4 또는 any', EVENTS.every(c => c.rank === 'any' || [0, 1, 2, 3, 4].includes(c.rank)));
+  const shadow = EVENTS.find(c => c.id === 'shadow');
+  ok('shadow: 임원 덱, 수락하면 2인자 엔딩', shadow && shadow.rank === 4 && shadow.choices.some(ch => ch.fx.ending === 'second'));
+  ok('shadow: 0번 선택지는 엔딩 아님', shadow && !shadow.choices[0].fx.ending);
+  // 카드 형식
+  const badN = EVENTS.filter(c => !(c.choices.length >= 2 && c.choices.length <= 4));
+  ok('모든 카드 선택지 2~4개', badN.length === 0, badN.map(c => c.id).join(','));
+  ok('모든 카드 text·선택지 label 문자열', EVENTS.every(c => typeof c.text === 'string' && c.text && c.choices.every(ch => typeof ch.label === 'string' && ch.label && ch.fx && typeof ch.fx === 'object')));
+  const hIds = new Set(HISTORY.map(h => h.id));
+  const refs = EVENTS.flatMap(c => c.choices.filter(ch => ch.history).map(ch => c.id + '→' + ch.history));
+  const badRef = refs.filter(r => !hIds.has(r.split('→')[1]));
+  ok('history 참조가 모두 HISTORY에 있음', refs.length > 0 && badRef.length === 0, badRef.join(','));
+  ok('역사 카드 8개 모두 어딘가에 연결됨', [...hIds].every(id => refs.some(r => r.endsWith('→' + id))), [...hIds].filter(id => !refs.some(r => r.endsWith('→' + id))).join(','));
+  const badWho = EVENTS.filter(c => c.who !== undefined && c.id !== 'betray' && !npcIds.has(c.who));
+  ok('who가 NPCS에 있음(betray는 런타임 대상)', badWho.length === 0, badWho.map(c => c.id + ':' + c.who).join(','));
+  ok('betray의 who는 betrayer', EVENTS.find(c => c.id === 'betray').who === 'betrayer');
+  const fxs = EVENTS.flatMap(c => c.choices.flatMap(ch => [ch.fx, ch.later && ch.later.fx].filter(Boolean).map(fx => ({ id: c.id, fx }))));
+  const badLike = fxs.filter(x => Object.keys(x.fx.like || {}).some(id => !npcIds.has(id)));
+  ok('like 대상이 모두 NPCS에 있음(지연 효과 포함)', badLike.length === 0, badLike.map(x => x.id).join(','));
+  const FX_KEYS = ['hp', 'perf', 'vis', 'gossip', 'paengRisk', 'like', 'ending'];
+  ok('fx 키는 엔진이 아는 것만', fxs.every(x => Object.keys(x.fx).every(k => FX_KEYS.includes(k))), fxs.filter(x => Object.keys(x.fx).some(k => !FX_KEYS.includes(k))).map(x => x.id).join(','));
+  ok('later는 {weeks ≥ 1, fx, text}', EVENTS.every(c => c.choices.every(ch => !ch.later || (Number.isInteger(ch.later.weeks) && ch.later.weeks >= 1 && ch.later.fx && typeof ch.later.text === 'string' && ch.later.text))));
+  const TAGS = ['flatter', 'steal', 'betray', 'lie'];
+  ok('tag는 flatter·steal·betray·lie 중 하나', EVENTS.every(c => c.choices.every(ch => !ch.tag || TAGS.includes(ch.tag))));
+  const card0Tagged = EVENTS.filter(c => !SPECIAL.includes(c.id) && c.choices[0].tag);
+  ok('0번 선택지(참는다 계열)엔 tag 없음', card0Tagged.length === 0, card0Tagged.map(c => c.id).join(','));
+  const normal = EVENTS.filter(c => !SPECIAL.includes(c.id));
+  const withLater = normal.filter(c => c.choices.some(ch => ch.later));
+  ok('지연 효과(later) 있는 카드가 절반 이상', withLater.length * 2 >= normal.length, `${withLater.length}/${normal.length}`);
+  ok('tag 선택지가 있는 카드가 1/3 이상', normal.filter(c => c.choices.some(ch => ch.tag)).length * 3 >= normal.length);
+  ok('일반 직원(핵심 5명 외)을 who로 쓰는 카드 ≥ 5장', normal.filter(c => c.who && !S.CORE.includes(c.who)).length >= 5);
+  // 스펙 5.5 예시 카드
+  const plan = EVENTS.find(c => c.rank === 0 && /김팀장이 내 기획서를 자기 이름으로 올렸다/.test(c.text));
+  ok('사원 카드: 김팀장이 내 기획서를 자기 이름으로 올렸다(4지선다, who kim)', plan && plan.choices.length === 4 && plan.who === 'kim');
+  ok('기획서 카드: 참는다 → 한신(토사구팽) + 지연 효과', plan && /참는다/.test(plan.choices[0].label) && plan.choices[0].history === 'hanxin' && !!plan.choices[0].later);
+  // 금지어(실제 기업명 예시) — 모든 문구
+  const BANNED = ['삼성', '현대', 'LG', '엘지', 'SK', '카카오', '네이버', '쿠팡', '롯데', '배민', '토스', '구글', '애플'];
+  const texts = [].concat(
+    EVENTS.flatMap(c => [c.text].concat(c.choices.flatMap(ch => [ch.label, ch.later && ch.later.text].filter(Boolean)))),
+    HISTORY.flatMap(h => [h.who, h.line]));
+  const hits = texts.filter(t => BANNED.some(w => t.includes(w)));
+  ok('문구에 금지어(실제 기업명) 없음', hits.length === 0, hits.join(' | '));
+  ok('문구에 설교("~해야 한다") 없음', texts.every(t => !/해야 한다|해야 합니다/.test(t)), texts.filter(t => /해야 한다|해야 합니다/.test(t)).join(' | '));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
