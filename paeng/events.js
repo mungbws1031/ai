@@ -117,7 +117,7 @@
           later: { weeks: 3, fx: { gossip: 4, like: { park: -5, choi: -4 } }, text: '"그거 박대리 탓 아니었다며?" 탕비실은 다 알고 있었다.' } },
       ] },
     { id: 'r1_poach', rank: 1, who: 'park',
-      text: '박대리가 정사원에게 커피를 사 주며 속삭인다. "우리 쪽 오면 편해~" 내가 챙기던 후배다.',
+      text: '박대리가 정사원에게 커피를 사 주며 속삭인다. "우리 쪽 오면 편해~" 우리 팀 막내 정사원이다.',
       choices: [
         { label: '모른 척한다', fx: {},
           later: { weeks: 2, fx: { like: { jung: -6 } }, text: '정사원 책상에 박대리가 사 준 텀블러가 놓여 있다.' } },
@@ -150,7 +150,7 @@
           later: { weeks: 4, fx: { like: { yoon: -4 } }, text: '"자네가 김팀장 사람이라며?" 윤상무의 눈빛이 식었다.' } },
         { label: '윤상무 쪽이라고 한다', fx: { like: { yoon: 4, lee: 2, kim: -4 } }, history: 'hanmyeonghoe' },
         { label: '양쪽에 다 그렇다고 한다', fx: { gossip: 4, like: { lee: 4 } }, tag: 'lie',
-          later: { weeks: 3, fx: { like: { lee: -8, kim: -4 } }, text: '양다리는 오래 못 간다. 이과장이 제일 먼저 눈치챘다.' } },
+          later: { weeks: 3, fx: { like: { lee: -8, kim: -4 } }, text: '이과장이 제일 먼저 눈치챘다. 두 줄을 다 잡은 손은 금방 티가 났다.' } },
       ] },
     { id: 'r1_receipt', rank: 1, who: 'oh',
       text: '법카 영수증 한 장이 없다. 재무팀 오대리: "영수증 없으면 처리 못 해 드려요."',

@@ -13,22 +13,30 @@
   NPCS.forEach(function (n, i) { BY[n.id] = n; n.order = i; });
   const RANKS = S.RANKS;
   const STAT_KEYS = [['work', '실무'], ['talk', '화술'], ['net', '인맥'], ['ambition', '야망']];
+  // 체력 증감은 sim.js 상수에서 읽는다(숫자를 여기 복사하지 않는다)
+  const HP_OF = { work: S.K.WORK_HP, pitch: S.K.PITCH_HP, boss: S.K.BOSS_HP, peers: S.K.PEERS_HP, intel: S.K.INTEL_HP, rest: S.K.REST_HP, recruit: S.K.RECRUIT_HP };
+  function hpTag(k) {
+    const v = HP_OF[k];
+    return '체력 ' + (v > 0 ? '+' : '−') + Math.abs(v);
+  }
   const ACTIONS = [
-    { k: 'work', name: '업무', hint: '실제 성과 ↑ · 체력 ↓' },
+    { k: 'work', name: '업무', hint: '실제 성과 ↑' },
     { k: 'pitch', name: '보고·어필', hint: '가시성 ↑ · 동료는 "나대네"' },
     { k: 'boss', name: '상사 관리', hint: '상사 호감 ↑' },
     { k: 'peers', name: '동료와 밥·커피', hint: '동료 호감 ↑' },
     { k: 'intel', name: '정보 수집', hint: '다음 주 사건 미리 보기 · 팽 위험이 정확해진다' },
-    { k: 'rest', name: '휴식', hint: '체력 ↑' },
+    { k: 'rest', name: '휴식', hint: '' },
     { k: 'recruit', name: '사람 챙기기', hint: '한 사람 호감 크게 ↑ · 내 사람 제안' },
   ];
+  const LOW_HP = 30;
+  function hintOf(x) { return (x.hint ? x.hint + ' · ' : '') + hpTag(x.k); }
   const ACT = {}; ACTIONS.forEach(function (a) { ACT[a.k] = a; });
   const DAYS = ['월', '화', '수', '목', '금'];
   const TRAITS = [
     { k: 'flatter', name: '아부형', d: '김팀장이 처음부터 나를 좋게 본다' },
     { k: 'appeal', name: '실력·어필형', d: '내 일이 처음부터 눈에 띈다' },
     { k: 'network', name: '인맥·여론형', d: '이과장·최주임과 이미 말을 튼 사이' },
-    { k: 'ally', name: '연대형', d: '이과장이 내 편이고 체력이 넉넉하다' },
+    { k: 'ally', name: '연대형', d: '이과장과 가까운 사이고 체력이 넉넉하다' },
   ];
   const ENDINGS = {
     ceo: { name: '사장', stamp: '취임', ok: true, line: '사장실 문패에 내 이름이 붙었다. 박대리가 제일 먼저 박수를 쳤다.' },
@@ -195,6 +203,7 @@
       + '</div><p class="formula">인정 성과 <b>' + r0(recog) + '</b> = 실제 성과 ' + r0(s.perf) + ' × 가시성 ' + r0(s.vis * 100) + '%'
       + (pwMin ? '<br>다음 승진엔 세력 ' + pwMin + ' 이상이 필요하다' : '') + gossipLine(s) + '</p>'
       + riskGauge(S.riskView(s))
+      + (s.hp < LOW_HP ? '<p class="warn" role="status">체력이 바닥이에요. 이번 주는 쉬는 게 어때요?</p>' : '')
       + '</div></div>';
     // 월~금
     const fill = [];
@@ -210,7 +219,7 @@
     ACTIONS.forEach(function (x) {
       const v = a[x.k];
       h += '<div class="act"><span class="sw" style="background:var(--a-' + x.k + ')"></span><div><div class="nm">' + x.name + '</div><div class="ht">'
-        + (x.k === 'boss' ? '상사(' + esc(boss.name) + ') 호감 ↑' : x.hint) + '</div></div>'
+        + (x.k === 'boss' ? '상사(' + esc(boss.name) + ') 호감 ↑ · ' + hpTag('boss') : hintOf(x)) + '</div></div>'
         + '<div class="step"><button data-act="dec" data-k="' + x.k + '" data-fk="dec-' + x.k + '"' + (v === 0 ? ' disabled' : '') + ' aria-label="' + x.name + ' 한 칸 빼기">−</button>'
         + '<output aria-label="' + x.name + ' ' + v + '칸">' + v + '</output>'
         + '<button data-act="inc" data-k="' + x.k + '" data-fk="inc-' + x.k + '"' + (left === 0 ? ' disabled' : '') + ' aria-label="' + x.name + ' 한 칸 더하기">+</button></div>';
@@ -477,7 +486,7 @@
     });
     h += '<div class="keys">' + ACTIONS.map(function (x) { return '<span style="--c:var(--a-' + x.k + ')">' + x.name + '</span>'; }).join('') + '</div></div>';
     h += '<p class="small muted" style="margin-top:12px">' + retroLine(all, allN) + '</p>';
-    const canRetry = st.checkpoint && st.ending !== 'ceo';
+    const canRetry = st.checkpoint && (st.ending === 'paeng' || st.ending === 'burnout');
     h += '<div class="dock">' + (canRetry ? '<button class="btn primary" data-act="retry" data-fk="retry">이 시즌부터 다시</button>' : '')
       + '<button class="btn' + (canRetry ? '' : ' primary') + '" data-act="restart" data-fk="restart">새 게임</button></div>';
     return h;

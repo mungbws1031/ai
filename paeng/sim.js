@@ -41,7 +41,7 @@
     PITCH_HP: -2, PITCH_PEER_LIKE: -2, PITCH_RIVAL_LIKE: -3, // '나대네'
     BOSS_LIKE: 4, BOSS_HP: -2,
     PEERS_LIKE: 4, PEERS_HP: -1,
-    INTEL_GOSSIP: 1, INTEL_HP: -1,
+    INTEL_HP: -1,     // 정보 수집은 뒷말을 늘리지 않는다(뒷말은 아부·거짓말 같은 선택의 대가)
     REST_HP: 8,
     // Task 5b: 등용·내 사람
     RECRUIT_LIKE: 20,      // recruit 1칸당 대상 호감
@@ -137,7 +137,7 @@
     // 특성: 시작 이점
     if (trait === 'flatter') { s.npcs.kim.like += 15; s.npcs.yoon.like += 5; }
     if (trait === 'appeal') { s.vis += 0.15; }
-    if (trait === 'network') { s.gossip += 3; s.npcs.lee.like += 8; s.npcs.choi.like += 8; }
+    if (trait === 'network') { s.npcs.lee.like += 8; s.npcs.choi.like += 8; }
     if (trait === 'ally') { s.npcs.lee.like += 20; s.hp += 10; }
     return withCheckpoint(clamp(s));
   }
@@ -203,7 +203,6 @@
     s.vis += a.pitch * K.PITCH_VIS - K.VIS_DECAY;
     s.hp += a.work * K.WORK_HP + a.pitch * K.PITCH_HP + a.boss * K.BOSS_HP
       + a.peers * K.PEERS_HP + a.intel * K.INTEL_HP + a.rest * K.REST_HP;
-    s.gossip += a.intel * K.INTEL_GOSSIP;
     s.npcs[boss].like += a.boss * K.BOSS_LIKE;
     for (const id of peerIds) s.npcs[id].like += a.peers * K.PEERS_LIKE;
     // 나대면 동료(상사 아닌 kim/lee/choi)와 라이벌이 싫어한다

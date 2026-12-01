@@ -56,7 +56,7 @@ ok('peers:5 → lee·choi 호감 증가(상사 kim 제외), park/yoon 제외', p
 const pe3 = S.planWeek(Object.assign(S.newGame(1, 'flatter'), { rank: 2 }), A({ peers: 5 }));
 ok('rank≥2 peers → kim 호감 증가', pe3.npcs.kim.like > 0);
 const it = S.planWeek(g, A({ intel: 5 }));
-ok('intel:5 → gossip 증가', it.gossip > g.gossip);
+ok('intel:5 → gossip 그대로(정보 수집은 뒷말을 늘리지 않는다)', it.gossip === g.gossip);
 
 // 8. 클램프
 let h = Object.assign(S.newGame(5, 'flatter'), { hp: 100 });
@@ -616,7 +616,7 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
     && HISTORY.every(h => ['id', 'who', 'line'].every(k => typeof h[k] === 'string' && h[k].length > 0)));
   const longH = HISTORY.filter(h => h.line.length > 80);
   ok('HISTORY: line ≤ 80자', longH.length === 0, longH.map(h => h.id + ':' + h.line.length).join(','));
-  ok('HISTORY: 설교 문구 없음(~해야 한다)', HISTORY.every(h => !/해야 한다|해야 합니다|하라\b/.test(h.line)));
+  ok('HISTORY: 설교 문구 없음(~해야 한다)', HISTORY.every(h => !/해야 한다|해야 합니다|하라(?![가-힣])/.test(h.line)));
   // 덱 구성(직급별 장수)
   const counts = [0, 1, 2, 3, 4].map(r => byRank(r).length);
   ok('덱 장수: 사원 9 · 대리 9 · 과장 3 · 팀장 3 · 임원 3', JSON.stringify(counts) === JSON.stringify([9, 9, 3, 3, 3]), JSON.stringify(counts));
@@ -666,7 +666,8 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
     HISTORY.flatMap(h => [h.who, h.line]));
   const hits = texts.filter(t => BANNED.some(w => t.includes(w)));
   ok('문구에 금지어(실제 기업명) 없음', hits.length === 0, hits.join(' | '));
-  ok('문구에 설교("~해야 한다") 없음', texts.every(t => !/해야 한다|해야 합니다/.test(t)), texts.filter(t => /해야 한다|해야 합니다/.test(t)).join(' | '));
+  const PREACH = /해야 한다|해야 합니다|하라(?![가-힣])/;
+  ok('문구(사건·고사 모두)에 설교("~해야 한다/~하라") 없음', texts.every(t => !PREACH.test(t)), texts.filter(t => PREACH.test(t)).join(' | '));
 }
 
 // Task 7: 화면용 두 단계(beginWeek → finishWeek)는 advance와 같은 결과
