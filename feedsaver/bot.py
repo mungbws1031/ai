@@ -13,6 +13,7 @@ from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
 from feedsaver.core import extract_link, is_allowed_user, parse_url, post_dir
 from feedsaver.downloader import download
+from feedsaver.threads import download_threads
 
 TELEGRAM_LIMIT = 50 * 1024 * 1024  # 봇이 올릴 수 있는 파일 크기 한도
 
@@ -56,13 +57,14 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
     status = await msg.reply_text("⏳ 받는 중…")
     folder = post_dir(SAVE_DIR, post)
-    result = await asyncio.to_thread(download, extract_link(text), folder, BROWSER)
+    link = extract_link(text)
+    if post[0] == "threads":
+        result = await asyncio.to_thread(download_threads, link, post[2], folder, BROWSER)
+    else:
+        result = await asyncio.to_thread(download, link, folder, BROWSER)
 
     if result.error:
-        note = ""
-        if post[0] == "threads":
-            note = "\n(스레드는 gallery-dl·yt-dlp가 아직 정식 지원하지 않아 실패할 수 있어요.)"
-        await status.edit_text(f"❌ {result.error}{note}")
+        await status.edit_text(f"❌ {result.error}")
         return
 
     sendable = [f for f in result.files if f.stat().st_size <= TELEGRAM_LIMIT]
