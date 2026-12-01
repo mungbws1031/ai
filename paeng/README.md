@@ -29,6 +29,7 @@
 
 ```
 node paeng/test-sim.js
+node paeng/test-play.js   # 실제 브라우저로 폰·PC 폭에서 엔딩까지 한 판씩 (Playwright 필요)
 ```
 
 화면과 무관한 계산(`sim.js`, `events.js`, `npcs.js`)을 점검합니다. 모든 항목이 통과해야 합니다.
