@@ -3,7 +3,9 @@
  * 브라우저(window.PaengSim)와 Node(require) 공용.
  *
  * 규칙 요약
- *  · 한 주 = 시간대 5칸. 칸을 work/pitch/boss/peers/intel/rest/recruit 에 나눠 쓴다(합 5).
+ *  · 한 주 = 시간대 5칸. 칸을 work/pitch/boss/peers/intel/rest/recruit/gym 에 나눠 쓴다(합 5).
+ *    gym(운동)은 체력을 조금 채우고 단련(fitness 0..10)을 쌓는다. 단련은 행동의 체력 소모를 줄이고,
+ *    운동 없이 6주가 지날 때마다 1씩 빠진다(한 번 사 두는 게 아니라 습관).
  *    recruit > 0 이면 alloc.target(npc id)이 필요하다(스펙 5.9, 인물 명단과 등용).
  *  · 브라우저에선 npcs.js, events.js를 sim.js보다 먼저 로드한다.
  *  · 인정 성과 = perf × vis (vis 0..1). 일만 하면 vis가 매주 -0.05씩 줄어든다.
@@ -11,7 +13,7 @@
  */
 (function (root) {
   const RANKS = ['사원', '대리', '과장', '팀장', '임원', '사장'];
-  const KEYS = ['work', 'pitch', 'boss', 'peers', 'intel', 'rest', 'recruit'];
+  const KEYS = ['work', 'pitch', 'boss', 'peers', 'intel', 'rest', 'recruit', 'gym'];
   const SLOTS = 5, WEEKS = 6;
   // 사건 카드 목록: Node는 require, 브라우저는 window.PaengEvents (events.js를 먼저 로드)
   const EVENTS = (typeof module !== 'undefined' && module.exports)
@@ -51,6 +53,12 @@
     ALLY_TALK: 0.0004,     // 내 사람 화술 1당 주간 vis
     ALLY_NET: 0.02,        // 내 사람 인맥 1당 주간 동료(상사 아닌 kim/lee/choi) 호감
     LOYALTY_DECAY: 3,      // 내 사람 충성 주간 감소
+    // 운동·단련: 휴식은 그 주를 메우고, 운동은 다음 주들을 버티게 한다
+    GYM_HP: 5,             // gym 1칸당 즉시 체력
+    GYM_FIT: 1,            // gym 1칸당 단련
+    FIT_MAX: 10,           // 단련 상한
+    FIT_CUT: 0.05,         // 단련 1당 행동(일·어필·상사·동료·정보·등용)의 체력 소모 감소 비율 → 10이면 절반. 사건 hp는 그대로
+    FIT_DECAY_WEEKS: 6,    // 운동 없이 이만큼 주가 지날 때마다 단련 −1
   };
 
   // 평가·승진·라이벌·인사 개편 계수 (Task 5에서 밸런스 조정)
@@ -130,6 +138,7 @@
       seed, rngState: seed | 0,
       week: 1, season: 1, rank: 0,
       hp: 80, perf: 0, vis: 0.3, gossip: 0, paengRisk: 10, fails: 0,
+      fitness: 0, lastGym: 1, // 단련, 마지막으로 운동한(또는 단련이 빠진) 절대 주
       npcs: copy(NPC0),
       rival: { perf: 0, vis: 0.3 },
       pending: [], log: [], ending: null, history: [], usedEvents: [], reports: [],
@@ -162,6 +171,7 @@
     s.perf = Math.max(0, s.perf);
     s.gossip = Math.max(0, s.gossip);
     s.paengRisk = clampN(s.paengRisk, 0, 100);
+    if (typeof s.fitness === 'number') s.fitness = clampN(s.fitness, 0, K.FIT_MAX);
     for (const id of Object.keys(s.npcs)) {
       s.npcs[id].like = clampN(s.npcs[id].like, -100, 100);
       if (typeof s.npcs[id].loyalty === 'number') s.npcs[id].loyalty = clampN(s.npcs[id].loyalty, 0, 100);
@@ -201,8 +211,21 @@
 
     s.perf += a.work * K.WORK_PERF * (0.9 + 0.2 * rng(s));
     s.vis += a.pitch * K.PITCH_VIS - K.VIS_DECAY;
-    s.hp += a.work * K.WORK_HP + a.pitch * K.PITCH_HP + a.boss * K.BOSS_HP
-      + a.peers * K.PEERS_HP + a.intel * K.INTEL_HP + a.rest * K.REST_HP;
+    // 단련(이번 주 운동 전 값)만큼 행동의 체력 소모가 준다. 휴식·운동의 회복은 그대로.
+    const fit = s.fitness || 0, cut = 1 - fit * K.FIT_CUT;
+    s.hp += (a.work * K.WORK_HP + a.pitch * K.PITCH_HP + a.boss * K.BOSS_HP
+      + a.peers * K.PEERS_HP + a.intel * K.INTEL_HP) * cut + a.rest * K.REST_HP;
+    // 운동: 체력 +, 단련 +. 운동 없이 FIT_DECAY_WEEKS주가 지나면 단련 −1(그때부터 다시 센다)
+    const nowAbs = absWeek(s);
+    if (typeof s.lastGym !== 'number') s.lastGym = nowAbs;
+    if (a.gym > 0) {
+      s.hp += a.gym * K.GYM_HP;
+      s.fitness = Math.min(K.FIT_MAX, fit + a.gym * K.GYM_FIT);
+      s.lastGym = nowAbs;
+    } else if (nowAbs - s.lastGym >= K.FIT_DECAY_WEEKS) {
+      s.fitness = Math.max(0, fit - 1);
+      s.lastGym = nowAbs;
+    } else s.fitness = fit;
     s.npcs[boss].like += a.boss * K.BOSS_LIKE;
     for (const id of peerIds) s.npcs[id].like += a.peers * K.PEERS_LIKE;
     // 나대면 동료(상사 아닌 kim/lee/choi)와 라이벌이 싫어한다
@@ -218,7 +241,7 @@
       s.npcs[id].loyalty -= K.LOYALTY_DECAY;
     }
     if (a.recruit > 0) {
-      s.hp += a.recruit * K.RECRUIT_HP;
+      s.hp += a.recruit * K.RECRUIT_HP * cut;
       const n = s.npcs[a.target];
       if (n.side === 'me') { n.loyalty += a.recruit * K.RECRUIT_LOYALTY; n.like = clampN(n.like + a.recruit * K.RECRUIT_LIKE, -100, 100); }
       else {
@@ -235,6 +258,9 @@
     if (s.week < WEEKS) s.week += 1;
     return clamp(s);
   }
+
+  // 시즌을 이어 센 절대 주(1시즌 1주 = 1)
+  function absWeek(state) { return (state.season - 1) * WEEKS + state.week; }
 
   // 박대리가 한 주 성장한 새 State (seeded rng 사용)
   function rivalWeek(state) {
@@ -534,6 +560,10 @@
       if (!n || typeof n.like !== 'number' || typeof n.loyalty !== 'number' || !SIDES.includes(n.side)) return null;
     }
     if (!Array.isArray(o.pending) || !Array.isArray(o.log) || !Array.isArray(o.history)) return null;
+    // 운동이 생기기 전 저장도 읽는다: 단련 0, 마지막 운동 = 지금
+    if (o.fitness === undefined) o.fitness = 0;
+    if (o.lastGym === undefined) o.lastGym = absWeek(o);
+    if (typeof o.fitness !== 'number' || typeof o.lastGym !== 'number') return null;
     delete o.v;
     return o;
   }
@@ -560,7 +590,7 @@
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, RIVAL_PERF, RIVAL_VIS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
     rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
     advance, beginWeek, finishWeek, riskView, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
-    CORE, NO_RECRUIT, power, recruitChance, betrayalCheck };
+    CORE, NO_RECRUIT, power, recruitChance, betrayalCheck, absWeek };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
 })(typeof window !== 'undefined' ? window : this);

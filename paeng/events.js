@@ -1,7 +1,8 @@
 /*
  * events.js — 사건 카드 데이터 (UMD: window.PaengEvents / require)
  * 카드: {id, rank:0..4|'any', who?, text, choices:[{label, fx, later?:{weeks,fx,text}, history?, tag?, betray?}], once?}
- *  · 덱: 사원 9 · 대리 9 · 과장 3 · 팀장 3 · 임원 3(shadow 포함) · 공용(any) 8 + 특수 expose·betray
+ *  · 덱: 사원 9 · 대리 9 · 과장 4 · 팀장 3 · 임원 3(shadow 포함) · 공용(any) 11 + 특수 expose·betray
+ *    (운동 카드 4장: any_gym · any_futsal · r2_hiking · any_marathon)
  *  · 0번 선택지는 늘 "참는다/묵묵히 일한다" 계열(일벌레 전략이 고르는 쪽)이고 tag가 없다.
  *  · tag: 'flatter'(아부) · 'steal'(가로채기) · 'betray'(배신·윗선에 흘리기) · 'lie'(거짓말·험담) → 엔진이 뒷말 +15
  *  · history: history.js의 id. 결과 화면에 "역사에서도 이랬다"로 붙는다.
@@ -206,6 +207,15 @@
         { label: '김팀장의 실무 공백을 내가 메운다', fx: { hp: -5, perf: 6, like: { kim: 6, yoon: 2 } },
           later: { weeks: 3, fx: { vis: 0.05 }, text: '팀이 안 무너진 걸 윤상무가 봤다. 누가 받쳤는지도.' } },
       ] },
+    { id: 'r2_hiking', rank: 2, who: 'yoon',
+      text: '윤상무가 토요일 아침 7시 등산 모임에 "시간 되면" 오라고 했다. 시간은 되는 걸로 정해져 있다.',
+      choices: [
+        { label: '주말은 쉰다고 정중히 빠진다', fx: { hp: 4, like: { yoon: -3 } }, history: 'hwanghui' },
+        { label: '새벽같이 따라간다', fx: { hp: -6, like: { yoon: 5 } },
+          later: { weeks: 2, fx: { paengRisk: -5 }, text: '정상에서 상무가 지나가듯 한 말이 이번 개편 얘기였다.' } },
+        { label: '이과장도 데려간다', fx: { hp: -6, like: { yoon: 2, lee: 4 } },
+          later: { weeks: 3, fx: { vis: 0.04, like: { park: -4 } }, text: '이과장이 그날 이후 상무 라인이라고 떠들고 다닌다. 내 이름도 같이.' } },
+      ] },
 
     // ================= 팀장 (3) =================
     { id: 'r3_cut_list', rank: 3, who: 'shin',
@@ -265,7 +275,36 @@
         { label: '대답 대신 내 사람들을 소개한다', fx: { hp: -2, like: { yoon: 5, kim: 2, lee: 2 } } },
       ] },
 
-    // ================= 공용 (8) =================
+    // ================= 공용 (11) =================
+    // ---- 운동 ----
+    { id: 'any_gym', rank: 'any', who: 'park',
+      text: '새벽 6시 헬스장. 박대리가 거울 앞에서 셀카를 찍고 있다. 눈이 마주쳤다.',
+      choices: [
+        { label: '못 본 척 내 운동만 한다', fx: { hp: 3 } },
+        { label: '같이 하자고 말을 건다', fx: { like: { park: 5 } },
+          later: { weeks: 2, fx: { vis: 0.04 }, text: '박대리 단톡에 "○○님이랑 새벽 운동🔥"이 올라왔다. 다들 나를 부지런한 사람으로 안다.' } },
+        { label: '셀카 배경에 슬쩍 걸려 준다', fx: { vis: 0.03 },
+          later: { weeks: 1, fx: { like: { kim: -4 } }, text: '그 사진, 팀장님이 "얘는 일 안 하고 운동만 하나" 하셨단다.' } },
+      ] },
+    { id: 'any_futsal', rank: 'any', who: 'kim',
+      text: '사내 풋살 대회. 김팀장이 골키퍼를 자청했다. 배가 골대를 반쯤 막는다.',
+      choices: [
+        { label: '야근 핑계로 빠진다', fx: { perf: 3, like: { kim: -2 } } },
+        { label: '죽어라 뛴다', fx: { hp: -5, like: { lee: 3, choi: 3 } },
+          later: { weeks: 3, fx: { vis: 0.05 }, text: '회식 자리에서 누가 나를 "우리 팀 에이스"라고 불렀다.' } },
+        { label: '김팀장 앞으로 공을 몰아 줘 첫 골을 만든다', fx: { like: { kim: 10 } }, tag: 'flatter',
+          later: { weeks: 2, fx: { like: { lee: -3, choi: -3 } }, text: '"짜고 친 축구"라는 말이 탕비실에 돌았다.' } },
+      ] },
+    { id: 'any_marathon', rank: 'any', who: 'choi',
+      text: '최주임이 사내 기부 마라톤 신청서를 내밀었다. "5km만요. 인사팀 실적이라서요."',
+      choices: [
+        { label: '후원금만 내고 빠진다', fx: { like: { choi: 2 } } },
+        { label: '같이 뛴다', fx: { hp: -5, like: { choi: 5 } },
+          later: { weeks: 2, fx: { paengRisk: -3 }, text: '결승선에서 숨 고르던 최주임이 다음 인사 일정을 흘렸다.' } },
+        { label: '완주 인증샷을 사내 게시판에 올린다', fx: { vis: 0.05, like: { park: -3 } },
+          later: { weeks: 1, fx: { vis: -0.02 }, text: '댓글에 박대리가 "저는 10km 뛰었는데ㅎㅎ"라고 달았다.' } },
+      ] },
+    // ---- 회사 생활 ----
     { id: 'any_gossip', rank: 'any',
       text: '탕비실에서 누군가 속삭인다. "이번에 누가 날아간대…"',
       choices: [

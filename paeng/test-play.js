@@ -1,4 +1,4 @@
-// node paeng/test-play.js — 실제 브라우저(Playwright)로 폰·PC 폭에서 엔딩까지 한 판씩 자동 플레이. 콘솔 오류·가로 넘침·예고 일치·재시작 경로 확인
+// node paeng/test-play.js — 실제 브라우저(Playwright)로 폰·PC 폭에서 엔딩까지 한 판씩 자동 플레이. 콘솔 오류·가로 넘침·예고 일치·재시작 경로·운동 줄 확인
 const { chromium } = require('playwright');
 const OUT = require('os').tmpdir();
 const URL = 'file://' + require('path').join(__dirname, 'index.html');
@@ -14,7 +14,7 @@ async function run(width, height, tag, choicePolicy) {
   const btn = sel => p.locator(sel).first();
   const has = async sel => (await p.locator(sel).count()) > 0;
   const overflow = async () => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  const stats = { weeks: 0, events: 0, reviews: 0, recruitWeeks: 0, intelWeeks: 0, previews: 0, previewMatch: 0, maxOverflow: 0, hpWarn: 0, screens: {} };
+  const stats = { weeks: 0, events: 0, reviews: 0, recruitWeeks: 0, intelWeeks: 0, gymWeeks: 0, gymRow: true, fitShown: true, previews: 0, previewMatch: 0, maxOverflow: 0, hpWarn: 0, screens: {} };
   const shot = async name => { if (!stats.screens[name]) { stats.screens[name] = 1; await p.screenshot({ path: `${OUT}/${tag}-${name}.png` }); } };
 
   await p.fill('#nm', '테스트');
@@ -32,7 +32,11 @@ async function run(width, height, tag, choicePolicy) {
       if (/체력이 바닥/.test(body)) { stats.hpWarn++; await shot('plan-lowhp'); }
       const hp = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem('paeng.save.v2')).hp; } catch (e) { return 100; } });
       const w = stats.weeks;
+      if (!(await has('[data-act=inc][data-k=gym]'))) stats.gymRow = false;
+      if (!/단련 \d+\/10/.test(body)) stats.fitShown = false;
+      // 체력 40 미만이거나 5주에 한 번은 등용 대신 운동
       const alloc = hp < 30 ? { work: 2, pitch: 1, boss: 1, rest: 1 }
+        : (hp < 40 || w % 5 === 4) ? { work: 2, pitch: 1, boss: 1, gym: 1 }
         : (w % 3 === 2 ? { work: 2, pitch: 1, boss: 1, intel: 1 } : { work: 2, pitch: 1, boss: 1, recruit: 1 });
       { let g=0; while (g++ < 12 && (await p.locator('[data-act=dec]:not([disabled])').count()) > 0) await p.locator('[data-act=dec]:not([disabled])').first().click(); }
       for (const [k, n] of Object.entries(alloc)) for (let i = 0; i < n; i++) await btn(`[data-act=inc][data-k=${k}]`).click();
@@ -45,6 +49,7 @@ async function run(width, height, tag, choicePolicy) {
         await targets.nth(stats.weeks % Math.max(1, Math.min(n, 4))).click();
       }
       if (alloc.intel) stats.intelWeeks++;
+      if (alloc.gym) stats.gymWeeks++;
       const dis = await btn('[data-act=confirm]').isDisabled();
       if (dis) throw new Error('confirm disabled with full allocation at week ' + w);
       await btn('[data-act=confirm]').click(); stats.weeks++;
@@ -83,7 +88,7 @@ async function run(width, height, tag, choicePolicy) {
   res.push(await run(390, 844, 'phone', (i, n) => (n > 1 && i % 3 === 1 ? 1 : 0)));
   res.push(await run(1100, 800, 'pc', (i, n) => (n > 2 && i % 2 ? 2 : 0)));
   console.log(JSON.stringify(res, null, 1));
-  const bad = res.filter(r => r.errors.length || r.maxOverflow > 0 || !r.ending || r.previews !== r.previewMatch || !r.endedEntry);
+  const bad = res.filter(r => r.errors.length || r.maxOverflow > 0 || !r.ending || r.previews !== r.previewMatch || !r.endedEntry || !r.gymRow || !r.fitShown || !r.gymWeeks);
   console.log(bad.length ? 'FAIL ' + bad.map(r => r.tag).join(',') : 'PASS  폰·PC 한 판씩 엔딩까지, 오류 0');
   if (bad.length) process.exit(1);
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

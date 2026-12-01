@@ -16,7 +16,7 @@
   --muted:#5d6876; --stamp:#c8372d; --postit:#fff2a8; --postit-edge:#e9d873; --postit-ink:#7a6510;
   --skin:#f1cfb4; --hair:#2b2622; --soft:#f1f4f2; --line:#b9c2bd;
   --a-work:#2f5d8a; --a-pitch:#d27a1e; --a-boss:#2d2d34; --a-peers:#5b8c5a;
-  --a-intel:#a05195; --a-rest:#8fa3b8; --a-recruit:#9c6b1f;
+  --a-intel:#a05195; --a-rest:#8fa3b8; --a-recruit:#9c6b1f; --a-gym:#b8434f;
   --me:#2f6b46; --rival:#d27a1e;
 }
 *{box-sizing:border-box}
@@ -122,6 +122,7 @@ legend{font-weight:600;padding:0;margin:20px 0 8px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
 .stat .lb{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
 .stat .lb b{color:var(--ink);font-size:14px}
+.stat .lb .fit{font-size:12px;color:var(--muted);font-weight:600;margin-left:4px;white-space:nowrap}
 .bar{position:relative;height:8px;border-radius:4px;background:#e3e8e5;overflow:hidden;margin-top:3px}
 .bar i{position:absolute;top:0;bottom:0;left:0;background:var(--ink);border-radius:4px}
 .bar.mid::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:#9aa5a0}

@@ -14,7 +14,7 @@
   const RANKS = S.RANKS;
   const STAT_KEYS = [['work', '실무'], ['talk', '화술'], ['net', '인맥'], ['ambition', '야망']];
   // 체력 증감은 sim.js 상수에서 읽는다(숫자를 여기 복사하지 않는다)
-  const HP_OF = { work: S.K.WORK_HP, pitch: S.K.PITCH_HP, boss: S.K.BOSS_HP, peers: S.K.PEERS_HP, intel: S.K.INTEL_HP, rest: S.K.REST_HP, recruit: S.K.RECRUIT_HP };
+  const HP_OF = { work: S.K.WORK_HP, pitch: S.K.PITCH_HP, boss: S.K.BOSS_HP, peers: S.K.PEERS_HP, intel: S.K.INTEL_HP, rest: S.K.REST_HP, recruit: S.K.RECRUIT_HP, gym: S.K.GYM_HP };
   function hpTag(k) {
     const v = HP_OF[k];
     return '체력 ' + (v > 0 ? '+' : '−') + Math.abs(v);
@@ -26,10 +26,15 @@
     { k: 'peers', name: '동료와 밥·커피', hint: '동료 호감 ↑' },
     { k: 'intel', name: '정보 수집', hint: '다음 주 사건 미리 보기 · 팽 위험이 정확해진다' },
     { k: 'rest', name: '휴식', hint: '' },
+    // 운동: 숫자는 sim.js 상수에서 (예: 체력 +5 · 단련 +1 (일할 때 체력 소모 −5%))
+    { k: 'gym', name: '운동', hint: '' },
     { k: 'recruit', name: '사람 챙기기', hint: '한 사람 호감 크게 ↑ · 내 사람 제안' },
   ];
   const LOW_HP = 30;
-  function hintOf(x) { return (x.hint ? x.hint + ' · ' : '') + hpTag(x.k); }
+  function hintOf(x) {
+    if (x.k === 'gym') return hpTag('gym') + ' · 단련 +' + S.K.GYM_FIT + ' (일할 때 체력 소모 −' + r0(S.K.FIT_CUT * S.K.GYM_FIT * 100) + '%)';
+    return (x.hint ? x.hint + ' · ' : '') + hpTag(x.k);
+  }
   const ACT = {}; ACTIONS.forEach(function (a) { ACT[a.k] = a; });
   const DAYS = ['월', '화', '수', '목', '금'];
   const TRAITS = [
@@ -196,14 +201,14 @@
     h += '<h1 class="sr" tabindex="-1">주간 계획</h1>';
     // 수치 카드
     h += '<div class="card"><div class="stats">'
-      + stat('체력', r0(s.hp), bar(s.hp, 100))
+      + stat('체력 <small class="fit">단련 ' + r0(s.fitness || 0) + '/' + S.K.FIT_MAX + '</small>', r0(s.hp), bar(s.hp, 100))
       + stat('세력', r0(pw) + (pwMin ? ' / ' + pwMin : ''), bar(pw, Math.max(pwMin, pw, 1) * (pwMin ? 1 : 1.5)))
       + stat(esc(boss.name) + '(상사) 호감', signed(r0(s.npcs[boss.id].like)), midBar(s.npcs[boss.id].like))
       + stat('동료 평판', signed(r0(peerAvg(s))), midBar(peerAvg(s)))
       + '</div><p class="formula">인정 성과 <b>' + r0(recog) + '</b> = 실제 성과 ' + r0(s.perf) + ' × 가시성 ' + r0(s.vis * 100) + '%'
       + (pwMin ? '<br>다음 승진엔 세력 ' + pwMin + ' 이상이 필요하다' : '') + gossipLine(s) + '</p>'
       + riskGauge(S.riskView(s))
-      + (s.hp < LOW_HP ? '<p class="warn" role="status">체력이 바닥이에요. 이번 주는 쉬는 게 어때요?</p>' : '')
+      + (s.hp < LOW_HP ? '<p class="warn" role="status">체력이 바닥이에요. 쉬거나 운동을 넣어 보세요.</p>' : '')
       + '</div></div>';
     // 월~금
     const fill = [];
@@ -377,7 +382,7 @@
     if (!pre || !mid) return [];
     const out = [];
     const add = function (label, v) { if (v) out.push('<span class="chip ' + (v > 0 ? 'up' : 'down') + '">' + label + ' ' + signed(v) + '</span>'); };
-    add('체력', r0(mid.hp - pre.hp)); add('실제 성과', r0(mid.perf - pre.perf)); add('가시성', r0((mid.vis - pre.vis) * 100));
+    add('체력', r0(mid.hp - pre.hp)); add('단련', r0((mid.fitness || 0) - (pre.fitness || 0))); add('실제 성과', r0(mid.perf - pre.perf)); add('가시성', r0((mid.vis - pre.vis) * 100));
     const b = bossOf(mid);
     add(BY[b].name + ' 호감', r0(mid.npcs[b].like - pre.npcs[b].like));
     return out;
@@ -500,7 +505,7 @@
   function retroLine(all, n) {
     const t = Math.max(1, n * S.SLOTS);
     const work = all.work / t, people = (all.boss + all.peers + all.recruit) / t;
-    return '업무 ' + r0(work * 100) + '%, 사람(상사·동료·챙기기) ' + r0(people * 100) + '%, 어필 ' + r0(all.pitch / t * 100) + '%. 다음 판엔 비율을 바꿔 볼까?';
+    return '업무 ' + r0(work * 100) + '%, 사람(상사·동료·챙기기) ' + r0(people * 100) + '%, 어필 ' + r0(all.pitch / t * 100) + '%' + (all.gym ? ', 운동 ' + r0(all.gym / t * 100) + '%' : '') + '. 다음 판엔 비율을 바꿔 볼까?';
   }
 
   // ---------- 그리기 ----------
