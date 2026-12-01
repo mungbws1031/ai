@@ -20,6 +20,12 @@
         { label: '귀를 기울인다', fx: { gossip: 3 } },
         { label: '자리를 뜬다', fx: { hp: 2 } },
       ] },
+    { id: 'any_dinner', rank: 'any', text: '회식 자리. 상사가 술잔을 건넨다.',
+      choices: [
+        { label: '한 잔만 받고 일찍 들어간다', fx: { hp: -2 } },
+        { label: '상사 자랑을 늘어놓는다', fx: { hp: -4, like: { kim: 5, yoon: 5 } }, tag: 'flatter' },
+        { label: '동료들 잔도 챙긴다', fx: { hp: -4, like: { lee: 3, choi: 3 } } },
+      ] },
     { id: 'expose', rank: 'any', text: '뒷말이 퍼졌다. 누군가 당신의 이야기를 폭로했다!',
       choices: [
         { label: '정면 돌파', fx: { hp: -10, paengRisk: 10 } },

@@ -335,5 +335,77 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('loadMeta 예외/깨진 데이터 → 기본값', S.loadMeta(bad).bestRank === 0 && S.loadMeta({ getItem: () => '{x' }).endings.length === 0 && S.saveMeta({ bestRank: 1, endings: [] }, bad) === false);
 }
 
+// ---- Task 4 보완: 사건 뒤 번아웃, deserialize NPC 검증 ----
+{
+  const C = (id, rank, choices) => ({ id, rank, text: id, choices });
+  const hurt = [C('hurt', 'any', [{ label: 'x', fx: { hp: -50 } }])];
+  const weak = Object.assign(S.newGame(5, 'ally'), { hp: 20 });
+  const hb = S.advance(weak, A({ rest: 1, boss: 4 }), () => 0, hurt);
+  ok('사건 효과로 hp 0 → burnout, 주 진행 없음', hb.ending === 'burnout' && hb.hp === 0 && hb.week === 1, JSON.stringify([hb.ending, hb.hp, hb.week]));
+  const lateHurt = [C('lh', 'any', [{ label: 'x', fx: {}, later: { weeks: 1, fx: { hp: -100 }, text: '몸살' } }])];
+  let lb = S.advance(S.newGame(5, 'ally'), A({ rest: 5 }), () => 0, lateHurt);
+  ok('지연 효과 전엔 진행', !lb.ending && lb.week === 2 && lb.pending.length === 1);
+  lb = S.advance(lb, A({ rest: 5 }), () => 0, lateHurt);
+  ok('지연 효과로 hp 0 → burnout', lb.ending === 'burnout' && lb.hp === 0 && lb.week === 2, JSON.stringify([lb.ending, lb.hp, lb.week]));
+  const full = S.serialize(S.newGame(1, 'ally'));
+  ok('deserialize: NPC 5명 모두 있으면 로드', S.deserialize(full) !== null);
+  for (const id of ['kim', 'park', 'lee', 'choi', 'yoon']) {
+    const o = JSON.parse(full); delete o.npcs[id];
+    ok(`deserialize: npcs.${id} 누락 → null`, S.deserialize(JSON.stringify(o)) === null);
+  }
+  const o2 = JSON.parse(full); o2.npcs = {};
+  ok('deserialize: npcs {} → null', S.deserialize(JSON.stringify(o2)) === null);
+  const o3 = JSON.parse(full); o3.npcs.kim = { faction: 'A' };
+  ok('deserialize: NPC like 숫자 아님 → null', S.deserialize(JSON.stringify(o3)) === null);
+}
+
+// ---- Task 5: 밸런스 시뮬레이션 (시드 1~100) ----
+{
+  const C = (id, rank, choices) => ({ id, rank, text: id, choices });
+  const P = require('./strategies.js');
+  const t0 = Date.now();
+  const dist = (st, onCard) => {
+    const d = {};
+    for (let seed = 1; seed <= 100; seed++) {
+      const strat = onCard ? Object.assign({}, st, { choose: (c, s) => { onCard(c); return st.choose(c, s); } }) : st;
+      const e = P.playOut(seed, strat);
+      d[e] = (d[e] || 0) + 1;
+    }
+    return d;
+  };
+  ok('STRATEGIES: grinder·balanced·flatter', ['grinder', 'balanced', 'flatter'].every(k => P.STRATEGIES[k] && P.STRATEGIES[k].alloc && typeof P.STRATEGIES[k].choose === 'function'));
+  ok('grinder: alloc {work:5}, 항상 0번', P.STRATEGIES.grinder.alloc.work === 5 && P.STRATEGIES.grinder.choose({ choices: [{}, {}] }) === 0);
+  const bal = P.STRATEGIES.balanced;
+  const ba = bal.alloc(S.newGame(1, 'appeal'));
+  ok('balanced: 업무2·어필1·상사1·(동료|휴식)1', ba.work === 2 && ba.pitch === 1 && ba.boss === 1 && (ba.peers || 0) + (ba.rest || 0) === 1, JSON.stringify(ba));
+  const tired = bal.alloc(Object.assign(S.newGame(1, 'appeal'), { hp: 29 }));
+  ok('balanced: 체력 30 미만 → 휴식', tired.rest >= 1 && !tired.work, JSON.stringify(tired));
+  const card = { choices: [{ fx: { like: { kim: 1 } } }, { fx: { like: { kim: 9 } }, tag: 'flatter' }, { fx: { like: { kim: 3, lee: 2 } } }, { fx: {} }] };
+  ok('balanced: tag 없는 선택지 중 like 합 최대', bal.choose(card) === 2);
+  ok('flatter: tag 선택지 고름', P.STRATEGIES.flatter.choose(card) === 1);
+  const fa = P.STRATEGIES.flatter.alloc(S.newGame(1, 'flatter'));
+  ok('flatter: 상사4·어필1', fa.boss === 4 && fa.pitch === 1);
+  ok('playOut: 결정적 + 엔딩 문자열', P.playOut(7, bal) === P.playOut(7, bal) && typeof P.playOut(7, bal) === 'string');
+
+  const g = dist(P.STRATEGIES.grinder);
+  const b = dist(bal);
+  let exposes = 0;
+  const f = dist(P.STRATEGIES.flatter, (c) => { if (c.id === 'expose') exposes++; });
+  console.log('      grinder', JSON.stringify(g), '| balanced', JSON.stringify(b), '| flatter', JSON.stringify(f), 'expose', exposes);
+  ok('grinder: 사장 0회', !g.ceo, JSON.stringify(g));
+  ok('grinder: 대부분 팽 또는 번아웃', (g.paeng || 0) + (g.burnout || 0) >= 90, JSON.stringify(g));
+  ok('balanced: 사장 ≥ 60회', (b.ceo || 0) >= 60, JSON.stringify(b));
+  ok('flatter: 폭로 최소 1번', exposes >= 1, String(exposes));
+  // 사건 덕을 못 보는 중립 덱에서도 균형형이 통해야 한다(본 카드 교체에 덜 흔들리게)
+  const EVS = require('./events.js').EVENTS;
+  const neutral = [C('n1', 'any', [{ label: 'x', fx: {} }]), C('n2', 'any', [{ label: 'x', fx: {} }]), EVS.find(c => c.id === 'expose')];
+  const bn = {};
+  for (let seed = 1; seed <= 100; seed++) { const e = P.playOut(seed, bal, neutral); bn[e] = (bn[e] || 0) + 1; }
+  console.log('      balanced(중립 덱)', JSON.stringify(bn));
+  ok('balanced: 중립 덱에서도 사장 ≥ 60회', (bn.ceo || 0) >= 60, JSON.stringify(bn));
+  ok('grinder: 중립 덱에서도 사장 0회', [...Array(100)].every((_, i) => P.playOut(i + 1, P.STRATEGIES.grinder, neutral) !== 'ceo'));
+  ok('밸런스 시뮬레이션 < 5초', Date.now() - t0 < 5000, `${Date.now() - t0}ms`);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

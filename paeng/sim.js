@@ -39,7 +39,7 @@
     BOSS_LIKE_W: 0.4,      // 점수: 상사 호감 × 이 값
     PEER_LIKE_W: 0.3,      // 점수: 동료 평균 호감 × 이 값
     NETWORK_W: 2,          // 점수: 인맥(gossip) 1당 보너스
-    PERF_KEEP: 0.3,        // 승진 시 perf 남기는 비율
+    PERF_KEEP: 0.5,        // 승진 시 perf 남기는 비율 (Task 5: 0.3→0.5, 균형형이 다음 시즌을 버틸 만큼)
     RIVAL_KEEP: 0.5,       // 승진 시 라이벌 perf 남기는 비율
     FAIL_RISK: 35,         // 탈락 시 paengRisk
     REORG_RISK: 20,        // 개편: 약해진 쪽에 기대고 있었을 때 paengRisk
@@ -52,9 +52,10 @@
     QUIT_LIKE: 30,         // 사표 가능 최소 NPC 평균 호감
   };
   // 사원→대리, 대리→과장, 과장→팀장, 팀장→임원, 임원→사장
-  const THRESHOLDS = [50, 90, 140, 200, 280];
+  // Task 5 밸런스: 상위 직급 기준선을 낮춤(균형형 전략 시드 1~100 사장 도달 ≥ 60%)
+  const THRESHOLDS = [50, 90, 130, 170, 210];
   // 박대리 주간 성장: 직급(내 rank)별 고정량 × (0.8~1.2 난수)
-  const RIVAL_PERF = [6, 8, 10, 13, 16];
+  const RIVAL_PERF = [6, 7, 8, 9, 10]; // Task 5: 상위 직급 성장 완화(라이벌이 균형형을 매번 앞지르지 않게)
   const RIVAL_VIS = [0.03, 0.03, 0.025, 0.025, 0.02];
 
   // 초기 파벌: kim·lee·park = A, yoon·choi = B (박대리는 라이벌이지만 A 라인)
@@ -311,6 +312,7 @@
     s = resolveEvent(s, card.id, choose(card), deck);
     s = tickPending(s);
     if (s.ending) return s;
+    if (s.hp <= 0) { s.ending = 'burnout'; return s; } // 사건·지연 효과로 쓰러진 경우
     if (wk >= WEEKS) return evaluate(s);
     s.week = wk + 1;
     return s;
@@ -349,6 +351,7 @@
     if (!o || typeof o !== 'object' || o.v !== SAVE_VERSION) return null;
     for (const k of Object.keys(REQUIRED)) if (typeof o[k] !== REQUIRED[k]) return null;
     if (!o.npcs || typeof o.npcs !== 'object' || !o.rival || typeof o.rival !== 'object') return null;
+    for (const id of Object.keys(NPC0)) if (!o.npcs[id] || typeof o.npcs[id].like !== 'number') return null;
     if (!Array.isArray(o.pending) || !Array.isArray(o.log) || !Array.isArray(o.history)) return null;
     delete o.v;
     return o;
@@ -373,7 +376,7 @@
     } catch (e) { return metaDefault(); }
   }
 
-  const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
+  const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, RIVAL_PERF, RIVAL_VIS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
     rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
     advance, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
