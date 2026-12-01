@@ -815,5 +815,40 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('grinderGym: 사장 0회(운동이 일벌레를 구하지 않는다)', !dg.ceo, JSON.stringify(dg));
 }
 
+// 아바타: 검증·기본값·옛 저장 호환
+{
+  const D = S.AVATAR_DEFAULT;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  ok('아바타: 선택지 4종(얼굴·머리·안경·옷), 기본값은 선택지 안', same(Object.keys(S.AVATAR_OPTS), ['face', 'hair', 'glasses', 'outfit']) && Object.keys(D).every(k => S.AVATAR_OPTS[k].includes(D[k])));
+  ok('아바타: 머리 5종 이상(대머리·단발·긴 머리·짧은 머리·파마 포함), 안경 없음/동그란/네모', S.AVATAR_OPTS.hair.length >= 5 && ['bald', 'bob', 'long', 'short', 'perm'].every(h => S.AVATAR_OPTS.hair.includes(h)) && same(S.AVATAR_OPTS.glasses, ['none', 'round', 'square']));
+  ok('newGame: 아바타 없으면 기본값', same(S.newGame(1, 'appeal').avatar, D));
+  const mine = { face: 'square', hair: 'perm', glasses: 'round', outfit: 'green' };
+  const ga = S.newGame(1, 'appeal', mine);
+  ok('newGame: 고른 아바타 그대로', same(ga.avatar, mine));
+  ok('newGame: 아바타는 복사본(넘긴 객체를 바꿔도 상태는 그대로)', (() => { const m = Object.assign({}, mine); const g2 = S.newGame(1, 'appeal', m); m.hair = 'bald'; return g2.avatar.hair === 'perm'; })());
+  ok('newGame: 틀린 값·모르는 키는 기본값으로, 맞는 값은 남긴다', same(S.newGame(1, 'appeal', { face: 'alien', hair: 'bob', glasses: 3, hat: 'x' }).avatar, { face: D.face, hair: 'bob', glasses: D.glasses, outfit: D.outfit }));
+  ok('newGame: 아바타가 객체가 아니어도 던지지 않고 기본값', same(S.newGame(1, 'appeal', 'perm').avatar, D) && same(S.newGame(1, 'appeal', null).avatar, D));
+  ok('normAvatar: 일부만 있으면 나머지는 기본값', same(S.normAvatar({ outfit: 'wine' }), Object.assign({}, D, { outfit: 'wine' })));
+  ok('아바타는 같은 시드의 계산을 바꾸지 않는다', (() => { const x = S.planWeek(S.newGame(5, 'appeal'), A({ work: 3, pitch: 2 })), y = S.planWeek(S.newGame(5, 'appeal', mine), A({ work: 3, pitch: 2 })); return x.perf === y.perf && x.vis === y.vis && x.hp === y.hp; })());
+  ok('checkpoint에 아바타 포함', same(ga.checkpoint.avatar, mine));
+  const ended = Object.assign(S.planWeek(ga, A({ work: 5 })), { ending: 'paeng' });
+  const rt = S.retrySeason(ended);
+  ok('이 시즌부터 다시: 아바타 유지', rt && same(rt.avatar, mine) && same(rt.checkpoint.avatar, mine));
+  const rtt = S.deserialize(S.serialize(ga));
+  ok('아바타 직렬화 왕복', rtt && same(rtt.avatar, mine) && same(rtt.checkpoint.avatar, mine));
+  // 옛 저장(아바타 없음)은 지우지 않고 기본 모습으로 읽는다
+  const old = JSON.parse(S.serialize(Object.assign(S.newGame(9, 'ally'), { season: 2, week: 4, perf: 33 })));
+  delete old.avatar; delete old.checkpoint.avatar;
+  const ob = S.deserialize(JSON.stringify(old));
+  ok('옛 저장(아바타 없음) → 로드, 기본 아바타, 다른 값은 그대로', ob && same(ob.avatar, D) && ob.season === 2 && ob.week === 4 && ob.perf === 33, JSON.stringify(ob && ob.avatar));
+  ok('옛 저장(아바타 없음) → checkpoint도 기본 아바타, 다시 하기에도 유지', ob && same(ob.checkpoint.avatar, D) && same(S.retrySeason(Object.assign(ob, { ending: 'paeng' })).avatar, D));
+  const bad = Object.assign({}, old, { avatar: { face: 'zzz', hair: 42 } });
+  const bb = S.deserialize(JSON.stringify(bad));
+  ok('저장의 아바타 값이 틀리면 기본값으로 고쳐 읽는다(null 아님)', bb && same(bb.avatar, D));
+  const store = { m: {}, setItem(k, v) { this.m[k] = v; }, getItem(k) { return this.m[k] === undefined ? null : this.m[k]; } };
+  S.saveGame(ga, store);
+  ok('saveGame/loadGame: 아바타 유지', same(S.loadGame(store).avatar, mine));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -119,6 +119,20 @@
   }
 
   const TRAITS = ['flatter', 'appeal', 'network', 'ally'];
+  // 내 아바타(사원증 사진): 고른 값만 저장한다. 표정·직급 장식은 화면(ui.js)이 상태에서 그때그때 정한다.
+  const AVATAR_OPTS = {
+    face: ['round', 'oval', 'long', 'square'],            // 얼굴형·피부 톤
+    hair: ['short', 'part', 'bob', 'long', 'perm', 'bald'],
+    glasses: ['none', 'round', 'square'],
+    outfit: ['navy', 'gray', 'beige', 'green', 'wine'],
+  };
+  const AVATAR_DEFAULT = { face: 'oval', hair: 'short', glasses: 'none', outfit: 'navy' };
+  // 아는 키·값만 남기고 빠지거나 틀린 값은 기본값으로 (던지지 않는다: 옛 저장·잘못된 입력도 게임은 계속된다)
+  function normAvatar(a) {
+    const out = {};
+    for (const k of Object.keys(AVATAR_OPTS)) out[k] = a && typeof a === 'object' && AVATAR_OPTS[k].includes(a[k]) ? a[k] : AVATAR_DEFAULT[k];
+    return out;
+  }
 
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   const copy = (s) => JSON.parse(JSON.stringify(s));
@@ -132,10 +146,10 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  function newGame(seed, trait) {
+  function newGame(seed, trait, avatar) {
     if (!TRAITS.includes(trait)) throw new Error('unknown trait: ' + trait);
     const s = {
-      seed, rngState: seed | 0,
+      seed, rngState: seed | 0, avatar: normAvatar(avatar),
       week: 1, season: 1, rank: 0,
       hp: 80, perf: 0, vis: 0.3, gossip: 0, paengRisk: 10, fails: 0,
       fitness: 0, lastGym: 1, // 단련, 마지막으로 운동한(또는 단련이 빠진) 절대 주
@@ -564,6 +578,9 @@
     if (o.fitness === undefined) o.fitness = 0;
     if (o.lastGym === undefined) o.lastGym = absWeek(o);
     if (typeof o.fitness !== 'number' || typeof o.lastGym !== 'number') return null;
+    // 아바타가 생기기 전 저장도 읽는다: 기본 모습(저장은 지우지 않는다). checkpoint도 같이 맞춘다(이 시즌부터 다시)
+    o.avatar = normAvatar(o.avatar);
+    if (o.checkpoint && typeof o.checkpoint === 'object') o.checkpoint.avatar = normAvatar(o.checkpoint.avatar || o.avatar);
     delete o.v;
     return o;
   }
@@ -590,7 +607,7 @@
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, RIVAL_PERF, RIVAL_VIS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
     rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
     advance, beginWeek, finishWeek, riskView, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
-    CORE, NO_RECRUIT, power, recruitChance, betrayalCheck, absWeek };
+    CORE, NO_RECRUIT, AVATAR_OPTS, AVATAR_DEFAULT, normAvatar, power, recruitChance, betrayalCheck, absWeek };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -1,4 +1,4 @@
-// node paeng/test-play.js — 실제 브라우저(Playwright)로 폰·PC 폭에서 엔딩까지 한 판씩 자동 플레이. 콘솔 오류·가로 넘침·예고 일치·재시작 경로·운동 줄 확인
+// node paeng/test-play.js — 실제 브라우저(Playwright)로 폰·PC 폭에서 엔딩까지 한 판씩 자동 플레이. 콘솔 오류·가로 넘침·예고 일치·재시작 경로·운동 줄 확인 · 아바타(시작·계획·사건 화면의 내 사원증 사진)
 const { chromium } = require('playwright');
 const OUT = require('os').tmpdir();
 const URL = 'file://' + require('path').join(__dirname, 'index.html');
@@ -14,13 +14,25 @@ async function run(width, height, tag, choicePolicy) {
   const btn = sel => p.locator(sel).first();
   const has = async sel => (await p.locator(sel).count()) > 0;
   const overflow = async () => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  const stats = { weeks: 0, events: 0, reviews: 0, recruitWeeks: 0, intelWeeks: 0, gymWeeks: 0, gymRow: true, fitShown: true, previews: 0, previewMatch: 0, maxOverflow: 0, hpWarn: 0, screens: {} };
+  const stats = { avatar: {}, planMe: true, eventMe: true, weeks: 0, events: 0, reviews: 0, recruitWeeks: 0, intelWeeks: 0, gymWeeks: 0, gymRow: true, fitShown: true, previews: 0, previewMatch: 0, maxOverflow: 0, hpWarn: 0, screens: {} };
   const shot = async name => { if (!stats.screens[name]) { stats.screens[name] = 1; await p.screenshot({ path: `${OUT}/${tag}-${name}.png` }); } };
 
   await p.fill('#nm', '테스트');
   await p.check('input[name=trait][value="appeal"]').catch(() => p.locator('input[name=trait]').first().check());
+  // 아바타: 무작위 → 미리보기가 바뀐다, 그다음 직접 고르기(라벨 클릭 + 키보드 화살표)
+  const meAttr = async (sel) => p.evaluate(s => { const e = document.querySelector(s); return e ? ['face', 'hair', 'glasses', 'outfit'].map(k => e.getAttribute('data-' + k)).join('/') : null; }, sel);
+  const before = await meAttr('#me-preview svg[data-me]');
+  await btn('[data-act=random-avatar]').click(); await p.waitForTimeout(40);
+  stats.avatar.random = before !== null && (await meAttr('#me-preview svg[data-me]')) !== before;
+  for (const [k, v] of [['face', 'square'], ['hair', 'perm'], ['outfit', 'green'], ['glasses', 'none']]) await btn(`label.opt:has(input[name=av-${k}][value=${v}])`).click();
+  await p.focus('input[name=av-glasses][value=none]'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(40);
+  stats.avatar.keyboard = await p.evaluate(() => document.querySelector('input[name=av-glasses]:checked').value === 'round');
+  stats.avatar.start = (await meAttr('#me-preview svg[data-me]')) === 'square/perm/round/green';
+  stats.avatar.optTargets = await p.evaluate(() => [...document.querySelectorAll('label.opt')].every(l => { const r = l.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }));
   await shot('start');
   await btn('[data-act=new]').click();
+  await p.waitForTimeout(60);
+  stats.avatar.saved = await p.evaluate(() => { try { const a = JSON.parse(localStorage.getItem('paeng.save.v2')).avatar; return a.hair === 'perm' && a.glasses === 'round' && a.face === 'square' && a.outfit === 'green'; } catch (e) { return false; } });
 
   let preview = null, guard = 0, ending = null;
   while (guard++ < 400) {
@@ -28,6 +40,7 @@ async function run(width, height, tag, choicePolicy) {
     stats.maxOverflow = Math.max(stats.maxOverflow, await overflow());
     if (await has('[data-act=confirm]')) {
       await shot('plan');
+      if ((await meAttr('.top svg[data-me]')) !== 'square/perm/round/green') stats.planMe = false;
       const body = await p.locator('body').innerText();
       if (/체력이 바닥/.test(body)) { stats.hpWarn++; await shot('plan-lowhp'); }
       const hp = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem('paeng.save.v2')).hp; } catch (e) { return 100; } });
@@ -57,6 +70,7 @@ async function run(width, height, tag, choicePolicy) {
     }
     if (await has('[data-act=choose]')) {
       await shot('event');
+      if ((await meAttr('.vs-me svg[data-me]')) !== 'square/perm/round/green') stats.eventMe = false;
       const txt = (await p.locator('main, body').first().innerText()).replace(/\s+/g, ' ');
       if (preview) { stats.previews++; if (txt.includes(preview.slice(0, 12))) stats.previewMatch++; preview = null; }
       const n = await p.locator('[data-act=choose]').count();
@@ -88,7 +102,8 @@ async function run(width, height, tag, choicePolicy) {
   res.push(await run(390, 844, 'phone', (i, n) => (n > 1 && i % 3 === 1 ? 1 : 0)));
   res.push(await run(1100, 800, 'pc', (i, n) => (n > 2 && i % 2 ? 2 : 0)));
   console.log(JSON.stringify(res, null, 1));
-  const bad = res.filter(r => r.errors.length || r.maxOverflow > 0 || !r.ending || r.previews !== r.previewMatch || !r.endedEntry || !r.gymRow || !r.fitShown || !r.gymWeeks);
-  console.log(bad.length ? 'FAIL ' + bad.map(r => r.tag).join(',') : 'PASS  폰·PC 한 판씩 엔딩까지, 오류 0');
+  const bad = res.filter(r => r.errors.length || r.maxOverflow > 0 || !r.ending || r.previews !== r.previewMatch || !r.endedEntry || !r.gymRow || !r.fitShown || !r.gymWeeks
+    || !r.planMe || !r.eventMe || !r.avatar.random || !r.avatar.keyboard || !r.avatar.start || !r.avatar.saved || !r.avatar.optTargets);
+  console.log(bad.length ? 'FAIL ' + bad.map(r => r.tag).join(',') : 'PASS  폰·PC 한 판씩 엔딩까지, 오류 0, 아바타가 시작·계획·사건 화면에');
   if (bad.length) process.exit(1);
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });
