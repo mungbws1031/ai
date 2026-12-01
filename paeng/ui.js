@@ -26,13 +26,13 @@
     { k: 'peers', name: '동료와 밥·커피', hint: '동료 호감 ↑' },
     { k: 'intel', name: '정보 수집', hint: '다음 주 사건 미리 보기 · 팽 위험이 정확해진다' },
     { k: 'rest', name: '휴식', hint: '' },
-    // 운동: 숫자는 sim.js 상수에서 (예: 체력 +4 · 단련 +1 (일할 때 체력 소모 −3%))
+    // 운동: 숫자는 sim.js 상수에서 (예: 체력 +4 · 단련 +1 (행동 체력 소모 −3%))
     { k: 'gym', name: '운동', hint: '' },
     { k: 'recruit', name: '사람 챙기기', hint: '한 사람 호감 크게 ↑ · 내 사람 제안' },
   ];
   const LOW_HP = 30;
   function hintOf(x) {
-    if (x.k === 'gym') return hpTag('gym') + ' · 단련 +' + S.K.GYM_FIT + ' (일할 때 체력 소모 −' + r0(S.K.FIT_CUT * S.K.GYM_FIT * 100) + '%)';
+    if (x.k === 'gym') return hpTag('gym') + ' · 단련 +' + S.K.GYM_FIT + ' (행동 체력 소모 −' + r0(S.K.FIT_CUT * S.K.GYM_FIT * 100) + '%)';
     return (x.hint ? x.hint + ' · ' : '') + hpTag(x.k);
   }
   const ACT = {}; ACTIONS.forEach(function (a) { ACT[a.k] = a; });
