@@ -11,6 +11,15 @@
   const RANKS = ['사원', '대리', '과장', '팀장', '임원', '사장'];
   const KEYS = ['work', 'pitch', 'boss', 'peers', 'intel', 'rest'];
   const SLOTS = 5, WEEKS = 6;
+  // 사건 카드 목록: Node는 require, 브라우저는 window.PaengEvents (events.js를 먼저 로드)
+  const EVENTS = (typeof module !== 'undefined' && module.exports)
+    ? require('./events.js').EVENTS
+    : (root.PaengEvents ? root.PaengEvents.EVENTS : []);
+  const EV = {
+    EXPOSE_AT: 60,     // gossip가 이 값 이상이면 폭로 카드 강제
+    EXPOSE_DROP: 40,   // 폭로 해결 시 gossip 감소
+    TAG_GOSSIP: 15,    // 평판 위험 선택(tag) 시 gossip 증가
+  };
 
   // 칸 1개당 효과(계수)
   const K = {
@@ -76,7 +85,7 @@
       hp: 80, perf: 0, vis: 0.3, gossip: 0, paengRisk: 10, fails: 0,
       npcs: copy(NPC0),
       rival: { perf: 0, vis: 0.3 },
-      pending: [], log: [], ending: null, history: [],
+      pending: [], log: [], ending: null, history: [], usedEvents: [],
     };
     // 특성: 시작 이점
     if (trait === 'flatter') { s.npcs.kim.like += 15; s.npcs.yoon.like += 5; }
@@ -200,8 +209,75 @@
     return clamp(s);
   }
 
+  // ---- 사건 엔진 ----
+
+  // Effect를 적용한 새 State (clamp 포함)
+  function applyFx(state, fx) {
+    const s = copy(state);
+    fx = fx || {};
+    for (const k of ['hp', 'perf', 'vis', 'gossip', 'paengRisk']) if (fx[k]) s[k] += fx[k];
+    for (const id of Object.keys(fx.like || {})) if (s.npcs[id]) s.npcs[id].like += fx.like[id];
+    if (fx.ending) s.ending = fx.ending;
+    return clamp(s);
+  }
+
+  // 이번 사건 카드. state는 바꾸지 않는다(같은 state → 같은 카드).
+  function drawEvent(state, deck) {
+    deck = deck || EVENTS;
+    if (state.gossip >= EV.EXPOSE_AT) {
+      const ex = EVENTS.find(c => c.id === 'expose') || deck.find(c => c.id === 'expose');
+      if (ex) return ex;
+    }
+    const used = state.usedEvents || [];
+    const fresh = (c) => c.id !== 'expose' && !used.includes(c.id);
+    const r = { rngState: state.rngState };
+    const pick = (list) => list[Math.floor(rng(r) * list.length)];
+    let pool = deck.filter(c => c.rank === state.rank && fresh(c));
+    if (!pool.length) pool = deck.filter(c => c.rank === 'any' && fresh(c));
+    if (!pool.length) pool = deck.filter(c => c.rank === 'any' && c.id !== 'expose'); // 소진: 재사용
+    if (!pool.length) pool = EVENTS.filter(c => c.rank === 'any' && c.id !== 'expose');
+    return pick(pool);
+  }
+
+  // 선택지를 적용한 새 State. later는 pending으로, tag는 gossip +15.
+  function resolveEvent(state, cardId, choiceIdx, deck) {
+    const card = (deck || EVENTS).find(c => c.id === cardId) || EVENTS.find(c => c.id === cardId);
+    if (!card) throw new Error('unknown event: ' + cardId);
+    const ch = card.choices[choiceIdx];
+    if (!ch) throw new Error('bad choice: ' + cardId + '[' + choiceIdx + ']');
+    let s = applyFx(state, ch.fx);
+    if (ch.tag) s.gossip += EV.TAG_GOSSIP;
+    if (card.id === 'expose') s.gossip -= EV.EXPOSE_DROP;
+    if (ch.history) s.lastHistory = ch.history;
+    if (ch.later) {
+      const abs = (s.season - 1) * WEEKS + s.week + ch.later.weeks; // 시즌을 이어 센 절대 주
+      s.pending.push({
+        dueSeason: Math.floor((abs - 1) / WEEKS) + 1, dueWeek: (abs - 1) % WEEKS + 1,
+        fx: ch.later.fx, text: ch.later.text,
+      });
+    }
+    s.usedEvents = (s.usedEvents || []).slice();
+    if (card.id !== 'expose' && !s.usedEvents.includes(card.id)) s.usedEvents.push(card.id);
+    return clamp(s);
+  }
+
+  // 만기(<= 현재 시즌·주)가 된 지연 효과를 적용한다. ending 이후엔 pending을 비운다.
+  function tickPending(state) {
+    let s = copy(state);
+    if (s.ending) { s.pending = []; return s; }
+    const due = (p) => p.dueSeason < s.season || (p.dueSeason === s.season && p.dueWeek <= s.week);
+    const now = s.pending.filter(due);
+    s.pending = s.pending.filter(p => !due(p));
+    for (const p of now) {
+      s = applyFx(s, p.fx);
+      if (p.text) s.log.push({ season: s.season, week: s.week, text: p.text });
+      if (s.ending) { s.pending = []; break; }
+    }
+    return s;
+  }
+
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
-    rivalWeek, rivalScore, likeEffect, score, reorg, evaluate };
+    rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
 })(typeof window !== 'undefined' ? window : this);

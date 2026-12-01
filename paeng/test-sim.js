@@ -151,5 +151,86 @@ const ev3 = S.evaluate(ev({ season: 3, perf: 0 }));
 ok('evaluate: season 3 끝에 reorg 호출', /^[AB]$/.test(ev3.weakFaction), String(ev3.weakFaction));
 ok('결정성: 같은 입력 → 같은 evaluate', JSON.stringify(S.evaluate(ev({ season: 3 }))) === JSON.stringify(S.evaluate(ev({ season: 3 }))));
 
+// ---- 사건 엔진 (Task 3) ----
+{
+const C = (id, rank, choices, extra) => Object.assign({ id, rank, text: id, choices }, extra || {});
+const deckR0 = [C('a', 0, [{ label: 'x', fx: { hp: -5 } }]), C('b', 0, [{ label: 'x', fx: {} }]),
+  C('g1', 'any', [{ label: 'x', fx: {} }])];
+let es = S.newGame(5, 'flatter');
+const d1 = S.drawEvent(es, deckR0);
+ok('drawEvent: 직급 덱에서 뽑음', d1 && d1.rank === 0 && ['a', 'b'].includes(d1.id), JSON.stringify(d1));
+es = S.resolveEvent(es, d1.id, 0, deckR0);
+const d2 = S.drawEvent(es, deckR0);
+ok('drawEvent: 이미 쓴 카드는 안 뽑음', d2.id !== d1.id && d2.rank === 0);
+es = S.resolveEvent(es, d2.id, 0, deckR0);
+const d3 = S.drawEvent(es, deckR0);
+ok('덱 소진 → 공용(any) 카드', d3 && d3.id === 'g1' && d3.rank === 'any');
+es = S.resolveEvent(es, 'g1', 0, deckR0);
+ok('공용도 소진되면 재사용(undefined 아님)', S.drawEvent(es, deckR0).id === 'g1');
+ok('기본 deck(EVENTS)로 항상 카드 반환', S.drawEvent(S.newGame(1, 'ally')).id !== undefined);
+ok('usedEvents 기록', es.usedEvents.includes('a') && es.usedEvents.includes('b'));
+ok('drawEvent는 결정적', S.drawEvent(S.newGame(9, 'flatter'), deckR0).id === S.drawEvent(S.newGame(9, 'flatter'), deckR0).id);
+
+// 즉시 효과 + like + clamp + ending
+const deckFx = [C('f', 0, [
+  { label: 'a', fx: { hp: -200, perf: 5, vis: 2, gossip: 3, paengRisk: 7, like: { kim: 10, yoon: -300 } } },
+  { label: 'b', fx: { ending: 'quit' } }])];
+const f0 = S.newGame(1, 'ally');
+const f1 = S.resolveEvent(f0, 'f', 0, deckFx);
+ok('즉시 fx 적용 + clamp', f1.hp === 0 && f1.vis === 1 && f1.perf === f0.perf + 5 && f1.gossip === f0.gossip + 3 && f1.paengRisk === f0.paengRisk + 7 && f1.npcs.kim.like === f0.npcs.kim.like + 10 && f1.npcs.yoon.like === -100, JSON.stringify(f1));
+ok('원본 불변', f0.hp === 90 && !(f0.usedEvents && f0.usedEvents.length));
+ok('fx.ending → state.ending', S.resolveEvent(f0, 'f', 1, deckFx).ending === 'quit');
+ok('잘못된 cardId/choice → throw', throws(() => S.resolveEvent(f0, 'zz', 0, deckFx)) && throws(() => S.resolveEvent(f0, 'f', 9, deckFx)));
+
+// tag → gossip +15, history 저장
+const deckTag = [C('t', 0, [{ label: 'a', fx: {}, tag: 'flatter', history: 'h1' }, { label: 'b', fx: {} }])];
+const t1 = S.resolveEvent(S.newGame(1, 'ally'), 't', 0, deckTag);
+ok('tag → gossip +15', t1.gossip === S.newGame(1, 'ally').gossip + 15, String(t1.gossip));
+ok('history → lastHistory', t1.lastHistory === 'h1');
+ok('tag 없으면 gossip 그대로', S.resolveEvent(S.newGame(1, 'ally'), 't', 1, deckTag).gossip === S.newGame(1, 'ally').gossip);
+
+// 지연 효과: later 2주 뒤
+const deckLater = [C('l', 0, [{ label: 'a', fx: {}, later: { weeks: 2, fx: { hp: -10, like: { lee: -5 } }, text: '소문이 돌았다' } }])];
+let l = S.resolveEvent(S.newGame(1, 'ally'), 'l', 0, deckLater);
+ok('later → pending에 절대 만기', l.pending.length === 1 && l.pending[0].dueSeason === 1 && l.pending[0].dueWeek === 3, JSON.stringify(l.pending));
+const hp0 = l.hp, lee0 = l.npcs.lee.like;
+l = S.tickPending(l);
+ok('만기 전엔 미적용', l.hp === hp0 && l.pending.length === 1);
+l.week = 3; l = S.tickPending(l);
+ok('2주 뒤 적용 + log text + pending 비움', l.hp === hp0 - 10 && l.npcs.lee.like === lee0 - 5 && l.pending.length === 0 && l.log.some(e => e === '소문이 돌았다' || e.text === '소문이 돌았다'), JSON.stringify(l.log));
+// 시즌 경계
+let lb = S.newGame(1, 'ally'); lb.week = 5;
+lb = S.resolveEvent(lb, 'l', 0, deckLater);
+ok('시즌 경계: 5주+2 → 다음 시즌 1주', lb.pending[0].dueSeason === 2 && lb.pending[0].dueWeek === 1, JSON.stringify(lb.pending));
+const lbH = lb.hp;
+let lb2 = S.tickPending(Object.assign(JSON.parse(JSON.stringify(lb)), { week: 6 }));
+ok('시즌 경계: 6주엔 미적용', lb2.hp === lbH && lb2.pending.length === 1);
+lb2.season = 2; lb2.week = 1; lb2 = S.tickPending(lb2);
+ok('시즌 경계: 다음 시즌 1주에 적용', lb2.hp === lbH - 10 && lb2.pending.length === 0);
+// 한참 지난 시즌이면 일괄 적용(<=)
+let lb3 = S.resolveEvent(Object.assign(S.newGame(1, 'ally'), { week: 5 }), 'l', 0, deckLater);
+lb3.season = 4; lb3.week = 1; lb3 = S.tickPending(lb3);
+ok('이미 지난 만기도 적용', lb3.pending.length === 0);
+// ending 이후 pending 무시
+let le = S.resolveEvent(S.newGame(1, 'ally'), 'l', 0, deckLater);
+le.ending = 'paeng'; le.week = 6; const leHp = le.hp; le = S.tickPending(le);
+ok('ending 이후 pending 무시/비움', le.pending.length === 0 && le.hp === leHp);
+// later fx가 ending을 일으키면 이후 pending은 버린다
+const deckEnd = [C('e', 0, [{ label: 'a', fx: {}, later: { weeks: 1, fx: { ending: 'paeng' }, text: '팽' } }, { label: 'b', fx: {}, later: { weeks: 1, fx: { hp: -1 }, text: 'z' } }])];
+let ee = S.resolveEvent(S.resolveEvent(S.newGame(1, 'ally'), 'e', 0, deckEnd), 'e', 1, deckEnd);
+ee.week = 2; ee = S.tickPending(ee);
+ok('지연 ending 발생 → pending 비움', ee.ending === 'paeng' && ee.pending.length === 0);
+
+// 폭로
+let ex = S.newGame(2, 'ally'); ex.gossip = 60;
+const xd = S.drawEvent(ex, deckR0);
+ok('gossip≥60 → expose 강제', xd.id === 'expose');
+ok('gossip 59 → 폭로 아님', S.drawEvent(Object.assign(S.newGame(2, 'ally'), { gossip: 59 }), deckR0).id !== 'expose');
+const xr = S.resolveEvent(ex, 'expose', 0, deckR0);
+ok('폭로 해결 → gossip -40', xr.gossip === 20, String(xr.gossip));
+ok('EVENTS: rank0·any·expose 포함', E_ok());
+function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.rank === 0) && E.some(c => c.rank === 'any') && E.some(c => c.id === 'expose') && E.every(c => c.choices.length >= 1); }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
