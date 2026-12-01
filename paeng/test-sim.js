@@ -669,5 +669,36 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('문구에 설교("~해야 한다") 없음', texts.every(t => !/해야 한다|해야 합니다/.test(t)), texts.filter(t => /해야 한다|해야 합니다/.test(t)).join(' | '));
 }
 
+// Task 7: 화면용 두 단계(beginWeek → finishWeek)는 advance와 같은 결과
+{
+  const NP = require('./npcs.js').NPCS;
+  const pickFirst = () => 0;
+  const plans = [A({ work: 2, pitch: 1, boss: 1, rest: 1 }), Object.assign(A({ work: 2, pitch: 1, boss: 1, recruit: 1 }), { target: 'jung' })];
+  let same = true, a = S.newGame(11, 'ally'), b = S.newGame(11, 'ally');
+  for (let i = 0; i < 30 && !a.ending; i++) {
+    const al = plans[i % 2];
+    a = S.advance(a, al, pickFirst);
+    const st = S.beginWeek(b, al);
+    b = st.card ? S.finishWeek(st.state, st.card.id, 0) : st.state;
+    if (JSON.stringify(a) !== JSON.stringify(b)) { same = false; break; }
+  }
+  ok('beginWeek+finishWeek ≡ advance (30주, 등용 포함)', same);
+  const g0 = S.newGame(5, 'flatter'), j0 = JSON.stringify(g0);
+  const bw = S.beginWeek(g0, A({ rest: 5 }));
+  ok('beginWeek: 카드를 주고 week는 그대로, 원본 불변', bw.card && bw.card.id && bw.state.week === 1 && JSON.stringify(g0) === j0);
+  const dying = Object.assign(S.clamp(S.newGame(5, 'flatter')), { hp: 1 });
+  const bd = S.beginWeek(dying, A({ work: 5 }));
+  ok('beginWeek: 체력 0 → card null, burnout', bd.card === null && bd.state.ending === 'burnout');
+  // 6주차 마무리 → 인사철 성적표
+  let r = S.newGame(9, 'appeal');
+  for (let i = 0; i < 6 && !r.ending; i++) { const st = S.beginWeek(r, A({ work: 2, pitch: 1, boss: 1, peers: 1 })); r = st.card ? S.finishWeek(st.state, st.card.id, 0) : st.state; }
+  ok('6주 뒤 reports 1개 + lastReport(score·rival·threshold·power·powerMin·result)',
+    r.reports.length === 1 && r.lastReport && ['score', 'rival', 'threshold', 'power', 'powerMin'].every(k => typeof r.lastReport[k] === 'number')
+    && ['promoted', 'held', 'paeng', 'ceo'].includes(r.lastReport.result) && r.lastReport.season === 1, JSON.stringify(r.lastReport));
+  ok('ev() 같은 옛 state(reports 없음)도 evaluate 가능', S.evaluate(Object.assign(S.newGame(2, 'ally'), { week: 6, reports: undefined })).reports.length === 1);
+  // 초상화: 핵심 5명은 svg 필드, 사원증 끈 색(lan)
+  ok('핵심 5명은 svg·lan 필드를 가짐', S.CORE.every(id => { const n = NP.find(x => x.id === id); return n && /<ellipse/.test(n.svg) && /^#[0-9a-f]{6}$/i.test(n.lan); }));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

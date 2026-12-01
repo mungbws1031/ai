@@ -132,7 +132,7 @@
       hp: 80, perf: 0, vis: 0.3, gossip: 0, paengRisk: 10, fails: 0,
       npcs: copy(NPC0),
       rival: { perf: 0, vis: 0.3 },
-      pending: [], log: [], ending: null, history: [], usedEvents: [],
+      pending: [], log: [], ending: null, history: [], usedEvents: [], reports: [],
     };
     // 특성: 시작 이점
     if (trait === 'flatter') { s.npcs.kim.like += 15; s.npcs.yoon.like += 5; }
@@ -310,7 +310,11 @@
     let s = copy(state);
     const sc = score(s), rv = rivalScore(s);
     // 직급별 세력 하한(대리→과장부터): 내 사람이 없으면 위로 못 간다
-    const powerOk = power(s, 'me') >= (E.POWER_MIN[s.rank] || 0);
+    const pw = power(s, 'me'), pwMin = E.POWER_MIN[s.rank] || 0;
+    const powerOk = pw >= pwMin;
+    // 인사철 화면·회고가 읽는 성적표(평가 직전 수치). result는 아래에서 채운다.
+    const report = { season: s.season, rank: s.rank, score: sc, rival: rv, threshold: THRESHOLDS[s.rank],
+      power: pw, powerMin: pwMin, result: null };
     if (sc >= THRESHOLDS[s.rank] && sc > rv && powerOk) {
       s.rank += 1; s.fails = 0; s.perf *= E.PERF_KEEP; s.rival.perf *= E.RIVAL_KEEP;
       if (s.rank >= RANKS.length - 1) { s.lastEval = 'ceo'; s.ending = 'ceo'; }
@@ -321,6 +325,9 @@
       if (s.fails >= E.MAX_FAILS || s.paengRisk >= 100) { s.lastEval = 'paeng'; s.ending = 'paeng'; }
       else s.lastEval = 'held';
     }
+    report.result = s.lastEval;
+    s.lastReport = report;
+    s.reports = (s.reports || []).concat([report]);
     s = clamp(s);
     if (s.ending) return s;
     s = reorg(s);
@@ -427,12 +434,27 @@
   // planWeek는 week를 올려 두므로, 사건·지연효과는 원래 주 기준으로 처리하고 달력은 마지막에 한 번만 넘긴다.
   function advance(state, alloc, choose, deck) {
     if (state.ending) return state;
+    const b = beginWeek(state, alloc, deck);
+    if (!b.card) return b.state;
+    return finishWeek(b.state, b.card.id, choose(b.card, b.state), deck);
+  }
+
+  // 화면용 두 단계(advance와 같은 계산을 둘로 나눔): 계획 확정 → 카드 보여 주기 → 선택 → 마무리.
+  // beginWeek: 계획을 적용하고 이번 주 카드를 뽑는다. week는 그대로(사건은 이 주 기준).
+  //   → { state, card } — 체력 0이면 card는 null이고 state.ending === 'burnout'.
+  //   이 중간 state는 저장하지 않는다(다시 계획하면 두 번 적용된다). 저장은 finishWeek 뒤에.
+  function beginWeek(state, alloc, deck) {
+    if (state.ending) return { state, card: null };
     const wk = state.week;
-    let s = planWeek(state, alloc);
+    const s = planWeek(state, alloc);
     s.week = wk;
-    if (s.hp <= 0) { s.ending = 'burnout'; return s; }
-    const card = drawEvent(s, deck);
-    s = resolveEvent(s, card.id, choose(card, s), deck);
+    if (s.hp <= 0) { s.ending = 'burnout'; return { state: s, card: null }; }
+    return { state: s, card: drawEvent(s, deck) };
+  }
+  // finishWeek: beginWeek가 준 state에 선택을 적용하고, 지연 효과·(6주차면) 인사철 평가·달력 넘김까지 한다.
+  function finishWeek(state, cardId, choiceIdx, deck) {
+    const wk = state.week;
+    let s = resolveEvent(state, cardId, choiceIdx, deck);
     s = tickPending(s);
     if (s.ending) return s;
     if (s.hp <= 0) { s.ending = 'burnout'; return s; } // 사건·지연 효과로 쓰러진 경우
@@ -507,7 +529,7 @@
 
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, RIVAL_PERF, RIVAL_VIS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
     rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
-    advance, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
+    advance, beginWeek, finishWeek, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
     CORE, NO_RECRUIT, power, recruitChance, betrayalCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;

@@ -1,0 +1,593 @@
+/*
+ * ui.js — '팽 당하지 마' 화면. 계산은 전부 sim.js(window.PaengSim)가 하고, 여기는 그리기와 입력만 한다.
+ * 흐름: 시작 → 주간 계획 → (명단에서 챙길 사람 고르기) → 사건 → 결과 → [6주차면 인사철] → … → 결말 → 회고
+ * 한 주는 S.beginWeek(계획 적용 + 카드 뽑기) → 선택 → S.finishWeek(선택·지연 효과·평가)로 나눠 진행한다.
+ * 저장은 finishWeek 뒤에만 한다(계획만 적용된 중간 상태를 저장하면 다시 계획할 때 두 번 적용된다).
+ */
+(function () {
+  'use strict';
+  const S = window.PaengSim;
+  const NPCS = window.PaengNPCS.NPCS;
+  const HIST = window.PaengHistory.HISTORY;
+  const BY = {};
+  NPCS.forEach(function (n, i) { BY[n.id] = n; n.order = i; });
+  const RANKS = S.RANKS;
+  const STAT_KEYS = [['work', '실무'], ['talk', '화술'], ['net', '인맥'], ['ambition', '야망']];
+  const ACTIONS = [
+    { k: 'work', name: '업무', hint: '실제 성과 ↑ · 체력 ↓' },
+    { k: 'pitch', name: '보고·어필', hint: '가시성 ↑ · 동료는 "나대네"' },
+    { k: 'boss', name: '상사 관리', hint: '상사 호감 ↑' },
+    { k: 'peers', name: '동료와 밥·커피', hint: '동료 호감 ↑' },
+    { k: 'intel', name: '정보 수집', hint: '소문을 듣는다 · 뒷말 수위가 보인다' },
+    { k: 'rest', name: '휴식', hint: '체력 ↑' },
+    { k: 'recruit', name: '사람 챙기기', hint: '한 사람 호감 크게 ↑ · 내 사람 제안' },
+  ];
+  const ACT = {}; ACTIONS.forEach(function (a) { ACT[a.k] = a; });
+  const DAYS = ['월', '화', '수', '목', '금'];
+  const TRAITS = [
+    { k: 'flatter', name: '아부형', d: '김팀장이 처음부터 나를 좋게 본다' },
+    { k: 'appeal', name: '실력·어필형', d: '내 일이 처음부터 눈에 띈다' },
+    { k: 'network', name: '인맥·여론형', d: '이과장·최주임과 이미 말을 튼 사이' },
+    { k: 'ally', name: '연대형', d: '이과장이 내 편이고 체력이 넉넉하다' },
+  ];
+  const ENDINGS = {
+    ceo: { name: '사장', stamp: '취임', ok: true, line: '사장실 문패에 내 이름이 붙었다. 박대리가 제일 먼저 박수를 쳤다.' },
+    paeng: { name: '팽', stamp: '팽', line: '쓸모가 다했다고 한다. 짐 상자는 생각보다 가벼웠다.', history: 'hanxin' },
+    burnout: { name: '번아웃', stamp: '방전', line: '어느 월요일 아침, 몸이 출근을 거부했다.' },
+    fanli: { name: '범려', stamp: '퇴사', ok: true, line: '공을 세우고 내 발로 나왔다. 새 간판엔 내 이름이 걸렸다.', history: 'fanli' },
+    second: { name: '2인자', stamp: '실세', ok: true, line: '사장 의자는 남전무 것. 결재는 내 손을 거쳐 간다.', history: 'xiaohe' },
+  };
+  const ENDING_ORDER = ['ceo', 'fanli', 'second', 'paeng', 'burnout'];
+  const RESULT = { promoted: '승진', held: '유지', paeng: '팽', ceo: '사장' };
+  const SIDE = { me: '내 사람', rival: '박대리 편', none: '중립' };
+  const DEPT_COLOR = { 영업기획팀: '#2f5d8a', 경영지원팀: '#5b8c5a', 인사팀: '#a05195', 사업본부: '#2d2d34', 개발팀: '#2a7f86', 재무팀: '#8a6a2f' };
+  const FACTION_NAME = { A: '김팀장·이과장 라인', B: '윤상무 라인' };
+  const PEER_POOL = ['kim', 'lee', 'choi', 'park'];
+
+  const app = document.getElementById('app');
+  const zero = function () { const a = {}; S.KEYS.forEach(function (k) { a[k] = 0; }); return a; };
+  const ui = {
+    screen: 'start', state: null, alloc: zero(), target: null,
+    pre: null, mid: null, card: null, choice: -1, fired: [], notes: [], evaluated: false,
+    rosterMode: 'view', rosterSort: 'rank', quitArm: false, trait: 'appeal', name: '',
+    focus: null,
+  };
+
+  // ---------- 작은 도구 ----------
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function batchim(word) {
+    const c = String(word).charCodeAt(String(word).length - 1);
+    return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0;
+  }
+  function josa(word, a, b) { return word + (batchim(word) ? a : b); }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function r0(v) { return Math.round(v); }
+  function sumAlloc(a) { return S.KEYS.reduce(function (t, k) { return t + (a[k] || 0); }, 0); }
+  function bar(v, max, cls) {
+    return '<div class="bar ' + (cls || '') + '" aria-hidden="true"><i style="width:' + (clamp01(v / max) * 100).toFixed(1) + '%"></i></div>';
+  }
+  // −100..100 를 가운데 기준으로
+  function midBar(v) {
+    const p = clamp01(Math.abs(v) / 100) * 50;
+    const left = v >= 0 ? 50 : 50 - p;
+    return '<div class="bar mid ' + (v < 0 ? 'neg' : '') + '" aria-hidden="true"><i style="left:' + left.toFixed(1) + '%;width:' + p.toFixed(1) + '%"></i></div>';
+  }
+  function signed(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v); }
+  function seasonLabel(s) { return s.season + '시즌 · ' + s.week + '주차'; }
+  function bossOf(s) { return S.bossOf(s); }
+  function peersOf(s) { const b = bossOf(s); return PEER_POOL.filter(function (id) { return id !== b; }); }
+  function peerAvg(s) { const p = peersOf(s); return p.reduce(function (t, id) { return t + s.npcs[id].like; }, 0) / p.length; }
+  function lanOf(n) { return n.lan || DEPT_COLOR[n.dept] || '#8fa3b8'; }
+  function roleOf(n) { return RANKS[n.rank] + ' · ' + n.dept; }
+
+  // ---------- 초상화 ----------
+  // 핵심 5명: npcs.js의 svg. 일반 직원: id로 정하는 단순한 얼굴(같은 그림체).
+  function hash(str) { let h = 7; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h; }
+  const SKINS = ['#f1cfb4', '#e8b996', '#f5dcc6', '#dcae8a'];
+  const HAIRS = ['#2b2622', '#4a3b30', '#1c1c1c', '#6b5444'];
+  const SHIRTS = ['#3b4a5c', '#6b5b4a', '#8fa3b8', '#1f2733'];
+  function genPortrait(n) {
+    const h = hash(n.id), acc = lanOf(n);
+    const skin = SKINS[h % 4], hair = n.rank >= 4 ? '#b9bcc2' : HAIRS[(h >> 2) % 4];
+    const style = (h >> 4) % 4, glasses = (h >> 6) % 3 === 0, eyes = (h >> 8) % 2, mouth = (h >> 9) % 3;
+    const shirt = SHIRTS[(h >> 11) % 4];
+    let g = '<rect x="22" y="96" width="60" height="30" rx="14" fill="' + shirt + '"/>'
+      + '<path d="M46 96h12l-6 16z" fill="' + acc + '"/>';
+    if (style === 2) g += '<path d="M24 60c-2-26 12-34 28-34s30 8 28 34l2 22H70V54c-8 2-26 0-36-8v36H22z" fill="' + hair + '"/>';
+    g += '<ellipse cx="52" cy="60" rx="25" ry="30" fill="' + skin + '"/>';
+    g += '<path d="' + [
+      'M27 54c0-18 12-26 25-26s25 8 25 26c-6-8-14-11-25-11s-19 3-25 11z',
+      'M27 52c0-18 14-24 25-24s25 6 25 24c-10-8-16-10-22-10l-3 8-2-8c-10 0-16 4-23 10z',
+      'M30 50c6-12 30-16 44-4-14 0-30 0-44 4z',
+      'M26 54c-2-22 20-30 36-24 10 3 16 10 16 22-8-10-22-14-40-8z'][style] + '" fill="' + hair + '"/>';
+    g += eyes === 0
+      ? '<circle cx="42" cy="62" r="3" fill="#1f2733"/><circle cx="62" cy="62" r="3" fill="#1f2733"/>'
+      : '<path d="M37 63q5-4 10 0M57 63q5-4 10 0" stroke="#1f2733" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    if (glasses) g += '<circle cx="42" cy="62" r="7.5" fill="none" stroke="#1f2733" stroke-width="2.5"/><circle cx="62" cy="62" r="7.5" fill="none" stroke="#1f2733" stroke-width="2.5"/><path d="M49.5 62h5" stroke="#1f2733" stroke-width="2.5"/>';
+    g += ['<path d="M44 79h16" stroke="#1f2733" stroke-width="3" stroke-linecap="round"/>',
+      '<path d="M42 77q10 7 20 0" stroke="#1f2733" stroke-width="3" fill="none" stroke-linecap="round"/>',
+      '<ellipse cx="52" cy="79" rx="4" ry="3" fill="#1f2733"/>'][mouth];
+    return g;
+  }
+  function portrait(n) {
+    const inner = n.svg || genPortrait(n);
+    const label = n.name + ' 초상' + (n.look ? ': ' + n.look : '');
+    return '<svg class="pt" viewBox="0 0 104 121" role="img" aria-label="' + esc(label) + '" style="background:' + lanOf(n) + '">' + inner + '</svg>';
+  }
+  function npcRole(id, st) {
+    const n = BY[id];
+    if (id === 'park') return '입사 동기 · 라이벌';
+    if (st && id === bossOf(st)) return '직속 상사';
+    if (id === 'yoon') return '윗선 · 인사권자';
+    if (id === 'lee') return '줄 잘 서는 선배';
+    if (id === 'choi') return '인사팀 동기 · 정보통';
+    return RANKS[n.rank];
+  }
+  function badge(id, st, quote, stampText) {
+    const n = BY[id];
+    return '<section class="person" style="--lan:' + lanOf(n) + '"><div class="badge">'
+      + (stampText ? '<span class="stamp mini" aria-hidden="true">' + stampText + '</span>' : '')
+      + '<div class="id">' + portrait(n) + '<div><p class="dept">' + esc(n.dept) + '</p><p class="name">' + esc(n.name)
+      + '</p><p class="role">' + esc(npcRole(id, st)) + '</p></div></div>'
+      + '<p class="quote">' + quote + '</p></div></section>';
+  }
+
+  // ---------- 저장 ----------
+  function save() { if (ui.state) S.saveGame(ui.state); }
+  function recordMeta() {
+    if (!ui.state) return;
+    const m = S.loadMeta();
+    m.bestRank = Math.max(m.bestRank, ui.state.rank);
+    if (ui.state.ending && m.endings.indexOf(ui.state.ending) < 0) m.endings.push(ui.state.ending);
+    S.saveMeta(m);
+  }
+
+  // ---------- 화면: 시작 ----------
+  function vStart() {
+    const saved = S.loadGame();
+    const meta = S.loadMeta();
+    const cont = saved && !saved.ending;
+    let h = '<h1 class="title" tabindex="-1">팽 당하지 <span class="p">마</span></h1>'
+      + '<p class="lede">맡은 일만 열심히 했는데, 공은 남이 가져갔다. 이번엔 다르게 해 본다.</p>';
+    if (cont) {
+      h += '<button class="btn primary" data-act="continue">이어 하기 · ' + esc(RANKS[saved.rank]) + ' ' + esc(seasonLabel(saved)) + '</button>'
+        + '<p class="small muted center" style="margin-top:8px">새로 시작하면 이어 하던 판은 지워져요.</p>';
+    }
+    h += '<label class="field" for="nm">내 이름</label>'
+      + '<input class="input" id="nm" data-fk="nm" maxlength="8" autocomplete="off" placeholder="예: 정민" value="' + esc(ui.name) + '">'
+      + '<fieldset><legend>어떤 신입이었나요?</legend><div class="traits">';
+    TRAITS.forEach(function (t) {
+      h += '<label class="trait"><input type="radio" name="trait" value="' + t.k + '"' + (ui.trait === t.k ? ' checked' : '')
+        + ' data-fk="t-' + t.k + '"><b>' + t.name + '</b><span>' + t.d + '</span></label>';
+    });
+    h += '</div></fieldset><div style="margin-top:20px"><button class="btn' + (cont ? '' : ' primary') + '" data-act="new">새 게임 시작</button></div>';
+    h += '<div class="record">최고 직급 <b>' + esc(RANKS[meta.bestRank] || '사원') + '</b> · 본 결말 ' + meta.endings.length + '/5'
+      + '<div class="seen">' + ENDING_ORDER.map(function (k) {
+        const on = meta.endings.indexOf(k) >= 0;
+        return '<span class="' + (on ? 'on' : '') + '">' + (on ? ENDINGS[k].name : '?') + '</span>';
+      }).join('') + '</div></div>';
+    return h;
+  }
+
+  // ---------- 화면: 주간 계획 ----------
+  function vPlan() {
+    const s = ui.state, a = ui.alloc;
+    const used = sumAlloc(a), left = S.SLOTS - used;
+    const boss = BY[bossOf(s)];
+    const recog = s.perf * s.vis;
+    const pw = S.power(s, 'me'), pwMin = S.E.POWER_MIN[s.rank] || 0;
+    let h = '<div class="top"><p class="where"><b>' + esc(RANKS[s.rank]) + '</b> ' + esc(s.name || '나') + ' · ' + esc(seasonLabel(s)) + ' / 6</p>'
+      + '<div class="acts">'
+      + (S.canQuit(s) ? '<button class="link danger" data-act="quit" data-fk="quit">' + (ui.quitArm ? '정말 사표 내기' : '사표 내기') + '</button>' : '')
+      + '<button class="link" data-act="roster" data-fk="roster">명단</button></div></div>';
+    h += '<h1 class="sr" tabindex="-1">주간 계획</h1>';
+    // 수치 카드
+    h += '<div class="card"><div class="stats">'
+      + stat('체력', r0(s.hp), bar(s.hp, 100))
+      + stat('세력', r0(pw) + (pwMin ? ' / ' + pwMin : ''), bar(pw, Math.max(pwMin, pw, 1) * (pwMin ? 1 : 1.5)))
+      + stat(esc(boss.name) + '(상사) 호감', signed(r0(s.npcs[boss.id].like)), midBar(s.npcs[boss.id].like))
+      + stat('동료 평판', signed(r0(peerAvg(s))), midBar(peerAvg(s)))
+      + '</div><p class="formula">인정 성과 <b>' + r0(recog) + '</b> = 실제 성과 ' + r0(s.perf) + ' × 가시성 ' + r0(s.vis * 100) + '%'
+      + (pwMin ? '<br>다음 승진엔 세력 ' + pwMin + ' 이상이 필요하다' : '') + gossipLine(s) + '</p>'
+      + '<div class="risk' + (s.paengRisk < 40 ? ' calm' : '') + '"><span class="lbl">팽 위험 ' + r0(s.paengRisk) + '</span>' + bar(s.paengRisk, 100)
+      + '</div></div>';
+    // 월~금
+    const fill = [];
+    ACTIONS.forEach(function (x) { for (let i = 0; i < a[x.k]; i++) fill.push(x.k); });
+    h += '<section class="week" aria-labelledby="wk"><h2 id="wk">이번 주 5칸 <span class="left' + (left === 0 ? ' done' : '') + '" aria-live="polite">'
+      + (left === 0 ? '다 채웠어요' : left + '칸 남음') + '</span></h2><div class="slots" aria-hidden="true">';
+    for (let i = 0; i < S.SLOTS; i++) {
+      const k = fill[i];
+      h += k ? '<div class="slot on" style="background:var(--a-' + k + ')"><span class="d">' + DAYS[i] + '</span><span class="a">' + ACT[k].name + '</span></div>'
+        : '<div class="slot"><span class="d">' + DAYS[i] + '</span><span class="a"></span></div>';
+    }
+    h += '</div></section><div class="acts-list">';
+    ACTIONS.forEach(function (x) {
+      const v = a[x.k];
+      h += '<div class="act"><span class="sw" style="background:var(--a-' + x.k + ')"></span><div><div class="nm">' + x.name + '</div><div class="ht">'
+        + (x.k === 'boss' ? '상사(' + esc(boss.name) + ') 호감 ↑' : x.hint) + '</div></div>'
+        + '<div class="step"><button data-act="dec" data-k="' + x.k + '" data-fk="dec-' + x.k + '"' + (v === 0 ? ' disabled' : '') + ' aria-label="' + x.name + ' 한 칸 빼기">−</button>'
+        + '<output aria-label="' + x.name + ' ' + v + '칸">' + v + '</output>'
+        + '<button data-act="inc" data-k="' + x.k + '" data-fk="inc-' + x.k + '"' + (left === 0 ? ' disabled' : '') + ' aria-label="' + x.name + ' 한 칸 더하기">+</button></div>';
+      if (x.k === 'recruit' && (v > 0 || ui.target)) {
+        const t = ui.target && BY[ui.target];
+        h += '<div class="target">' + (t ? '<span>챙길 사람 <b>' + esc(t.name) + '</b> <span class="muted">호감 ' + signed(r0(s.npcs[t.id].like)) + '</span></span>' : '<span class="muted">아직 안 골랐어요</span>')
+          + '<button class="link" data-act="pick" data-fk="pick">' + (t ? '바꾸기' : '고르기') + '</button></div>';
+      }
+      h += '</div>';
+    });
+    h += '</div>';
+    const needTarget = a.recruit > 0 && !ui.target;
+    const ready = left === 0 && !needTarget;
+    h += '<div class="dock"><p class="why" aria-live="polite">' + (left > 0 ? left + '칸을 더 채워야 확정할 수 있어요' : needTarget ? '챙길 사람을 골라 주세요' : '')
+      + '</p><button class="btn primary" data-act="confirm" data-fk="confirm"' + (ready ? '' : ' disabled') + '>이번 주 확정</button></div>';
+    return h;
+  }
+  function stat(label, val, barHtml) {
+    return '<div class="stat"><div class="lb"><span>' + label + '</span><b>' + val + '</b></div>' + barHtml + '</div>';
+  }
+  // 이번 시즌에 정보 수집을 한 적이 있으면 뒷말(숨은 수치)의 수위를 말로 알려 준다
+  function gossipLine(s) {
+    const heard = s.log.some(function (e) { return e.alloc && e.season === s.season && e.alloc.intel > 0; });
+    if (!heard) return '';
+    const g = s.gossip;
+    const t = g < 15 ? '조용하다' : g < 35 ? '수군수군한다' : g < 55 ? '내 얘기가 꽤 돈다' : '곧 터질 것 같다';
+    return '<br>탕비실 공기: <b>' + t + '</b>';
+  }
+
+  // ---------- 화면: 명단 ----------
+  function vRoster() {
+    const s = ui.state, pick = ui.rosterMode === 'pick';
+    const ids = NPCS.map(function (n) { return n.id; });
+    const sideRank = { me: 0, rival: 1, none: 2 };
+    const total = function (id) { const t = BY[id].stats; return t.work + t.talk + t.net + t.ambition; };
+    ids.sort(function (x, y) {
+      if (ui.rosterSort === 'stat') return total(y) - total(x) || BY[y].rank - BY[x].rank;
+      if (ui.rosterSort === 'side') return sideRank[s.npcs[x].side] - sideRank[s.npcs[y].side] || BY[y].rank - BY[x].rank || BY[x].order - BY[y].order;
+      return BY[y].rank - BY[x].rank || BY[x].order - BY[y].order;
+    });
+    const cnt = function (side) { return ids.filter(function (id) { return s.npcs[id].side === side; }).length; };
+    let h = '<div class="top"><h1 tabindex="-1" style="margin:0;font-size:22px">' + (pick ? '누구를 챙길까요?' : '사내 명단') + '</h1>'
+      + '<button class="link" data-act="back" data-fk="back">' + (pick ? '계획으로' : '돌아가기') + '</button></div>';
+    if (pick) h += '<p class="small muted" style="margin-bottom:10px">챙기면 호감이 크게 오른다. 호감 60부터 "내 사람" 제안이 통할 수 있다.</p>';
+    h += '<p class="sum"><b>내 사람 ' + cnt('me') + '명</b> · 세력 ' + r0(S.power(s, 'me')) + ' &nbsp;|&nbsp; 박대리 편 ' + cnt('rival') + '명 · 세력 ' + r0(S.power(s, 'rival')) + '</p>';
+    h += '<div class="sorts" role="group" aria-label="정렬">'
+      + [['rank', '직급순'], ['stat', '능력치순'], ['side', '소속순']].map(function (o) {
+        return '<button data-act="sort" data-k="' + o[0] + '" data-fk="sort-' + o[0] + '" aria-pressed="' + (ui.rosterSort === o[0]) + '">' + o[1] + '</button>';
+      }).join('') + '</div><ul class="people">';
+    ids.forEach(function (id) {
+      const n = BY[id], x = s.npcs[id];
+      const blocked = S.NO_RECRUIT.indexOf(id) >= 0;
+      const chance = S.recruitChance(s, id);
+      h += '<li class="pc' + (pick && ui.target === id ? ' sel' : '') + '" style="--lan:' + lanOf(n) + '">' + portrait(n) + '<div>'
+        + '<div class="nm">' + esc(n.name) + '<span class="side ' + x.side + '">' + SIDE[x.side] + '</span></div>'
+        + '<div class="sub">' + esc(roleOf(n)) + '</div><div class="mini">'
+        + STAT_KEYS.map(function (k) { return stat(k[1], n.stats[k[0]], bar(n.stats[k[0]], 100)); }).join('')
+        + '</div><div class="rel">' + stat('호감', signed(r0(x.like)), midBar(x.like))
+        + stat('충성', x.side === 'me' ? r0(x.loyalty) : '—', x.side === 'me' ? bar(x.loyalty, 100) : bar(0, 100)) + '</div>'
+        + (!blocked && x.side !== 'me' && chance > 0 ? '<div class="sub" style="margin-top:4px">지금 제안하면 성공 가능성 ' + r0(chance * 100) + '%</div>' : '')
+        + '</div>';
+      if (pick) {
+        if (blocked) h += '<p class="no">' + (id === 'park' ? '라이벌은 내 사람이 되지 않는다' : '윗선은 줄을 설 대상이지, 내 사람이 아니다') + '</p>';
+        else h += '<button class="btn pick' + (ui.target === id ? ' primary' : '') + '" data-act="choose-target" data-k="' + id + '" data-fk="ct-' + id + '">'
+          + (x.side === 'me' ? josa(n.name, '을', '를') + ' 계속 챙기기' : josa(n.name, '을', '를') + ' 챙기기') + '</button>';
+      }
+      h += '</li>';
+    });
+    h += '</ul>';
+    return h;
+  }
+
+  // ---------- 화면: 사건 ----------
+  function cardWho(card, st) {
+    if (card.who === 'betrayer') return st.betrayer || S.betrayalCheck(st);
+    return card.who && BY[card.who] ? card.who : null;
+  }
+  function cardText(card, st) {
+    const who = cardWho(card, st);
+    if (!who) return card.text;
+    const nm = BY[who].name;
+    return card.text.replace('{who}이(가)', josa(nm, '이', '가')).replace(/\{who\}/g, nm);
+  }
+  function vEvent() {
+    const c = ui.card, st = ui.mid, who = cardWho(c, st);
+    let h = '<p class="kicker">' + esc(RANKS[st.rank]) + ' · ' + esc(seasonLabel(st)) + ' · 이번 주 사건</p><h1 class="sr" tabindex="-1">이번 주 사건</h1>';
+    if (who) h += badge(who, st, esc(cardText(c, st)), c.id === 'betray' ? '배신' : '');
+    else h += '<div class="notice"><span class="tag">' + (c.id === 'expose' ? '단톡방' : '사내 공기') + '</span><p>' + esc(cardText(c, st)) + '</p></div>';
+    h += '<div class="choices" role="group" aria-label="어떻게 할까요?">';
+    c.choices.forEach(function (ch, i) {
+      h += '<button class="choice" data-act="choose" data-i="' + i + '" data-fk="ch-' + i + '"><span class="n">' + (i + 1) + '.</span>' + esc(ch.label) + '</button>';
+    });
+    return h + '</div>';
+  }
+
+  // ---------- 화면: 결과 ----------
+  function fxChips(fx) {
+    const out = [];
+    const add = function (label, v, pos) { if (v) out.push('<span class="chip ' + ((v > 0) === pos ? 'up' : 'down') + '">' + label + ' ' + signed(v) + '</span>'); };
+    fx = fx || {};
+    add('체력', fx.hp, true); add('실제 성과', fx.perf, true);
+    if (fx.vis) add('가시성', r0(fx.vis * 100), true);
+    add('팽 위험', fx.paengRisk, false);
+    Object.keys(fx.like || {}).forEach(function (id) { if (BY[id]) add(BY[id].name + ' 호감', fx.like[id], true); });
+    return out;
+  }
+  function vResult() {
+    const c = ui.card, ch = c.choices[ui.choice], st = ui.state;
+    let h = '<p class="kicker">' + esc(seasonLabel(ui.mid)) + ' · 결과</p><h1 class="sr" tabindex="-1">결과</h1>'
+      + '<p class="picked">' + esc(ch.label) + '</p>';
+    const chips = fxChips(ch.fx);
+    h += '<div class="sec"><h3>바로 생긴 일</h3>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '<p class="muted small">겉으로는 아무 일도 없었다.</p>') + '</div>';
+    if (c.id === 'betray' && st.lastBetrayer) {
+      const nm = BY[st.lastBetrayer].name;
+      h += '<div class="sec"><p class="note">' + josa(nm, '은', '는') + ' 이제 ' + SIDE[st.npcs[st.lastBetrayer].side] + '이다.</p></div>';
+    }
+    if (ch.later) h += '<div class="sec"><h3>나중에 돌아올 일</h3><p class="later">이 선택은 몇 주 뒤에 다시 찾아올 것 같다.</p></div>';
+    if (ui.fired.length) {
+      h += '<div class="sec"><h3>그때 그 선택이 돌아왔다</h3>' + ui.fired.map(function (t) { return '<p class="back">' + esc(t) + '</p>'; }).join('') + '</div>';
+    }
+    if (ui.notes.length) {
+      h += '<div class="sec"><h3>이번 주 사람 일</h3>' + ui.notes.map(function (t) { return '<p class="note">' + esc(t) + '</p>'; }).join('') + '</div>';
+    }
+    const hist = ch.history && HIST.find(function (x) { return x.id === ch.history; });
+    if (hist) h += postit(hist);
+    let next = '다음 주 계획하기';
+    if (ui.evaluated) next = '인사철 결과 보기';
+    else if (st.ending) next = '결말 보기';
+    h += '<div class="dock"><button class="btn primary" data-act="next" data-fk="next">' + next + '</button></div>';
+    return h;
+  }
+  function postit(hist, rot) {
+    return '<aside class="postit' + (rot ? ' r' : '') + '" aria-label="역사에서도 이랬다"><span class="who">역사에서도 이랬다 — ' + esc(hist.who) + '</span>' + esc(hist.line) + '</aside>';
+  }
+  // 이번 주 계획 단계에서 생긴 사람 일(등용 결과, 박대리가 데려간 사람)
+  function peopleNotes(pre, mid, alloc, target) {
+    const notes = [];
+    if (alloc.recruit > 0 && target) {
+      const n = BY[target], a = pre.npcs[target], b = mid.npcs[target];
+      if (a.side !== 'me' && b.side === 'me') notes.push(josa(n.name, '이', '가') + ' 내 사람이 됐다. "앞으로 잘 부탁드려요."');
+      else if (a.side === 'me') notes.push(n.name + ' 충성 ' + r0(b.loyalty) + '. 챙긴 만큼 마음이 남는다.');
+      else if (b.like >= S.E.RECRUIT_MIN_LIKE) notes.push(n.name + ' 호감 ' + signed(r0(b.like)) + '. 제안은 했지만 아직은 웃기만 한다.');
+      else notes.push(n.name + ' 호감 ' + signed(r0(b.like)) + '. 아직 내 사람이 되자고 할 사이는 아니다.');
+    }
+    Object.keys(mid.npcs).forEach(function (id) {
+      if (pre.npcs[id].side === 'none' && mid.npcs[id].side === 'rival' && BY[id]) notes.push('박대리가 ' + josa(BY[id].name, '을', '를') + ' 자기 편으로 데려갔다.');
+    });
+    return notes;
+  }
+
+  // ---------- 화면: 인사철 ----------
+  function vReview() {
+    const st = ui.state, rp = st.lastReport;
+    const res = rp.result;
+    const top = Math.max(rp.score, rp.rival, rp.threshold) * 1.15 || 1;
+    const pct = function (v) { return (clamp01(Math.max(0, v) / top) * 100).toFixed(1); };
+    const th = pct(rp.threshold);
+    let h = '<p class="kicker">' + rp.season + '시즌 인사철 · ' + esc(RANKS[rp.rank]) + '</p>'
+      + '<div class="card center"><div class="stamp big drop' + (res === 'promoted' || res === 'ceo' ? ' ok' : '') + '" aria-hidden="true">' + RESULT[res] + '</div>'
+      + '<h1 class="big-h" tabindex="-1">' + reviewHead(rp, st) + '</h1></div>';
+    h += '<div class="card vs"><h2 style="font-size:16px;margin:0">점수</h2>'
+      + vrow('나', rp.score, pct(rp.score), th, '')
+      + vrow('박대리', rp.rival, pct(rp.rival), th, 'rv')
+      + '<p class="legend"><span class="dash"></span>승진 기준선 ' + r0(rp.threshold) + '</p>';
+    if (rp.powerMin > 0) {
+      const ptop = Math.max(rp.power, rp.powerMin) * 1.2;
+      h += '<h2 style="font-size:16px;margin:16px 0 0">세력 (내 사람)</h2>'
+        + vrow('나', rp.power, (clamp01(rp.power / ptop) * 100).toFixed(1), (clamp01(rp.powerMin / ptop) * 100).toFixed(1), '')
+        + '<p class="legend"><span class="dash"></span>이 직급에서 필요한 세력 ' + rp.powerMin + '</p>';
+    }
+    h += '<ul class="why-list">'
+      + li(rp.score >= rp.threshold, '점수 ' + r0(rp.score) + (rp.score >= rp.threshold ? ' — 기준선을 넘었다' : ' — 기준선 ' + r0(rp.threshold) + '에 못 미쳤다'))
+      + li(rp.score > rp.rival, rp.score > rp.rival ? '박대리(' + r0(rp.rival) + ')보다 높았다' : '박대리(' + r0(rp.rival) + ')가 더 높았다')
+      + (rp.powerMin > 0 ? li(rp.power >= rp.powerMin, rp.power >= rp.powerMin ? '세력이 충분했다' : '내 사람이 모자랐다 (세력 ' + r0(rp.power) + ' / ' + rp.powerMin + ')') : '')
+      + '</ul></div>';
+    if (!st.ending && st.weakFaction && rp.season % S.E.REORG_EVERY === 0) {
+      h += '<div class="card"><h2 style="font-size:16px;margin:0 0 4px">인사 개편</h2><p>' + esc(FACTION_NAME[st.weakFaction]) + '이 힘을 잃었다. 그쪽에 기댄 호감은 예전만 못하다.</p></div>';
+    }
+    if (res === 'held') h += '<p class="small muted center" style="margin-top:12px">팽 위험이 올랐다. 한 번 더 밀리면 끝이다.</p>';
+    h += '<div class="dock"><button class="btn primary" data-act="after-review" data-fk="ar">' + (st.ending ? '결말 보기' : '다음 시즌 시작') + '</button></div>';
+    return h;
+  }
+  function reviewHead(rp, st) {
+    if (rp.result === 'promoted') return esc(josa(RANKS[st.rank], '으로', '로')) + ' 승진했다';
+    if (rp.result === 'ceo') return '사장이 됐다';
+    if (rp.result === 'paeng') return '자리가 없어졌다';
+    return '이번엔 ' + esc(RANKS[rp.rank]) + ' 그대로';
+  }
+  function vrow(label, v, p, th, cls) {
+    return '<div class="vrow"><span>' + label + '</span><div class="vbar ' + cls + '" aria-hidden="true"><i style="width:' + p + '%"></i><span class="th" style="left:' + th + '%"></span></div><span class="v">' + r0(v) + '</span></div>';
+  }
+  function li(ok, t) { return '<li class="' + (ok ? 'ok' : 'no') + '">' + t + '</li>'; }
+
+  // ---------- 화면: 결말 ----------
+  function vEnding() {
+    const st = ui.state, e = ENDINGS[st.ending] || ENDINGS.paeng;
+    const meta = S.loadMeta();
+    let h = '<p class="kicker">' + esc(st.name || '나') + ' · ' + esc(RANKS[st.rank]) + ' · ' + st.season + '시즌</p>'
+      + '<div class="card center" style="padding:24px 16px"><div class="stamp big drop' + (e.ok ? ' ok' : '') + '" aria-hidden="true">' + e.stamp + '</div>'
+      + '<h1 class="big-h" tabindex="-1">' + e.name + ' 엔딩</h1><p style="margin-top:6px">' + e.line + '</p></div>';
+    const hist = e.history && HIST.find(function (x) { return x.id === e.history; });
+    if (hist) h += postit(hist, true);
+    h += '<p class="record">본 결말 ' + meta.endings.length + '/5</p>';
+    h += '<div class="dock"><button class="btn primary" data-act="retro" data-fk="retro">회고 보기</button></div>';
+    return h;
+  }
+
+  // ---------- 화면: 회고 ----------
+  function vRetro() {
+    const st = ui.state;
+    const weeks = [];
+    let hi = 0;
+    st.log.forEach(function (e) { if (e.alloc) { weeks.push({ season: e.season, rank: st.history[hi] ? st.history[hi].rank : st.rank, alloc: e.alloc }); hi++; } });
+    const seasons = [];
+    weeks.forEach(function (w) {
+      let sn = seasons[seasons.length - 1];
+      if (!sn || sn.season !== w.season) { sn = { season: w.season, rank: w.rank, tot: zero(), n: 0 }; seasons.push(sn); }
+      S.KEYS.forEach(function (k) { sn.tot[k] += w.alloc[k] || 0; }); sn.n++;
+    });
+    const all = zero(); let allN = 0;
+    seasons.forEach(function (sn) { S.KEYS.forEach(function (k) { all[k] += sn.tot[k]; }); allN += sn.n; });
+    const reps = {}; (st.reports || []).forEach(function (r) { reps[r.season] = r.result; });
+    let h = '<h1 tabindex="-1" style="font-size:24px;margin:6px 0 4px">이번 판 회고</h1>'
+      + '<p class="muted">내 시간은 어디로 갔나. ' + allN + '주, ' + allN * S.SLOTS + '칸.</p>';
+    h += '<div class="card" style="margin-top:14px"><h2 style="font-size:16px;margin:0 0 8px">전체</h2>' + stack(all, allN) + '<p class="small" style="margin-top:8px">'
+      + ACTIONS.filter(function (x) { return all[x.k]; }).map(function (x) { return x.name + ' ' + r0(all[x.k] / Math.max(1, allN * S.SLOTS) * 100) + '%'; }).join(' · ') + '</p></div>';
+    h += '<div class="card"><h2 style="font-size:16px;margin:0">시즌별</h2>';
+    seasons.forEach(function (sn) {
+      const r = reps[sn.season];
+      const label = r ? RESULT[r] : (st.ending ? ENDINGS[st.ending].name : '진행 중');
+      const cls = r || (st.ending === 'ceo' || st.ending === 'fanli' || st.ending === 'second' ? 'promoted' : 'end');
+      h += '<div class="season"><div class="hd"><span>' + sn.season + '시즌 · ' + esc(RANKS[sn.rank]) + '</span><span class="res ' + cls + '">' + label + '</span></div>' + stack(sn.tot, sn.n) + '</div>';
+    });
+    h += '<div class="keys">' + ACTIONS.map(function (x) { return '<span style="--c:var(--a-' + x.k + ')">' + x.name + '</span>'; }).join('') + '</div></div>';
+    h += '<p class="small muted" style="margin-top:12px">' + retroLine(all, allN) + '</p>';
+    const canRetry = st.checkpoint && st.ending !== 'ceo';
+    h += '<div class="dock">' + (canRetry ? '<button class="btn primary" data-act="retry" data-fk="retry">이 시즌부터 다시</button>' : '')
+      + '<button class="btn' + (canRetry ? '' : ' primary') + '" data-act="restart" data-fk="restart">새 게임</button></div>';
+    return h;
+  }
+  function stack(tot, n) {
+    const t = Math.max(1, n * S.SLOTS);
+    return '<div class="stack" role="img" aria-label="' + ACTIONS.filter(function (x) { return tot[x.k]; }).map(function (x) { return x.name + ' ' + r0(tot[x.k] / t * 100) + '%'; }).join(', ') + '">'
+      + ACTIONS.map(function (x) { return tot[x.k] ? '<i style="width:' + (tot[x.k] / t * 100).toFixed(2) + '%;background:var(--a-' + x.k + ')"></i>' : ''; }).join('') + '</div>';
+  }
+  // 설교 대신 숫자로만 한 줄
+  function retroLine(all, n) {
+    const t = Math.max(1, n * S.SLOTS);
+    const work = all.work / t, people = (all.boss + all.peers + all.recruit) / t;
+    return '업무 ' + r0(work * 100) + '%, 사람(상사·동료·챙기기) ' + r0(people * 100) + '%, 어필 ' + r0(all.pitch / t * 100) + '%. 다음 판엔 비율을 바꿔 볼까?';
+  }
+
+  // ---------- 그리기 ----------
+  const VIEWS = { start: vStart, plan: vPlan, roster: vRoster, event: vEvent, result: vResult, review: vReview, ending: vEnding, retro: vRetro };
+  let lastScreen = null;
+  // 다시 그린 뒤 포커스: ui.focus(명시) > 같은 화면이면 방금 누른 요소 > 새 화면이면 제목
+  function render() {
+    const active = document.activeElement;
+    const want = ui.focus;
+    const same = lastScreen === ui.screen;
+    const fk = want || (same && active && active.getAttribute && active.getAttribute('data-fk'));
+    ui.focus = null;
+    app.innerHTML = VIEWS[ui.screen]();
+    lastScreen = ui.screen;
+    if (!same) window.scrollTo(0, 0);
+    let el = fk ? app.querySelector('[data-fk="' + fk + '"]') : null;
+    // 누른 +/−가 비활성으로 바뀌면 같은 줄의 반대 버튼으로
+    if (el && el.disabled && /^(inc|dec)-/.test(fk)) el = app.querySelector('[data-fk="' + (fk.indexOf('inc-') === 0 ? 'dec-' : 'inc-') + fk.slice(4) + '"]');
+    if (el && !el.disabled) el.focus({ preventScroll: same });
+    else if (!same) { const hd = app.querySelector('h1'); if (hd) hd.focus({ preventScroll: true }); }
+  }
+  function go(screen) { ui.screen = screen; render(); }
+
+  // ---------- 동작 ----------
+  function startNew() {
+    const input = document.getElementById('nm');
+    ui.name = (input ? input.value : ui.name).trim().slice(0, 8);
+    const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
+    const s = S.newGame(seed, ui.trait);
+    s.name = ui.name || '나';
+    // name은 checkpoint에도 둔다(이 시즌부터 다시 할 때 남도록)
+    if (s.checkpoint) s.checkpoint.name = s.name;
+    ui.state = s; ui.alloc = zero(); ui.target = null; ui.quitArm = false;
+    save();
+    go('plan');
+  }
+  function confirmWeek() {
+    const a = ui.alloc;
+    if (sumAlloc(a) !== S.SLOTS || (a.recruit > 0 && !ui.target)) return;
+    const alloc = Object.assign({}, a);
+    if (a.recruit > 0) alloc.target = ui.target;
+    ui.pre = ui.state;
+    const b = S.beginWeek(ui.state, alloc);
+    ui.quitArm = false;
+    if (!b.card) { ui.state = b.state; finishGame(); return; }
+    ui.mid = b.state; ui.card = b.card;
+    ui.notes = peopleNotes(ui.pre, ui.mid, a, ui.target);
+    go('event');
+  }
+  function choose(i) {
+    const mid = ui.mid;
+    const after = S.finishWeek(mid, ui.card.id, i);
+    ui.choice = i;
+    ui.fired = after.log.slice(mid.log.length).filter(function (e) { return e.text; }).map(function (e) { return e.text; });
+    ui.evaluated = mid.week === S.WEEKS && (after.reports || []).length > (mid.reports || []).length;
+    ui.state = after;
+    if (after.name == null) after.name = mid.name;
+    // 이번 주 고른 대상이 더는 챙길 수 없으면 비운다
+    if (ui.target && S.NO_RECRUIT.indexOf(ui.target) >= 0) ui.target = null;
+    save();
+    if (after.ending) recordMeta(); else if (ui.evaluated) recordMeta();
+    go('result');
+  }
+  function finishGame() {
+    save(); recordMeta();
+    go('ending');
+  }
+  function afterResult() {
+    if (ui.evaluated) return go('review');
+    if (ui.state.ending) return finishGame();
+    go('plan');
+  }
+  function retry() {
+    const s = S.retrySeason(ui.state);
+    if (!s) return;
+    if (!s.name) s.name = ui.state.name;
+    ui.state = s; ui.alloc = zero(); ui.quitArm = false;
+    save();
+    go('plan');
+  }
+
+  app.addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const act = b.getAttribute('data-act'), k = b.getAttribute('data-k');
+    if (act === 'new') return startNew();
+    if (act === 'continue') {
+      const s = S.loadGame();
+      if (!s) return render();
+      ui.state = s; ui.alloc = zero(); ui.target = null;
+      const last = s.log.filter(function (e) { return e.alloc; }).pop();
+      if (last) { S.KEYS.forEach(function (x) { ui.alloc[x] = last.alloc[x] || 0; }); ui.target = last.alloc.target || null; }
+      return go('plan');
+    }
+    if (act === 'inc' || act === 'dec') {
+      if (act === 'inc' && sumAlloc(ui.alloc) >= S.SLOTS) return;
+      if (act === 'dec' && ui.alloc[k] <= 0) return;
+      ui.alloc[k] += act === 'inc' ? 1 : -1;
+      ui.quitArm = false;
+      if (act === 'inc' && k === 'recruit' && !ui.target) { ui.rosterMode = 'pick'; return go('roster'); }
+      return render();
+    }
+    if (act === 'pick') { ui.rosterMode = 'pick'; return go('roster'); }
+    if (act === 'roster') { ui.rosterMode = 'view'; return go('roster'); }
+    if (act === 'sort') { ui.rosterSort = k; return render(); }
+    if (act === 'choose-target') { ui.target = k; ui.focus = 'pick'; return go('plan'); }
+    if (act === 'back') {
+      // 대상을 안 고르고 돌아오면 챙기기 칸을 되돌린다
+      if (ui.rosterMode === 'pick' && !ui.target && ui.alloc.recruit > 0) ui.alloc.recruit = 0;
+      ui.focus = ui.rosterMode === 'pick' ? 'pick' : 'roster';
+      return go('plan');
+    }
+    if (act === 'confirm') return confirmWeek();
+    if (act === 'choose') return choose(+b.getAttribute('data-i'));
+    if (act === 'next') return afterResult();
+    if (act === 'after-review') return ui.state.ending ? finishGame() : go('plan');
+    if (act === 'quit') {
+      if (!ui.quitArm) { ui.quitArm = true; return render(); }
+      ui.state = S.quit(ui.state); ui.quitArm = false;
+      return finishGame();
+    }
+    if (act === 'retro') return go('retro');
+    if (act === 'retry') return retry();
+    if (act === 'restart') { ui.state = null; return go('start'); }
+  });
+  app.addEventListener('change', function (ev) {
+    if (ev.target.name === 'trait') ui.trait = ev.target.value;
+  });
+  app.addEventListener('input', function (ev) {
+    if (ev.target.id === 'nm') ui.name = ev.target.value;
+  });
+  render();
+})();
