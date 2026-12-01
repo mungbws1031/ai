@@ -407,6 +407,7 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('grinder: 사장 0회', !g.ceo, JSON.stringify(g));
   ok('grinder: 일만 하면 팽(paeng ≥ 50회)', (g.paeng || 0) >= 50, JSON.stringify(g));
   ok('balanced: 사장 60~95회', (b.ceo || 0) >= 60 && (b.ceo || 0) <= 95, JSON.stringify(b));
+  ok('balanced: 사장 ≤ 88회(상한 95에서 여유)', (b.ceo || 0) <= 88, JSON.stringify(b));
   // 회귀 방지: 관계를 무시하거나 뒷말로 이기는 길이 없어야 한다
   const gr = dist(P.STRATEGIES.grinderRest), wp = dist(P.STRATEGIES.workPitch), tg = dist(P.STRATEGIES.tagged);
   console.log('      grinderRest', JSON.stringify(gr), '| workPitch', JSON.stringify(wp), '| tagged', JSON.stringify(tg));
@@ -751,13 +752,13 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
 {
   const P = require('./strategies.js');
   ok('KEYS에 gym 포함(8개)', S.KEYS.length === 8 && S.KEYS.includes('gym'));
-  ok('계수: GYM_HP·GYM_FIT·FIT_MAX·FIT_CUT·FIT_DECAY_WEEKS', S.K.GYM_HP === 5 && S.K.GYM_FIT === 1 && S.K.FIT_MAX === 10 && S.K.FIT_CUT === 0.05 && S.K.FIT_DECAY_WEEKS === 6, JSON.stringify(S.K));
+  ok('계수: GYM_HP·GYM_FIT·FIT_MAX·FIT_CUT·FIT_DECAY_WEEKS', S.K.GYM_HP === 4 && S.K.GYM_FIT === 1 && S.K.FIT_MAX === 10 && S.K.FIT_CUT === 0.03 && S.K.FIT_DECAY_WEEKS === 6, JSON.stringify(S.K));
   const g0 = Object.assign(S.newGame(3, 'appeal'), { hp: 50 });
   ok('newGame: fitness 0', S.newGame(3, 'appeal').fitness === 0);
   ok('checkAlloc: gym 허용', !throws(() => S.planWeek(g0, A({ gym: 5 }))));
   const g1 = S.planWeek(g0, A({ gym: 1, rest: 4 }));
   const g1r = S.planWeek(g0, A({ rest: 5 }));
-  ok('gym 1칸: 체력 +5(휴식 1칸 대신), 단련 +1', g1.hp === g1r.hp - S.K.REST_HP + S.K.GYM_HP && g1.fitness === 1, JSON.stringify([g1.hp, g1r.hp, g1.fitness]));
+  ok('gym 1칸: 체력 +GYM_HP(휴식 1칸 대신), 단련 +1', g1.hp === g1r.hp - S.K.REST_HP + S.K.GYM_HP && g1.fitness === 1, JSON.stringify([g1.hp, g1r.hp, g1.fitness]));
   const g3 = S.planWeek(g0, A({ gym: 3, work: 2 }));
   ok('gym 3칸 → 단련 3', g3.fitness === 3, String(g3.fitness));
   let cap = Object.assign(S.clamp(g0), { fitness: 9 });
@@ -767,12 +768,13 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   const heavy = A({ work: 1, pitch: 1, boss: 1, peers: 1, intel: 1 });
   const f0 = Object.assign(S.clamp(g0), { fitness: 0 }), f10 = Object.assign(S.clamp(g0), { fitness: 10, lastGym: 1 });
   const d0 = f0.hp - S.planWeek(f0, heavy).hp, d10 = f10.hp - S.planWeek(f10, heavy).hp;
-  ok('단련 10 → 행동 체력 소모 절반', d0 > 0 && Math.abs(d10 - d0 / 2) < 1e-9, `${d0} vs ${d10}`);
+  const keep = 1 - S.K.FIT_MAX * S.K.FIT_CUT;
+  ok('단련 10 → 행동 체력 소모 30% 감소(×0.7)', d0 > 0 && Math.abs(keep - 0.7) < 1e-9 && Math.abs(d10 - d0 * keep) < 1e-9, `${d0} vs ${d10}`);
   const rc0 = Object.assign(S.clamp(f0)), rc10 = Object.assign(S.clamp(f10));
   const ra = Object.assign(A({ recruit: 5 }), { target: 'jung' });
-  ok('단련 10 → 등용 체력 소모도 절반', Math.abs((rc10.hp - S.planWeek(rc10, ra).hp) - (rc0.hp - S.planWeek(rc0, ra).hp) / 2) < 1e-9);
+  ok('단련 10 → 등용 체력 소모도 30% 감소', Math.abs((rc10.hp - S.planWeek(rc10, ra).hp) - (rc0.hp - S.planWeek(rc0, ra).hp) * keep) < 1e-9);
   const f5 = Object.assign(S.clamp(g0), { fitness: 5, lastGym: 1 });
-  ok('단련 5 → 소모 25% 감소', Math.abs((f5.hp - S.planWeek(f5, heavy).hp) - d0 * 0.75) < 1e-9);
+  ok('단련 5 → 소모 15% 감소', Math.abs((f5.hp - S.planWeek(f5, heavy).hp) - d0 * 0.85) < 1e-9);
   ok('휴식은 단련과 무관', S.planWeek(f10, A({ rest: 5 })).hp === S.planWeek(f0, A({ rest: 5 })).hp);
   const C = (id, rank, choices) => ({ id, rank, text: id, choices });
   const hurtDeck = [C('h', 'any', [{ label: 'x', fx: { hp: -10 } }])];
@@ -799,13 +801,16 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   // 전략
   const bg = P.STRATEGIES.balancedGym, gg = P.STRATEGIES.grinderGym;
   ok('balancedGym: 평소 업무2·어필1·상사1·등용1', (() => { const a = bg.alloc(Object.assign(S.newGame(1, 'appeal'), { week: 1 })); return a.work === 2 && a.pitch === 1 && a.boss === 1 && a.recruit === 1 && !a.gym; })());
-  ok('balancedGym: 3주마다 등용 대신 운동, 체력 40 미만이면 업무 1칸 대신 운동, 30 미만이면 휴식', (() => {
-    const a = bg.alloc(Object.assign(S.newGame(1, 'appeal'), { week: 3 })), b2 = bg.alloc(Object.assign(S.newGame(1, 'appeal'), { week: 1, hp: 39 })), c2 = bg.alloc(Object.assign(S.newGame(1, 'appeal'), { week: 1, hp: 29 }));
+  ok('balancedGym: 3주마다 등용 대신 운동, 체력 45 미만이면 업무 1칸 대신 운동, 30 미만이면 휴식', (() => {
+    const a = bg.alloc(Object.assign(S.newGame(1, 'appeal'), { week: 3 })), b2 = bg.alloc(Object.assign(S.newGame(1, 'appeal'), { week: 1, hp: 44 })), c2 = bg.alloc(Object.assign(S.newGame(1, 'appeal'), { week: 1, hp: 29 }));
     return a.gym === 1 && !a.recruit && a.work === 2 && b2.gym === 1 && b2.recruit === 1 && b2.work === 1 && c2.rest === 5; })());
   ok('grinderGym: 업무4·운동1', JSON.stringify(gg.alloc) === JSON.stringify({ work: 4, gym: 1 }));
   const dist = (st) => { const d = {}; for (let seed = 1; seed <= 100; seed++) { const e = P.playOut(seed, st); d[e] = (d[e] || 0) + 1; } return d; };
-  const db = dist(bg), dg = dist(gg);
-  console.log('      balancedGym', JSON.stringify(db), '| grinderGym', JSON.stringify(dg));
+  const gw = P.STRATEGIES.gymInsteadOfWork;
+  ok('gymInsteadOfWork: 업무1·어필1·상사1·등용1·운동1(휴식 없음)', (() => { const a = gw.alloc(Object.assign(S.newGame(1, 'appeal'), { hp: 5 })); return a.work === 1 && a.pitch === 1 && a.boss === 1 && a.recruit === 1 && a.gym === 1 && !a.rest; })());
+  const db = dist(bg), dg = dist(gg), dw = dist(gw);
+  console.log('      balancedGym', JSON.stringify(db), '| grinderGym', JSON.stringify(dg), '| gymInsteadOfWork', JSON.stringify(dw));
+  ok('gymInsteadOfWork: 사장 60~95회(운동은 좋지만 지배 전략은 아니다)', (dw.ceo || 0) >= 60 && (dw.ceo || 0) <= 95, JSON.stringify(dw));
   ok('balancedGym: 사장 60~95회, 번아웃 0', (db.ceo || 0) >= 60 && (db.ceo || 0) <= 95 && !db.burnout, JSON.stringify(db));
   ok('grinderGym: 사장 0회(운동이 일벌레를 구하지 않는다)', !dg.ceo, JSON.stringify(dg));
 }
