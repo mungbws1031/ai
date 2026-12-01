@@ -249,5 +249,91 @@ ok('EVENTS: rank0·any·expose 포함', E_ok());
 function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.rank === 0) && E.some(c => c.rank === 'any') && E.some(c => c.id === 'expose') && E.every(c => c.choices.length >= 1); }
 }
 
+// ---- Task 4: 주간 루프·엔딩·저장 ----
+{
+  const noop = () => 0;
+  const C = (id, rank, choices) => ({ id, rank, text: id, choices });
+  const rest = A({ rest: 5 });
+  // 기본 한 주: 달력은 정확히 한 번 진행
+  let a0 = S.newGame(21, 'ally');
+  const a1 = S.advance(a0, rest, noop);
+  ok('advance: week 1→2 정확히 한 번', a1.week === 2 && a1.season === 1 && a0.week === 1, `${a1.week}`);
+  ok('advance: 사건이 사용 기록됨', a1.usedEvents.length === 1 && a1.log.length >= 1);
+  // 6주 → 평가 후 다음 시즌 또는 held
+  let a = S.newGame(21, 'ally');
+  for (let i = 0; i < 6; i++) a = S.advance(a, rest, noop);
+  ok('advance ×6 → 시즌 평가(season 2, week 1) 또는 엔딩', (a.season === 2 && a.week === 1 && !a.ending) || a.ending, `${a.season}/${a.week}/${a.ending}`);
+  ok('시즌 시작 checkpoint 갱신', a.ending || (a.checkpoint && a.checkpoint.season === 2 && a.checkpoint.week === 1 && !a.checkpoint.checkpoint));
+  // 번아웃
+  const dying = Object.assign(S.newGame(5, 'flatter'), { hp: 3 });
+  const bo = S.advance(dying, A({ work: 5 }), noop);
+  ok('hp 0 → burnout, 주 진행 없음', bo.ending === 'burnout' && bo.week === 1 && bo.hp === 0, JSON.stringify([bo.ending, bo.week, bo.hp]));
+  ok('ending 있으면 advance는 그대로', S.advance(bo, rest, noop).week === bo.week && S.advance(bo, rest, noop).ending === 'burnout');
+  // 6주차 평가 연결: 점수 충분하면 승진
+  let pr = Object.assign(S.newGame(8, 'ally'), { week: 6, perf: 500, vis: 1 });
+  const pro = S.advance(pr, rest, noop);
+  ok('6주차 + 점수 충분 → 승진 후 새 시즌', pro.rank === 1 && pro.season === 2 && pro.week === 1 && pro.checkpoint.rank === 1);
+  // 연속 탈락 → paeng
+  let lose = Object.assign(S.newGame(8, 'ally'), { week: 6, fails: 1 });
+  ok('6주차 + 탈락 2회 → paeng', S.advance(lose, rest, noop).ending === 'paeng');
+  // pending이 advance 중 만기 처리
+  const dk = [C('p1', 'any', [{ label: 'x', fx: {}, later: { weeks: 1, fx: { perf: 7 }, text: 'later' } }], { once: true }), C('f1', 'any', [{ label: 'x', fx: {} }])];
+  let pp = S.advance(S.newGame(3, 'ally'), rest, noop, dk);
+  ok('later 지연 효과 등록', pp.pending.length === 1 && pp.perf === 0);
+  pp = S.advance(pp, rest, noop, dk);
+  ok('다음 주 advance에서 만기 적용', pp.pending.length === 0 && pp.perf === 7, `${pp.perf} ${pp.pending.length}`);
+  // 2인자 엔딩: shadow 카드
+  const sh = [C('shadow', 4, [{ label: '수락', fx: { ending: 'second' } }, { label: '거절', fx: {} }])];
+  const at4 = Object.assign(S.newGame(4, 'ally'), { rank: 4, week: 3 });
+  const sec = S.advance(at4, rest, () => 0, sh);
+  ok('shadow 수락 → second, 주 진행 없음', sec.ending === 'second' && sec.week === 3, JSON.stringify([sec.ending, sec.week]));
+  const dec = S.advance(at4, rest, () => 1, sh);
+  ok('shadow 거절 → 계속', !dec.ending && dec.week === 4);
+  // canQuit / quit
+  const base = Object.assign(S.newGame(1, 'ally'), { rank: 2, perf: 100 });
+  for (const id of Object.keys(base.npcs)) base.npcs[id].like = 40;
+  ok('canQuit: 조건 충족', S.canQuit(base) === true);
+  ok('canQuit: 직급 부족', S.canQuit(Object.assign(S.clamp(base), { rank: 1 })) === false);
+  ok('canQuit: perf 부족', S.canQuit(Object.assign(S.clamp(base), { perf: 5 })) === false);
+  const lowLike = S.clamp(base); for (const id of Object.keys(lowLike.npcs)) lowLike.npcs[id].like = 10;
+  ok('canQuit: 평균 호감 부족', S.canQuit(lowLike) === false);
+  ok('canQuit: 이미 엔딩', S.canQuit(Object.assign(S.clamp(base), { ending: 'paeng' })) === false);
+  const q = S.quit(base);
+  ok('quit → fanli, 원본 불변', q.ending === 'fanli' && base.ending === null);
+  ok('quit 불가 상태 → throw', throws(() => S.quit(S.newGame(1, 'ally'))));
+  // 체크포인트·재시도
+  ok('newGame에 checkpoint', S.newGame(9, 'ally').checkpoint && !S.newGame(9, 'ally').checkpoint.checkpoint);
+  let rs = S.newGame(30, 'ally');
+  for (let i = 0; i < 6 && !rs.ending; i++) rs = S.advance(rs, rest, noop);
+  let mid = rs;
+  if (!mid.ending) { mid = S.advance(mid, A({ work: 5 }), noop); mid = Object.assign(S.clamp(mid), { ending: 'paeng' }); }
+  const re = S.retrySeason(mid);
+  ok('retrySeason: 시즌 시작으로 복원·ending 해제', re.ending === null && re.week === 1 && re.season === mid.checkpoint.season && re.hp === mid.checkpoint.hp && re.checkpoint && re.checkpoint.season === re.season, JSON.stringify([re.ending, re.week, re.season]));
+  ok('retrySeason: checkpoint 없으면 null', S.retrySeason(Object.assign(S.newGame(1, 'ally'), { checkpoint: undefined })) === null);
+  // 직렬화
+  const sz = S.serialize(mid);
+  const pj = JSON.parse(sz);
+  ok('serialize: v:1 + checkpoint 포함', pj.v === 1 && pj.checkpoint && pj.season === mid.season);
+  const dz = S.deserialize(sz);
+  ok('deserialize 왕복', dz && dz.season === mid.season && dz.hp === mid.hp && dz.checkpoint.season === mid.checkpoint.season && dz.v === undefined);
+  ok("deserialize('garbage') → null", S.deserialize('garbage') === null);
+  ok("deserialize('{\"v\":0}') → null", S.deserialize('{"v":0}') === null);
+  ok('deserialize: 필수 필드 누락 → null', S.deserialize('{"v":1,"week":1}') === null);
+  ok('deserialize: null/비문자열 → null', S.deserialize(null) === null && S.deserialize(undefined) === null && S.deserialize('null') === null);
+  // 저장소
+  const mem = () => { const d = {}; return { getItem: k => (k in d ? d[k] : null), setItem: (k, v) => { d[k] = String(v); }, d }; };
+  const bad = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
+  const st = mem();
+  ok('saveGame → true, 키 paeng.save.v1', S.saveGame(mid, st) === true && typeof st.d['paeng.save.v1'] === 'string');
+  const ld = S.loadGame(st);
+  ok('loadGame 왕복', ld && ld.season === mid.season);
+  ok('loadGame 빈 저장소 → null', S.loadGame(mem()) === null);
+  ok('loadGame 깨진 데이터 → null', S.loadGame({ getItem: () => 'garbage' }) === null);
+  ok('saveGame/loadGame: 예외 저장소 안전', S.saveGame(mid, bad) === false && S.loadGame(bad) === null);
+  ok('loadMeta 기본값', JSON.stringify(S.loadMeta(mem())) === JSON.stringify({ bestRank: 0, endings: [] }));
+  ok('saveMeta/loadMeta 왕복, 키 paeng.meta.v1', (() => { const m = mem(); S.saveMeta({ bestRank: 3, endings: ['paeng'] }, m); const r = S.loadMeta(m); return 'paeng.meta.v1' in m.d && r.bestRank === 3 && r.endings[0] === 'paeng'; })());
+  ok('loadMeta 예외/깨진 데이터 → 기본값', S.loadMeta(bad).bestRank === 0 && S.loadMeta({ getItem: () => '{x' }).endings.length === 0 && S.saveMeta({ bestRank: 1, endings: [] }, bad) === false);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

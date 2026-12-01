@@ -47,6 +47,9 @@
     WEAK_FACTOR: 0.5,      // 약해진 파벌 호감 효과 배율
     MAX_FAILS: 2,          // 연속 탈락 한도
     REORG_EVERY: 3,        // 몇 시즌마다 개편
+    QUIT_RANK: 2,          // 사표(범려 엔딩) 가능 최소 직급: 과장
+    QUIT_PERF: 60,         // 사표 가능 최소 perf
+    QUIT_LIKE: 30,         // 사표 가능 최소 NPC 평균 호감
   };
   // 사원→대리, 대리→과장, 과장→팀장, 팀장→임원, 임원→사장
   const THRESHOLDS = [50, 90, 140, 200, 280];
@@ -92,7 +95,16 @@
     if (trait === 'appeal') { s.vis += 0.15; }
     if (trait === 'network') { s.gossip += 3; s.npcs.lee.like += 8; s.npcs.choi.like += 8; }
     if (trait === 'ally') { s.npcs.lee.like += 20; s.hp += 10; }
-    return clamp(s);
+    return withCheckpoint(clamp(s));
+  }
+
+  // 시즌 시작 상태를 checkpoint에 보관 (checkpoint 자신은 담지 않는다)
+  function withCheckpoint(state) {
+    const s = copy(state);
+    delete s.checkpoint;
+    const cp = copy(s);
+    s.checkpoint = cp;
+    return s;
   }
 
   // 사원~대리는 김팀장, 과장 이상(임원 포함)은 윤상무
@@ -206,7 +218,7 @@
     if (s.ending) return s;
     s = reorg(s);
     s.week = 1; s.season += 1;
-    return clamp(s);
+    return withCheckpoint(clamp(s));
   }
 
   // ---- 사건 엔진 ----
@@ -284,8 +296,86 @@
     return s;
   }
 
+
+  // ---- 한 주 진행·엔딩·저장 ----
+
+  // 한 주를 끝까지 진행한 새 State. choose(card) → 선택지 index.
+  // planWeek는 week를 올려 두므로, 사건·지연효과는 원래 주 기준으로 처리하고 달력은 마지막에 한 번만 넘긴다.
+  function advance(state, alloc, choose, deck) {
+    if (state.ending) return state;
+    const wk = state.week;
+    let s = planWeek(state, alloc);
+    s.week = wk;
+    if (s.hp <= 0) { s.ending = 'burnout'; return s; }
+    const card = drawEvent(s, deck);
+    s = resolveEvent(s, card.id, choose(card), deck);
+    s = tickPending(s);
+    if (s.ending) return s;
+    if (wk >= WEEKS) return evaluate(s);
+    s.week = wk + 1;
+    return s;
+  }
+
+  function npcLikeAvg(state) {
+    const ids = Object.keys(state.npcs);
+    return ids.reduce((a, id) => a + state.npcs[id].like, 0) / ids.length;
+  }
+  // 사표(범려 엔딩) 조건: 과장 이상, perf 기준 이상, 평균 호감 30 이상
+  function canQuit(state) {
+    return !state.ending && state.rank >= E.QUIT_RANK && state.perf >= E.QUIT_PERF && npcLikeAvg(state) >= E.QUIT_LIKE;
+  }
+  function quit(state) {
+    if (!canQuit(state)) throw new Error('cannot quit');
+    const s = copy(state);
+    s.ending = 'fanli';
+    return s;
+  }
+
+  // "이 시즌부터 다시": 시즌 시작 상태로 복원. checkpoint가 없으면 null
+  function retrySeason(state) {
+    if (!state.checkpoint) return null;
+    const s = copy(state.checkpoint);
+    s.ending = null;
+    return withCheckpoint(s);
+  }
+
+  const SAVE_VERSION = 1, SAVE_KEY = 'paeng.save.v1', META_KEY = 'paeng.meta.v1';
+  const REQUIRED = { week: 'number', season: 'number', rank: 'number', hp: 'number', perf: 'number', vis: 'number',
+    gossip: 'number', paengRisk: 'number', fails: 'number', rngState: 'number' };
+  function serialize(state) { return JSON.stringify(Object.assign({ v: SAVE_VERSION }, state)); }
+  function deserialize(str) {
+    let o;
+    try { o = JSON.parse(str); } catch (e) { return null; }
+    if (!o || typeof o !== 'object' || o.v !== SAVE_VERSION) return null;
+    for (const k of Object.keys(REQUIRED)) if (typeof o[k] !== REQUIRED[k]) return null;
+    if (!o.npcs || typeof o.npcs !== 'object' || !o.rival || typeof o.rival !== 'object') return null;
+    if (!Array.isArray(o.pending) || !Array.isArray(o.log) || !Array.isArray(o.history)) return null;
+    delete o.v;
+    return o;
+  }
+
+  const defaultStorage = () => { try { return root.localStorage || null; } catch (e) { return null; } };
+  function saveGame(state, storage) {
+    try { (storage || defaultStorage()).setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; }
+  }
+  function loadGame(storage) {
+    try { return deserialize((storage || defaultStorage()).getItem(SAVE_KEY)); } catch (e) { return null; }
+  }
+  const metaDefault = () => ({ bestRank: 0, endings: [] });
+  function saveMeta(meta, storage) {
+    try { (storage || defaultStorage()).setItem(META_KEY, JSON.stringify(meta)); return true; } catch (e) { return false; }
+  }
+  function loadMeta(storage) {
+    try {
+      const m = JSON.parse((storage || defaultStorage()).getItem(META_KEY));
+      if (!m || typeof m.bestRank !== 'number' || !Array.isArray(m.endings)) return metaDefault();
+      return { bestRank: m.bestRank, endings: m.endings };
+    } catch (e) { return metaDefault(); }
+  }
+
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
-    rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending };
+    rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
+    advance, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
 })(typeof window !== 'undefined' ? window : this);
