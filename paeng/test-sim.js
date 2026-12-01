@@ -91,5 +91,65 @@ ok('rng: 다른 seed → 다른 수열', S.rng(S.newGame(1, 'flatter')) !== S.rn
 const tr = ['flatter', 'appeal', 'network', 'ally'].map(t => JSON.stringify(S.newGame(1, t)));
 ok('trait마다 초기 상태가 다름', new Set(tr).size === 4);
 
+// 11. 인사철 평가 (Task 2)
+const { NPCS } = require('./npcs.js');
+ok('NPCS 5명 + 파벌이 sim과 일치', NPCS.length === 5 && NPCS.every(n => n.memo && n.memo.성격 && n.memo.공략법 && n.faction === g.npcs[n.id].faction), JSON.stringify(NPCS.map(n => n.id)));
+const T = S.THRESHOLDS;
+ok('THRESHOLDS 5개 오름차순', T.length === 5 && T.every((v, i) => i === 0 || v > T[i - 1]));
+const ev = (o) => Object.assign(S.newGame(11, 'flatter'), { week: 6 }, o);
+// 일만 하는 플레이어는 사원 기준선 미달
+let wk = S.newGame(21, 'flatter');
+for (let i = 0; i < 6; i++) wk = S.planWeek(wk, A({ work: 5 }));
+ok('work만 6주 → score < 사원 기준선', S.score(wk) < T[0], String(S.score(wk)));
+// 라이벌 주간 성장 + 결정성
+const rv0 = S.newGame(3, 'flatter');
+const rv1 = S.planWeek(rv0, A({ rest: 5 }));
+ok('planWeek마다 라이벌 성장', rv1.rival.perf > rv0.rival.perf, JSON.stringify(rv1.rival));
+ok('rivalScore = perf×vis', Math.abs(S.rivalScore(rv1) - rv1.rival.perf * rv1.rival.vis) < 1e-9);
+const rvOrig = JSON.stringify(rv0);
+S.rivalWeek(rv0);
+ok('rivalWeek 불변', JSON.stringify(rv0) === rvOrig);
+// perf 높고 vis 0.1 → 낮은 점수, held
+const lowVis = S.evaluate(ev({ perf: 300, vis: 0.1, rival: { perf: 0, vis: 0 } }));
+ok('perf 높고 vis 0.1 → held', lowVis.lastEval === 'held' && S.score(ev({ perf: 300, vis: 0.1 })) < T[0] && lowVis.rank === 0 && lowVis.fails === 1 && lowVis.paengRisk === 45, JSON.stringify([lowVis.lastEval, lowVis.fails, lowVis.paengRisk]));
+// 기준선 이상이지만 라이벌보다 낮음 → held
+const lostRival = S.evaluate(ev({ perf: 200, vis: 1, rival: { perf: 5000, vis: 1 } }));
+ok('기준선 이상이어도 라이벌보다 낮으면 held', S.score(ev({ perf: 200, vis: 1 })) >= T[0] && lostRival.lastEval === 'held', lostRival.lastEval);
+// 통과
+const won = S.evaluate(ev({ perf: 200, vis: 1, fails: 1, rival: { perf: 0, vis: 0 } }));
+ok('통과 → promoted, rank+1, fails=0, 다음 시즌 week=1', won.lastEval === 'promoted' && won.rank === 1 && won.fails === 0 && won.week === 1 && won.season === 2 && won.perf < 200 && won.ending === null, JSON.stringify([won.lastEval, won.rank, won.fails, won.week, won.season, won.perf]));
+ok('evaluate 불변', (() => { const o = ev({ perf: 200, vis: 1 }); const j = JSON.stringify(o); S.evaluate(o); return JSON.stringify(o) === j; })());
+// 연속 2회 탈락 → paeng
+const f1 = S.evaluate(ev({ perf: 0, vis: 0.1 }));
+ok('1회 탈락은 아직 진행', f1.lastEval === 'held' && f1.ending === null && f1.season === 2 && f1.week === 1);
+const f2 = S.evaluate(Object.assign(f1, { week: 6 }));
+ok('연속 2회 탈락 → paeng', f2.lastEval === 'paeng' && f2.ending === 'paeng' && f2.fails === 2, JSON.stringify([f2.lastEval, f2.ending, f2.fails]));
+// paengRisk 100 → 첫 탈락이어도 paeng
+const risky = S.evaluate(ev({ perf: 0, paengRisk: 100 }));
+ok('paengRisk 100 → 첫 탈락이어도 paeng', risky.ending === 'paeng' && risky.lastEval === 'paeng' && risky.fails === 1);
+// 임원 통과 → ceo
+const ceo = S.evaluate(ev({ rank: 4, perf: 5000, vis: 1, rival: { perf: 0, vis: 0 } }));
+ok('임원 통과 → ceo', ceo.lastEval === 'ceo' && ceo.ending === 'ceo' && ceo.rank === 5, JSON.stringify([ceo.lastEval, ceo.ending, ceo.rank]));
+// reorg
+const rg0 = S.newGame(8, 'flatter'); rg0.season = 3; rg0.npcs.kim.like = 60; rg0.npcs.yoon.like = 60;
+const rg = S.reorg(rg0);
+ok('reorg: weakFaction 기록(A|B)', /^[AB]$/.test(rg.weakFaction), String(rg.weakFaction));
+const weakId = ['kim', 'lee', 'park', 'choi', 'yoon'].find(id => rg.npcs[id].faction === rg.weakFaction);
+const strongId = ['kim', 'lee', 'park', 'choi', 'yoon'].find(id => rg.npcs[id].faction !== rg.weakFaction);
+ok('reorg: 약해진 파벌 호감 효과 절반', S.likeEffect(rg, weakId) === rg.npcs[weakId].like * 0.5 && S.likeEffect(rg, strongId) === rg.npcs[strongId].like);
+ok('reorg: 기대던(≥50) 사람이 약해지면 paengRisk +20', rg.paengRisk === rg0.paengRisk + 20, `${rg0.paengRisk} -> ${rg.paengRisk}`);
+const rg1 = S.newGame(8, 'flatter'); rg1.season = 3;
+ok('reorg: 기대지 않았으면 paengRisk 그대로', S.reorg(rg1).paengRisk === rg1.paengRisk);
+const rg2 = S.newGame(8, 'flatter'); rg2.season = 2; rg2.npcs.kim.like = 80;
+ok('reorg: season%3≠0 이면 무변화', JSON.stringify(S.reorg(rg2)) === JSON.stringify(rg2));
+// score는 약해진 파벌의 호감을 절반만 반영
+const sc = S.newGame(8, 'flatter'); sc.vis = 0; sc.npcs.kim.like = 40; sc.npcs.lee.like = 0;
+const scA = S.score(sc); sc.weakFaction = 'A';
+ok('score: weakFaction 호감 절반 반영', S.score(sc) < scA && S.score(sc) > 0, `${scA} -> ${S.score(sc)}`);
+// 시즌 3에서 evaluate가 reorg까지 호출
+const ev3 = S.evaluate(ev({ season: 3, perf: 0 }));
+ok('evaluate: season 3 끝에 reorg 호출', /^[AB]$/.test(ev3.weakFaction), String(ev3.weakFaction));
+ok('결정성: 같은 입력 → 같은 evaluate', JSON.stringify(S.evaluate(ev({ season: 3 }))) === JSON.stringify(S.evaluate(ev({ season: 3 }))));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

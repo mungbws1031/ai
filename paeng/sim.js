@@ -25,6 +25,26 @@
     REST_HP: 8,
   };
 
+  // 평가·승진·라이벌·인사 개편 계수 (Task 5에서 밸런스 조정)
+  const E = {
+    BOSS_LIKE_W: 0.4,      // 점수: 상사 호감 × 이 값
+    PEER_LIKE_W: 0.3,      // 점수: 동료 평균 호감 × 이 값
+    NETWORK_W: 2,          // 점수: 인맥(gossip) 1당 보너스
+    PERF_KEEP: 0.3,        // 승진 시 perf 남기는 비율
+    RIVAL_KEEP: 0.5,       // 승진 시 라이벌 perf 남기는 비율
+    FAIL_RISK: 35,         // 탈락 시 paengRisk
+    REORG_RISK: 20,        // 개편: 약해진 쪽에 기대고 있었을 때 paengRisk
+    REORG_LEAN: 50,        // '기대고 있다'의 호감 기준
+    WEAK_FACTOR: 0.5,      // 약해진 파벌 호감 효과 배율
+    MAX_FAILS: 2,          // 연속 탈락 한도
+    REORG_EVERY: 3,        // 몇 시즌마다 개편
+  };
+  // 사원→대리, 대리→과장, 과장→팀장, 팀장→임원, 임원→사장
+  const THRESHOLDS = [50, 90, 140, 200, 280];
+  // 박대리 주간 성장: 직급(내 rank)별 고정량 × (0.8~1.2 난수)
+  const RIVAL_PERF = [6, 8, 10, 13, 16];
+  const RIVAL_VIS = [0.03, 0.03, 0.025, 0.025, 0.02];
+
   // 초기 파벌: kim·lee·park = A, yoon·choi = B (박대리는 라이벌이지만 A 라인)
   const NPC0 = {
     kim: { like: 0, faction: 'A', role: '팀장' },
@@ -116,13 +136,72 @@
     for (const id of peerIds) s.npcs[id].like += a.pitch * K.PITCH_PEER_LIKE;
     s.npcs.park.like += a.pitch * K.PITCH_RIVAL_LIKE;
 
+    Object.assign(s, rivalWeek(s));
+
     s.history.push({ rank: s.rank, alloc: a });
     s.log.push({ season: s.season, week: s.week, alloc: a });
     if (s.week < WEEKS) s.week += 1;
     return clamp(s);
   }
 
-  const api = { RANKS, KEYS, SLOTS, WEEKS, K, TRAITS, newGame, planWeek, clamp, rng, bossOf };
+  // 박대리가 한 주 성장한 새 State (seeded rng 사용)
+  function rivalWeek(state) {
+    const s = copy(state);
+    const r = Math.min(s.rank, RIVAL_PERF.length - 1);
+    s.rival.perf += RIVAL_PERF[r] * (0.8 + 0.4 * rng(s));
+    s.rival.vis += RIVAL_VIS[r] * (0.8 + 0.4 * rng(s));
+    return clamp(s);
+  }
+  function rivalScore(state) { return state.rival.perf * state.rival.vis; }
+
+  // 개편으로 약해진 파벌이면 호감 효과가 절반
+  function likeEffect(state, id) {
+    const n = state.npcs[id];
+    return state.weakFaction && n.faction === state.weakFaction ? n.like * E.WEAK_FACTOR : n.like;
+  }
+
+  // 점수 = perf×vis + 상사 호감×k + 동료 평균×k + 인맥 보너스
+  function score(state) {
+    const boss = bossOf(state);
+    const peers = ['kim', 'lee', 'choi', 'park'].filter(id => id !== boss);
+    const peerAvg = peers.reduce((a, id) => a + likeEffect(state, id), 0) / peers.length;
+    return state.perf * state.vis + likeEffect(state, boss) * E.BOSS_LIKE_W
+      + peerAvg * E.PEER_LIKE_W + state.gossip * E.NETWORK_W;
+  }
+
+  // 인사 개편: season % 3 === 0 일 때 한쪽 파벌이 약해진다
+  function reorg(state) {
+    if (state.season % E.REORG_EVERY !== 0) return state;
+    const s = copy(state);
+    s.weakFaction = rng(s) < 0.5 ? 'A' : 'B';
+    const leaned = Object.keys(s.npcs).some(id => s.npcs[id].faction === s.weakFaction && s.npcs[id].like >= E.REORG_LEAN);
+    if (leaned) s.paengRisk += E.REORG_RISK;
+    return clamp(s);
+  }
+
+  // 6주차 끝에 호출. 결과를 lastEval에 기록하고 달력을 넘긴다.
+  function evaluate(state) {
+    let s = copy(state);
+    const sc = score(s), rv = rivalScore(s);
+    if (sc >= THRESHOLDS[s.rank] && sc > rv) {
+      s.rank += 1; s.fails = 0; s.perf *= E.PERF_KEEP; s.rival.perf *= E.RIVAL_KEEP;
+      if (s.rank >= RANKS.length - 1) { s.lastEval = 'ceo'; s.ending = 'ceo'; }
+      else s.lastEval = 'promoted';
+    } else {
+      s.fails += 1; s.paengRisk += E.FAIL_RISK;
+      s = clamp(s);
+      if (s.fails >= E.MAX_FAILS || s.paengRisk >= 100) { s.lastEval = 'paeng'; s.ending = 'paeng'; }
+      else s.lastEval = 'held';
+    }
+    s = clamp(s);
+    if (s.ending) return s;
+    s = reorg(s);
+    s.week = 1; s.season += 1;
+    return clamp(s);
+  }
+
+  const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
+    rivalWeek, rivalScore, likeEffect, score, reorg, evaluate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
 })(typeof window !== 'undefined' ? window : this);
