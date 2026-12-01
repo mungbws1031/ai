@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리 팀 사람들</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+<style>
+:root{
+  --partition:#d9e0dc; --partition-line:#c6cfca; --badge:#fbfcfb; --ink:#1f2733;
+  --muted:#5d6876; --stamp:#c8372d; --postit:#fff2a8; --postit-edge:#e9d873;
+  --skin:#f1cfb4; --hair:#2b2622;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--partition);color:var(--ink);
+  font-family:"IBM Plex Sans KR",system-ui,sans-serif;line-height:1.55;
+  background-image:repeating-linear-gradient(0deg,transparent 0 23px,var(--partition-line) 23px 24px);}
+main{max-width:460px;margin:0 auto;padding:32px 16px 64px}
+header h1{font-size:30px;font-weight:700;margin:0 0 6px;letter-spacing:-.02em}
+header p{margin:0 0 28px;color:var(--muted);font-size:15px}
+.person{position:relative;margin:0 0 44px;padding-top:34px}
+/* lanyard */
+.person::before{content:"";position:absolute;left:50%;top:0;width:14px;height:40px;margin-left:-7px;
+  background:var(--lan);border-radius:2px}
+.badge{position:relative;background:var(--badge);border-radius:14px;padding:22px 20px 18px;
+  box-shadow:0 1px 0 #b9c2bd,0 10px 24px -14px rgba(31,39,51,.45)}
+.badge::before{content:"";position:absolute;left:50%;top:10px;width:46px;height:8px;margin-left:-23px;
+  border-radius:4px;background:var(--partition)}
+.id{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;margin-top:8px}
+.id svg{width:104px;height:121px;border-radius:8px;background:var(--lan)}
+.dept{font-size:13px;color:var(--muted);margin:0}
+.name{font-size:26px;font-weight:700;margin:2px 0 4px;letter-spacing:-.02em}
+.role{font-size:15px;margin:0}
+.quote{margin:16px 0 0;padding:12px 14px;border-left:4px solid var(--lan);background:#f1f4f2;
+  font-size:15px;border-radius:0 8px 8px 0}
+.flip{margin-top:14px;width:100%;min-height:44px;font:600 15px "IBM Plex Sans KR",sans-serif;
+  color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:10px;cursor:pointer}
+.flip:focus-visible{outline:3px solid var(--stamp);outline-offset:2px}
+.memo{display:none;margin:-6px 10px 0;padding:18px 18px 14px;background:var(--postit);
+  border-bottom:3px solid var(--postit-edge);transform:rotate(-1.2deg);
+  font-family:"Nanum Pen Script",cursive;font-size:23px;line-height:1.3}
+.person:nth-child(even) .memo{transform:rotate(1deg)}
+.person.open .memo{display:block}
+.memo dt{color:#7a6510;font-size:19px;margin-top:6px}
+.memo dd{margin:0 0 4px}
+.stamp{position:absolute;right:16px;top:14px;color:var(--stamp);border:2px solid var(--stamp);
+  border-radius:50%;width:58px;height:58px;display:grid;place-items:center;font-size:12px;
+  font-weight:700;transform:rotate(14deg);opacity:.85;text-align:center;line-height:1.2}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+@media (prefers-reduced-motion:reduce){.memo{transform:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>우리 팀 사람들</h1>
+  <p>사원증 앞면은 회사가 아는 모습, 포스트잇은 동기들끼리만 아는 모습이에요.</p>
+</header>
+
+<!-- 김팀장 -->
+<section class="person" style="--lan:#2f5d8a">
+  <div class="badge">
+    <span class="stamp">공<br>가로채기<br>주의</span>
+    <div class="id">
+      <svg viewBox="0 0 104 121" role="img" aria-label="김팀장 초상: 벗어진 이마, 뿔테 안경, 어색한 미소">
+        <rect x="22" y="96" width="60" height="30" rx="14" fill="#1f2733"/>
+        <path d="M46 96h12l-6 16z" fill="#c8372d"/>
+        <ellipse cx="52" cy="58" rx="27" ry="32" fill="var(--skin)"/>
+        <path d="M25 52c0-10 4-16 8-18v14zM79 52c0-10-4-16-8-18v14z" fill="#4a4440"/>
+        <rect x="31" y="52" width="18" height="12" rx="3" fill="none" stroke="#1f2733" stroke-width="3"/>
+        <rect x="55" y="52" width="18" height="12" rx="3" fill="none" stroke="#1f2733" stroke-width="3"/>
+        <path d="M49 57h6" stroke="#1f2733" stroke-width="3"/>
+        <path d="M40 78q12 6 24-2" stroke="#1f2733" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M44 72q8-3 16 0" stroke="#4a4440" stroke-width="4" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <p class="dept">영업기획팀 · 45세</p>
+        <p class="name">김팀장</p>
+        <p class="role">직속 상사</p>
+      </div>
+    </div>
+    <p class="quote">"그거, 내가 예전에 얘기했던 거잖아."</p>
+    <button class="flip" aria-expanded="false">동기들이 아는 김팀장</button>
+  </div>
+  <dl class="memo">
+    <dt>성격</dt><dd>위에는 순한 양, 아래로는 공 가로채기 장인</dd>
+    <dt>원하는 것</dt><dd>윤상무 눈에 드는 것. 올해 임원 승진</dd>
+    <dt>약점</dt><dd>실무를 잘 모름. 윤상무 앞에서는 말이 꼬임</dd>
+    <dt>공략법</dt><dd>메일로 기록 남기기. 체면은 세워 주되, 상무 앞 보고에 내 이름이 들어가게</dd>
+  </dl>
+</section>
+
+<!-- 박대리 -->
+<section class="person" style="--lan:#d27a1e">
+  <div class="badge">
+    <div class="id">
+      <svg viewBox="0 0 104 121" role="img" aria-label="박대리 초상: 넘긴 머리, 큰 미소, 반짝이는 눈">
+        <rect x="22" y="96" width="60" height="30" rx="14" fill="#3b4a5c"/>
+        <path d="M46 96h12l-6 18z" fill="#f2c14e"/>
+        <ellipse cx="52" cy="60" rx="25" ry="30" fill="var(--skin)"/>
+        <path d="M26 54c-2-22 20-30 36-24 10 3 16 10 16 22-8-10-22-14-40-8z" fill="var(--hair)"/>
+        <circle cx="42" cy="60" r="3.5" fill="#1f2733"/><circle cx="62" cy="60" r="3.5" fill="#1f2733"/>
+        <circle cx="43.5" cy="58.5" r="1.2" fill="#fff"/><circle cx="63.5" cy="58.5" r="1.2" fill="#fff"/>
+        <path d="M38 74q14 14 28 0z" fill="#fff" stroke="#1f2733" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <p class="dept">영업기획팀 · 31세</p>
+        <p class="name">박대리</p>
+        <p class="role">입사 동기 · 라이벌</p>
+      </div>
+    </div>
+    <p class="quote">"아 그거요? 제가 정리해서 공유드릴게요~"</p>
+    <button class="flip" aria-expanded="false">동기들이 아는 박대리</button>
+  </div>
+  <dl class="memo">
+    <dt>성격</dt><dd>실무는 70점인데 보고는 120점. 어필의 천재</dd>
+    <dt>원하는 것</dt><dd>나와 같은 승진 자리. 딱 하나뿐</dd>
+    <dt>약점</dt><dd>디테일에 약하고 마감 직전에 무너짐</dd>
+    <dt>공략법</dt><dd>정면 승부, 아니면 손잡기. 동기 연대가 의외로 셀 수도</dd>
+  </dl>
+</section>
+
+<!-- 이과장 -->
+<section class="person" style="--lan:#5b8c5a">
+  <div class="badge">
+    <span class="stamp">믿지<br>말 것</span>
+    <div class="id">
+      <svg viewBox="0 0 104 121" role="img" aria-label="이과장 초상: 칼같은 가르마, 실눈 웃음">
+        <rect x="22" y="96" width="60" height="30" rx="14" fill="#6b5b4a"/>
+        <path d="M46 96h12l-6 16z" fill="#5b8c5a"/>
+        <ellipse cx="52" cy="60" rx="25" ry="30" fill="var(--skin)"/>
+        <path d="M27 52c0-18 14-24 25-24s25 6 25 24c-10-8-16-10-22-10l-3 8-2-8c-10 0-16 4-23 10z" fill="var(--hair)"/>
+        <path d="M37 61q5-4 10 0M57 61q5-4 10 0" stroke="#1f2733" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M42 77q10 6 22-2" stroke="#1f2733" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <p class="dept">경영지원팀 · 38세</p>
+        <p class="name">이과장</p>
+        <p class="role">줄 잘 서는 선배</p>
+      </div>
+    </div>
+    <p class="quote">"야, 이번 개편 때 누가 올라갈지 알아?"</p>
+    <button class="flip" aria-expanded="false">동기들이 아는 이과장</button>
+  </div>
+  <dl class="memo">
+    <dt>성격</dt><dd>바람 방향을 제일 먼저 읽는 사람</dd>
+    <dt>원하는 것</dt><dd>언제나 이기는 편에 서 있기</dd>
+    <dt>약점</dt><dd>의리가 없음. 불리해지면 나부터 버림</dd>
+    <dt>공략법</dt><dd>정보는 주고받되, 내 진짜 패는 보여주지 않기</dd>
+  </dl>
+</section>
+
+<!-- 최주임 -->
+<section class="person" style="--lan:#a05195">
+  <div class="badge">
+    <div class="id">
+      <svg viewBox="0 0 104 121" role="img" aria-label="최주임 초상: 단발머리, 동그란 안경, 커피컵">
+        <rect x="22" y="96" width="60" height="30" rx="14" fill="#8fa3b8"/>
+        <path d="M24 60c-2-26 12-34 28-34s30 8 28 34l2 22H70V54c-8 2-26 0-36-8v36H22z" fill="#3a2a2a"/>
+        <ellipse cx="52" cy="62" rx="22" ry="27" fill="var(--skin)"/>
+        <path d="M30 50c6-12 30-16 44-4-14 0-30 0-44 4z" fill="#3a2a2a"/>
+        <circle cx="43" cy="62" r="7" fill="none" stroke="#a05195" stroke-width="2.5"/>
+        <circle cx="61" cy="62" r="7" fill="none" stroke="#a05195" stroke-width="2.5"/>
+        <circle cx="43" cy="62" r="2.5" fill="#1f2733"/><circle cx="61" cy="62" r="2.5" fill="#1f2733"/>
+        <ellipse cx="52" cy="79" rx="5" ry="3.5" fill="#1f2733"/>
+        <rect x="74" y="88" width="16" height="22" rx="3" fill="#fff" stroke="#1f2733" stroke-width="2"/>
+        <rect x="74" y="94" width="16" height="6" fill="#a05195"/>
+      </svg>
+      <div>
+        <p class="dept">인사팀 · 30세</p>
+        <p class="name">최주임</p>
+        <p class="role">인사팀 동기 · 정보통</p>
+      </div>
+    </div>
+    <p class="quote">"이건 진짜 우리끼리 얘긴데…"</p>
+    <button class="flip" aria-expanded="false">동기들이 아는 최주임</button>
+  </div>
+  <dl class="memo">
+    <dt>성격</dt><dd>회사 소문의 정거장. 정은 많음</dd>
+    <dt>원하는 것</dt><dd>꾸준한 커피와 의리</dd>
+    <dt>약점</dt><dd>입이 가벼움. 내 얘기도 똑같이 퍼짐</dd>
+    <dt>공략법</dt><dd>밥과 커피는 꾸준히, 비밀은 절대 주지 않기</dd>
+  </dl>
+</section>
+
+<!-- 윤상무 -->
+<section class="person" style="--lan:#2d2d34">
+  <div class="badge">
+    <span class="stamp">줄의<br>끝</span>
+    <div class="id">
+      <svg viewBox="0 0 104 121" role="img" aria-label="윤상무 초상: 희끗한 머리, 굳은 입, 짙은 눈썹">
+        <rect x="20" y="96" width="64" height="30" rx="14" fill="#14181f"/>
+        <path d="M46 96h12l-6 18z" fill="#7c1d1d"/>
+        <ellipse cx="52" cy="60" rx="26" ry="31" fill="var(--skin)"/>
+        <path d="M26 54c0-20 12-28 26-28s26 8 26 28c-6-10-14-14-26-14s-20 4-26 14z" fill="#b9bcc2"/>
+        <path d="M35 54l13 3M69 54l-13 3" stroke="#3a3a3a" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="42" cy="62" r="3" fill="#1f2733"/><circle cx="62" cy="62" r="3" fill="#1f2733"/>
+        <path d="M42 80h20" stroke="#1f2733" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <p class="dept">사업본부 · 54세</p>
+        <p class="name">윤상무</p>
+        <p class="role">윗선 · 인사권자</p>
+      </div>
+    </div>
+    <p class="quote">"결론부터."</p>
+    <button class="flip" aria-expanded="false">동기들이 아는 윤상무</button>
+  </div>
+  <dl class="memo">
+    <dt>성격</dt><dd>숫자로 말하고, 첫인상으로 사람을 판단함</dd>
+    <dt>원하는 것</dt><dd>실적, 그리고 '자기 사람'</dd>
+    <dt>약점</dt><dd>한번 찍은 사람은 끝까지 안 봄</dd>
+    <dt>공략법</dt><dd>보고는 한 장, 결론 먼저. 줄을 서면 크게 얻지만 같이 몰락할 수도</dd>
+  </dl>
+</section>
+
+<footer>초안이에요. 이름, 나이, 성격, 그림체 모두 바꿀 수 있어요.</footer>
+</main>
+<script>
+document.querySelectorAll('.flip').forEach(function(b){
+  b.addEventListener('click',function(){
+    var p=b.closest('.person'),open=p.classList.toggle('open');
+    b.setAttribute('aria-expanded',open);
+  });
+});
+</script>
+</body>
+</html>
