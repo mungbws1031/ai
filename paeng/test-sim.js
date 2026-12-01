@@ -228,6 +228,23 @@ ok('gossip≥60 → expose 강제', xd.id === 'expose');
 ok('gossip 59 → 폭로 아님', S.drawEvent(Object.assign(S.newGame(2, 'ally'), { gossip: 59 }), deckR0).id !== 'expose');
 const xr = S.resolveEvent(ex, 'expose', 0, deckR0);
 ok('폭로 해결 → gossip -40', xr.gossip === 20, String(xr.gossip));
+{
+  const dk = [C('r1', 0, [{ label: 'x', fx: {} }]), C('r2', 0, [{ label: 'x', fx: {} }]),
+    C('g1', 'any', [{ label: 'x', fx: {} }]), C('g2', 'any', [{ label: 'x', fx: {} }]), C('g3', 'any', [{ label: 'x', fx: {} }]),
+    C('o1', 'any', [{ label: 'x', fx: {} }], { once: true })];
+  let q = S.newGame(11, 'ally'), prev = null, rep = false, onceN = 0; const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    const c = S.drawEvent(q, dk);
+    if (c.id === prev) rep = true;
+    if (c.id === 'o1') onceN++;
+    seen.add(c.id); prev = c.id;
+    q = S.resolveEvent(q, c.id, 0, dk);
+  }
+  ok('40회 draw/resolve: 연속 중복 없음', !rep);
+  ok('once 카드는 한 번만', onceN === 1, String(onceN));
+  ok('공용 카드 모두 순환', ['g1', 'g2', 'g3'].every(id => seen.has(id)));
+  ok('resolveEvent가 rngState 진행', S.resolveEvent(S.newGame(11, 'ally'), 'r1', 0, dk).rngState !== S.newGame(11, 'ally').rngState);
+}
 ok('EVENTS: rank0·any·expose 포함', E_ok());
 function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.rank === 0) && E.some(c => c.rank === 'any') && E.some(c => c.id === 'expose') && E.every(c => c.choices.length >= 1); }
 }

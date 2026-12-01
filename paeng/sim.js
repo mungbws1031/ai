@@ -232,10 +232,12 @@
     const fresh = (c) => c.id !== 'expose' && !used.includes(c.id);
     const r = { rngState: state.rngState };
     const pick = (list) => list[Math.floor(rng(r) * list.length)];
+    const notLast = (list) => { const l = list.filter(c => c.id !== state.lastEvent); return l.length ? l : list; };
+    const anyCards = (d) => d.filter(c => c.rank === 'any' && c.id !== 'expose' && !(c.once && used.includes(c.id)));
     let pool = deck.filter(c => c.rank === state.rank && fresh(c));
-    if (!pool.length) pool = deck.filter(c => c.rank === 'any' && fresh(c));
-    if (!pool.length) pool = deck.filter(c => c.rank === 'any' && c.id !== 'expose'); // 소진: 재사용
-    if (!pool.length) pool = EVENTS.filter(c => c.rank === 'any' && c.id !== 'expose');
+    if (!pool.length) pool = notLast(deck.filter(c => c.rank === 'any' && fresh(c)));
+    if (!pool.length) pool = notLast(anyCards(deck)); // 한 바퀴 소진: 재사용(직전 카드는 제외)
+    if (!pool.length) pool = notLast(anyCards(EVENTS));
     return pick(pool);
   }
 
@@ -258,6 +260,12 @@
     }
     s.usedEvents = (s.usedEvents || []).slice();
     if (card.id !== 'expose' && !s.usedEvents.includes(card.id)) s.usedEvents.push(card.id);
+    // 공용 카드를 한 바퀴 다 쓰면 once 아닌 공용 id만 비워 다음 바퀴를 연다
+    const anys = (deck || EVENTS).filter(c => c.rank === 'any' && c.id !== 'expose' && !c.once);
+    if (card.rank === 'any' && anys.length && anys.every(c => s.usedEvents.includes(c.id)))
+      s.usedEvents = s.usedEvents.filter(id => !anys.some(c => c.id === id));
+    s.lastEvent = card.id;
+    rng(s); // 사건마다 rng를 진행시켜 같은 state에서 같은 카드가 반복되지 않게 한다
     return clamp(s);
   }
 
