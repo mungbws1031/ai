@@ -4,8 +4,10 @@
  *  · balanced: 업무 2 · 어필 1 · 상사 1 · 등용 1(recruitTarget). 체력 30 미만이면 그 주는 휴식.
  *              사건은 tag 없는 선택지 중 like 합이 가장 큰 것
  *  · balancedNoRecruit: 업무 2 · 어필 1 · 상사 1 · 동료 1 (등용의 효과를 재는 대조군)
+ *  · lateCram: 임원 전까지 workPitch, 임원부터 등용 2 · 업무 2 · 어필 1 (몰아서 등용하기 회귀 검사)
  *  · flatter : 상사 4 · 어필 1 몰빵, 사건은 항상 tag 선택지(있으면). 체력 30 미만이면 휴식.
  * playOut(seed, strategy, deck?) → 엔딩 문자열 (20시즌 안에 안 끝나면 'timeout')
+ * playOutFull(seed, strategy, deck?, opts?) → 마지막 State. opts.keepCheckpoint면 시즌 checkpoint를 남긴다(재도전 검사용)
  */
 (function (root) {
   const S = (typeof module !== 'undefined' && module.exports) ? require('./sim.js') : root.PaengSim;
@@ -68,23 +70,34 @@
     grinderRest: { trait: 'ally', alloc: (s) => s.hp < LOW_HP ? { work: 4, rest: 1 } : { work: 5 }, choose: () => 0 },
     // 일 + 어필만, 상사·동료는 무시
     workPitch: { trait: 'appeal', alloc: (s) => s.hp < LOW_HP ? { rest: 5 } : { work: 4, pitch: 1 }, choose: bestUntagged },
+    // 임원 전까지 사람을 무시하다가 임원에서 몰아서 등용
+    lateCram: {
+      trait: 'appeal',
+      alloc: (s) => s.hp < LOW_HP ? { rest: 5 }
+        : s.rank < 4 ? { work: 4, pitch: 1 } : { recruit: 2, work: 2, pitch: 1, target: recruitTarget(s) },
+      choose: bestUntagged,
+    },
     // 섞어 하되 사건에선 늘 아부·배신(tag)
     tagged: { trait: 'flatter', alloc: (s) => s.hp < LOW_HP ? { rest: 5 } : { work: 2, boss: 2, pitch: 1 }, choose: firstTagged },
   };
 
-  function playOut(seed, strategy, deck) {
-    let s = S.newGame(seed, strategy.trait || 'ally');
+  function playOutFull(seed, strategy, deck, opts) {
+    const keep = opts && opts.keepCheckpoint;
+    let s = (opts && opts.from) ? S.clamp(opts.from) : S.newGame(seed, strategy.trait || 'ally'); // clamp = 복사본
     while (!s.ending && s.season <= MAX_SEASONS) {
       const alloc = typeof strategy.alloc === 'function' ? strategy.alloc(s) : strategy.alloc;
-      const cur = s;
+      const cur = s, cp = s.checkpoint;
+      delete s.checkpoint; // 매주 checkpoint까지 복사하지 않게 떼어 둔다(새 시즌이면 evaluate가 새로 만든다)
       s = S.advance(s, alloc, (card) => strategy.choose(card, cur), deck);
+      if (keep && !s.checkpoint) s.checkpoint = cp; // 시즌 안이면 그 시즌 시작 checkpoint를 다시 붙인다
       // 기록(log·history·checkpoint)은 결과에 영향이 없으니 비워서 시뮬레이션을 빠르게 한다
-      s.log = []; s.history = []; delete s.checkpoint;
+      s.log = []; s.history = []; if (!keep) delete s.checkpoint;
     }
-    return s.ending || 'timeout';
+    return s;
   }
+  function playOut(seed, strategy, deck) { return playOutFull(seed, strategy, deck).ending || 'timeout'; }
 
-  const api = { STRATEGIES, playOut, bestUntagged, firstTagged, recruitTarget, MAX_SEASONS };
+  const api = { STRATEGIES, playOut, playOutFull, bestUntagged, firstTagged, recruitTarget, MAX_SEASONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengStrategies = api;
 })(typeof window !== 'undefined' ? window : this);

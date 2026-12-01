@@ -37,7 +37,7 @@
     VIS_DECAY: 0.05,      // 매주 vis 자연 감소
     PITCH_VIS: 0.08,      // pitch 1칸당 vis
     WORK_PERF: 8,         // work 1칸당 perf (±10% 난수)  [Task 5 fix: 10→8]
-    WORK_HP: -1,          // [Task 5b: -2.5→-1] 두 번 기회(MAX_FAILS 2)에서도 일벌레가 번아웃 전에 팽 당한다
+    WORK_HP: -0.5,        // [Task 5b: -2.5→-1→-0.5] 두 번 기회(MAX_FAILS 2)에서도 일벌레는 체력 여유(중앙값 ~40)를 두고 팽 당한다
     PITCH_HP: -2, PITCH_PEER_LIKE: -2, PITCH_RIVAL_LIKE: -3, // '나대네'
     BOSS_LIKE: 4, BOSS_HP: -2,
     PEERS_LIKE: 4, PEERS_HP: -1,
@@ -71,7 +71,9 @@
     QUIT_LIKE: 30,         // 사표 가능 최소 NPC 평균 호감(핵심 5명)
     // Task 5b: 세력·등용·배신
     POWER_W: 0.05,         // 세력 = 해당 편 인물 stats(실무+화술+인맥+야망) 합 × 이 값
-    CEO_POWER: 43,         // 임원→사장 승진에 필요한 내 세력
+    // 승진에 필요한 최소 내 세력(현재 직급별). 대리→과장부터 오른다 — 사람 없이 버티면 일찍(과장·팀장 즈음) 막히고,
+    // 임원에서 몰아서 등용해도 이미 늦다(fix round 1: 단일 사장 문턱 CEO_POWER 43 대체)
+    POWER_MIN: [0, 8, 18, 30, 43],
     RECRUIT_MIN_LIKE: 60,  // 이 호감 이상이어야 '내 사람 제안'이 가능
     RC_BASE: 0.35,         // 등용 확률 = BASE + (호감−60)×LIKE + (내 직급−상대 직급)×RANK − (야망−50)×AMB
     RC_LIKE: 0.01, RC_RANK: 0.1, RC_AMB: 0.006,
@@ -83,6 +85,7 @@
     BETRAY_AMBITION: 60,   // 야망이 이 값 이상이면 배신
     BETRAY_LIKE: -30,      // 배신 해결 시 그 인물 호감 변화
     REORG_LOYALTY: 25,     // 개편: 약해진 파벌 소속 내 사람 충성 감소
+    RETRY_RISK_CAP: 50,    // '이 시즌부터 다시' 때 팽 위험 상한
   };
   // 사원→대리, 대리→과장, 과장→팀장, 팀장→임원, 임원→사장
   // Task 5 밸런스: 균형형 전략 시드 1~100 사장 도달 60~95%
@@ -101,8 +104,11 @@
     yoon: { like: 0, faction: 'B', role: '상무', side: 'none', loyalty: 0 },
   };
   // 일반 직원 15명: 파벌은 부서로 정한다(npcs.js DEPT_FACTION)
-  for (const n of ROSTER) if (!NPC0[n.id])
-    NPC0[n.id] = { like: 0, faction: ROSTER_MOD.DEPT_FACTION[n.dept] || 'A', side: 'none', loyalty: 0 };
+  for (const n of ROSTER) if (!NPC0[n.id]) {
+    const f = ROSTER_MOD.DEPT_FACTION[n.dept];
+    if (!f) throw new Error('unknown dept (DEPT_FACTION에 없음): ' + n.dept + ' / ' + n.id);
+    NPC0[n.id] = { like: 0, faction: f, side: 'none', loyalty: 0 };
+  }
 
   const TRAITS = ['flatter', 'appeal', 'network', 'ally'];
 
@@ -215,7 +221,7 @@
     if (a.recruit > 0) {
       s.hp += a.recruit * K.RECRUIT_HP;
       const n = s.npcs[a.target];
-      if (n.side === 'me') { n.loyalty += a.recruit * K.RECRUIT_LOYALTY; n.like += a.recruit * K.RECRUIT_LIKE; }
+      if (n.side === 'me') { n.loyalty += a.recruit * K.RECRUIT_LOYALTY; n.like = clampN(n.like + a.recruit * K.RECRUIT_LIKE, -100, 100); }
       else {
         n.like = clampN(n.like + a.recruit * K.RECRUIT_LIKE, -100, 100);
         if (n.like >= E.RECRUIT_MIN_LIKE && rng(s) < recruitChance(s, a.target)) { n.side = 'me'; n.loyalty = E.RECRUIT_LOYALTY0; }
@@ -303,8 +309,8 @@
   function evaluate(state) {
     let s = copy(state);
     const sc = score(s), rv = rivalScore(s);
-    // 임원→사장은 세력(내 사람)이 기준 이상이어야 한다
-    const powerOk = s.rank < RANKS.length - 2 || power(s, 'me') >= E.CEO_POWER;
+    // 직급별 세력 하한(대리→과장부터): 내 사람이 없으면 위로 못 간다
+    const powerOk = power(s, 'me') >= (E.POWER_MIN[s.rank] || 0);
     if (sc >= THRESHOLDS[s.rank] && sc > rv && powerOk) {
       s.rank += 1; s.fails = 0; s.perf *= E.PERF_KEEP; s.rival.perf *= E.RIVAL_KEEP;
       if (s.rank >= RANKS.length - 1) { s.lastEval = 'ceo'; s.ending = 'ceo'; }
@@ -450,10 +456,13 @@
   }
 
   // "이 시즌부터 다시": 시즌 시작 상태로 복원. checkpoint가 없으면 null
+  // 공정한 재도전: 탈락 횟수는 0으로, 팽 위험은 RETRY_RISK_CAP 이하로 되돌린다(바로 다시 팽 당하지 않게)
   function retrySeason(state) {
     if (!state.checkpoint) return null;
     const s = copy(state.checkpoint);
     s.ending = null;
+    s.fails = 0;
+    s.paengRisk = Math.min(s.paengRisk, E.RETRY_RISK_CAP);
     return withCheckpoint(s);
   }
 

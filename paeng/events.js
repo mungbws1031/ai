@@ -35,10 +35,12 @@
         { label: '사과하고 수습', fx: { hp: -5, vis: -0.1, like: { kim: -5 } } },
       ] },
     { id: 'betray', rank: 'any', who: 'betrayer',
-      text: '{who}이(가) 등을 돌렸다. 내 보고서를 들고 박대리 자리로 가는 모습이 보인다.',
+      text: '{who}이(가) 등을 돌렸다. 우리 팀 성과를 들고 박대리 쪽에 줄을 대려 한다.',
       choices: [
-        { label: '조용히 보내 준다', fx: { hp: -3, perf: -5 }, betray: 'none' },
-        { label: '모두 앞에서 따진다', fx: { hp: -8, vis: 0.05, paengRisk: 5 }, betray: 'rival' },
+        // 공을 내주고 조용히 정리: 성과를 잃지만 박대리 세력은 안 커진다
+        { label: '공을 넘겨주고 조용히 떠나보낸다', fx: { hp: -2, perf: -12 }, betray: 'none' },
+        // 공은 지키고 공개적으로 선을 긋는다: 성과·가시성은 지키지만 그 사람은 박대리 편이 된다
+        { label: '내 공은 지키고, 박대리에게 가라고 한다', fx: { hp: -4, vis: 0.06 }, betray: 'rival' },
       ] },
   ];
   const api = { EVENTS };
