@@ -1,6 +1,9 @@
 /*
  * events.js — 사건 카드 데이터 (UMD: window.PaengEvents / require)
- * 카드: {id, rank:0..5|'any', who?, text, choices:[{label, fx, later?:{weeks,fx,text}, history?, tag?}], once?, unlock?}
+ * 카드: {id, rank:0..5|'any', who?, text, choices:[{label, fx, later?:{weeks,fx,text}, history?, tag?, betray?}], once?, unlock?}
+ * 'expose'와 'betray'는 조건으로만 강제되는 특수 카드다(일반 뽑기에 안 나온다).
+ * 'betray'의 who는 런타임 대상: state.betrayer(npc id). 화면은 text의 {who}를 그 사람 이름으로 바꾼다.
+ *   선택지의 betray 값('rival'|'none')이 배신자의 새 소속이다.
  * 지금은 엔진 테스트용 최소 세트. 본문 카드는 Task 6에서 채운다.
  */
 (function (root) {
@@ -30,6 +33,12 @@
       choices: [
         { label: '정면 돌파', fx: { hp: -10, paengRisk: 10 } },
         { label: '사과하고 수습', fx: { hp: -5, vis: -0.1, like: { kim: -5 } } },
+      ] },
+    { id: 'betray', rank: 'any', who: 'betrayer',
+      text: '{who}이(가) 등을 돌렸다. 내 보고서를 들고 박대리 자리로 가는 모습이 보인다.',
+      choices: [
+        { label: '조용히 보내 준다', fx: { hp: -3, perf: -5 }, betray: 'none' },
+        { label: '모두 앞에서 따진다', fx: { hp: -8, vis: 0.05, paengRisk: 5 }, betray: 'rival' },
       ] },
   ];
   const api = { EVENTS };

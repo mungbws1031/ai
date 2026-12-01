@@ -93,7 +93,8 @@ ok('trait마다 초기 상태가 다름', new Set(tr).size === 4);
 
 // 11. 인사철 평가 (Task 2)
 const { NPCS } = require('./npcs.js');
-ok('NPCS 5명 + 파벌이 sim과 일치', NPCS.length === 5 && NPCS.every(n => n.memo && n.memo.성격 && n.memo.공략법 && n.faction === g.npcs[n.id].faction), JSON.stringify(NPCS.map(n => n.id)));
+const CORE5 = ['kim', 'park', 'lee', 'choi', 'yoon'];
+ok('핵심 NPC 5명: 메모 + 파벌이 sim과 일치', CORE5.every(id => { const n = NPCS.find(x => x.id === id); return n && n.memo && n.memo.성격 && n.memo.공략법 && n.faction === g.npcs[n.id].faction; }), JSON.stringify(NPCS.map(n => n.id)));
 const T = S.THRESHOLDS;
 ok('THRESHOLDS 5개 오름차순', T.length === 5 && T.every((v, i) => i === 0 || v > T[i - 1]));
 const ev = (o) => Object.assign(S.newGame(11, 'flatter'), { week: 6 }, o);
@@ -105,11 +106,11 @@ ok('work만 6주 → score < 사원 기준선', S.score(wk) < T[0], String(S.sco
 const rv0 = S.newGame(3, 'flatter');
 const rv1 = S.planWeek(rv0, A({ rest: 5 }));
 ok('planWeek마다 라이벌 성장', rv1.rival.perf > rv0.rival.perf, JSON.stringify(rv1.rival));
-ok('rivalScore = perf×vis', Math.abs(S.rivalScore(rv1) - rv1.rival.perf * rv1.rival.vis) < 1e-9);
+ok('rivalScore = perf×vis + 박대리 세력', Math.abs(S.rivalScore(rv1) - (rv1.rival.perf * rv1.rival.vis + S.power(rv1, 'rival'))) < 1e-9);
 const rvOrig = JSON.stringify(rv0);
 S.rivalWeek(rv0);
 ok('rivalWeek 불변', JSON.stringify(rv0) === rvOrig);
-// 탈락 누적 규칙(held → paeng)은 MAX_FAILS=2로 놓고 검사한다(출시 계수는 1)
+// 탈락 누적 규칙(held → paeng)은 MAX_FAILS=2로 놓고 검사한다(출시 계수도 2 — Task 5b)
 const withMax2 = (f) => { const m = S.E.MAX_FAILS; S.E.MAX_FAILS = 2; try { return f(); } finally { S.E.MAX_FAILS = m; } };
 // perf 높고 vis 0.1 → 낮은 점수, held
 const lowVis = withMax2(() => S.evaluate(ev({ perf: 300, vis: 0.1, rival: { perf: 0, vis: 0 } })));
@@ -126,13 +127,17 @@ const f1 = withMax2(() => S.evaluate(ev({ perf: 0, vis: 0.1 })));
 ok('1회 탈락은 아직 진행', f1.lastEval === 'held' && f1.ending === null && f1.season === 2 && f1.week === 1);
 const f2 = withMax2(() => S.evaluate(Object.assign(f1, { week: 6 })));
 ok('연속 2회 탈락 → paeng', f2.lastEval === 'paeng' && f2.ending === 'paeng' && f2.fails === 2, JSON.stringify([f2.lastEval, f2.ending, f2.fails]));
+// Task 5b: 세력 층이 생겨 출시 계수를 두 번 기회(MAX_FAILS=2)로 복원
 const one = S.evaluate(ev({ perf: 0, vis: 0.1 }));
-ok(`출시 계수 MAX_FAILS=${S.E.MAX_FAILS}: 첫 탈락 → paeng`, S.E.MAX_FAILS === 1 && one.ending === 'paeng' && one.lastEval === 'paeng', JSON.stringify([one.lastEval, one.ending]));
+const two = S.evaluate(Object.assign(one, { week: 6 }));
+ok(`출시 계수 MAX_FAILS=${S.E.MAX_FAILS}: 첫 탈락 held, 연속 두 번째 → paeng`, S.E.MAX_FAILS === 2 && one.lastEval === 'held' && !one.ending && two.ending === 'paeng', JSON.stringify([one.lastEval, two.lastEval]));
 // paengRisk 100 → 첫 탈락이어도 paeng
 const risky = S.evaluate(ev({ perf: 0, paengRisk: 100 }));
 ok('paengRisk 100 → 첫 탈락이어도 paeng', risky.ending === 'paeng' && risky.lastEval === 'paeng' && risky.fails === 1);
 // 임원 통과 → ceo
-const ceo = S.evaluate(ev({ rank: 4, perf: 5000, vis: 1, rival: { perf: 0, vis: 0 } }));
+const ceoBase = ev({ rank: 4, perf: 5000, vis: 1, rival: { perf: 0, vis: 0 } });
+for (const id of ['kang', 'ryu', 'hong', 'baek', 'nam', 'lim', 'jo', 'shin']) { ceoBase.npcs[id].side = 'me'; ceoBase.npcs[id].loyalty = 80; }
+const ceo = S.evaluate(ceoBase);
 ok('임원 통과 → ceo', ceo.lastEval === 'ceo' && ceo.ending === 'ceo' && ceo.rank === 5, JSON.stringify([ceo.lastEval, ceo.ending, ceo.rank]));
 // reorg
 const rg0 = S.newGame(8, 'flatter'); rg0.season = 3; rg0.npcs.kim.like = 60; rg0.npcs.yoon.like = 60;
@@ -317,18 +322,18 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   // 직렬화
   const sz = S.serialize(mid);
   const pj = JSON.parse(sz);
-  ok('serialize: v:1 + checkpoint 포함', pj.v === 1 && pj.checkpoint && pj.season === mid.season);
+  ok('serialize: v:2 + checkpoint 포함', pj.v === 2 && pj.checkpoint && pj.season === mid.season);
   const dz = S.deserialize(sz);
   ok('deserialize 왕복', dz && dz.season === mid.season && dz.hp === mid.hp && dz.checkpoint.season === mid.checkpoint.season && dz.v === undefined);
   ok("deserialize('garbage') → null", S.deserialize('garbage') === null);
   ok("deserialize('{\"v\":0}') → null", S.deserialize('{"v":0}') === null);
-  ok('deserialize: 필수 필드 누락 → null', S.deserialize('{"v":1,"week":1}') === null);
+  ok('deserialize: 필수 필드 누락 → null', S.deserialize('{"v":2,"week":1}') === null);
   ok('deserialize: null/비문자열 → null', S.deserialize(null) === null && S.deserialize(undefined) === null && S.deserialize('null') === null);
   // 저장소
   const mem = () => { const d = {}; return { getItem: k => (k in d ? d[k] : null), setItem: (k, v) => { d[k] = String(v); }, d }; };
   const bad = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
   const st = mem();
-  ok('saveGame → true, 키 paeng.save.v1', S.saveGame(mid, st) === true && typeof st.d['paeng.save.v1'] === 'string');
+  ok('saveGame → true, 키 paeng.save.v2', S.saveGame(mid, st) === true && typeof st.d['paeng.save.v2'] === 'string');
   const ld = S.loadGame(st);
   ok('loadGame 왕복', ld && ld.season === mid.season);
   ok('loadGame 빈 저장소 → null', S.loadGame(mem()) === null);
@@ -381,7 +386,7 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('grinder: alloc {work:5}, 항상 0번', P.STRATEGIES.grinder.alloc.work === 5 && P.STRATEGIES.grinder.choose({ choices: [{}, {}] }) === 0);
   const bal = P.STRATEGIES.balanced;
   const ba = bal.alloc(S.newGame(1, 'appeal'));
-  ok('balanced: 업무2·어필1·상사1·(동료|휴식)1', ba.work === 2 && ba.pitch === 1 && ba.boss === 1 && (ba.peers || 0) + (ba.rest || 0) === 1, JSON.stringify(ba));
+  ok('balanced: 업무2·어필1·상사1·등용1(대상 지정)', ba.work === 2 && ba.pitch === 1 && ba.boss === 1 && ba.recruit === 1 && typeof ba.target === 'string', JSON.stringify(ba));
   const tired = bal.alloc(Object.assign(S.newGame(1, 'appeal'), { hp: 29 }));
   ok('balanced: 체력 30 미만 → 휴식', tired.rest >= 1 && !tired.work, JSON.stringify(tired));
   const card = { choices: [{ fx: { like: { kim: 1 } } }, { fx: { like: { kim: 9 } }, tag: 'flatter' }, { fx: { like: { kim: 3, lee: 2 } } }, { fx: {} }] };
@@ -405,6 +410,11 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('grinderRest(일5, 지치면 일4+휴식1): 사장 0회', !gr.ceo, JSON.stringify(gr));
   ok('workPitch(일4+어필1, 관계 무시): 사장 ≤ 20회', (wp.ceo || 0) <= 20, JSON.stringify(wp));
   ok('tagged(일2+상사2+어필1, 늘 tag 선택): 사장 ≤ 20회', (tg.ceo || 0) <= 20, JSON.stringify(tg));
+  // 핵심 메시지 '일은 사람이 한다': 등용 칸을 동료 칸으로 바꾼 균형형은 사장이 확연히 적어야 한다
+  const nr = dist(P.STRATEGIES.balancedNoRecruit);
+  console.log('      balancedNoRecruit', JSON.stringify(nr));
+  ok('balancedNoRecruit: 업무2·어필1·상사1·동료1', JSON.stringify(P.STRATEGIES.balancedNoRecruit.alloc(S.newGame(1, 'appeal'))) === JSON.stringify({ work: 2, pitch: 1, boss: 1, peers: 1 }));
+  ok('등용 없는 균형형은 사장이 확연히 적다(≤ 등용 균형형 − 40)', (nr.ceo || 0) <= (b.ceo || 0) - 40, `${nr.ceo || 0} vs ${b.ceo || 0}`);
   const gs = Object.assign(S.newGame(1, 'ally'), { gossip: 0 });
   ok('gossip은 점수에 보탬이 안 된다', S.score(Object.assign(S.clamp(gs), { gossip: 50 })) <= S.score(gs));
   ok('flatter: 폭로 최소 1번', exposes >= 1, String(exposes));
@@ -419,6 +429,130 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('grinder: 중립 덱에서도 사장 0회', [...Array(100)].every((_, i) => P.playOut(i + 1, P.STRATEGIES.grinder, neutral) !== 'ceo'));
   console.log(`      밸런스 시뮬레이션 ${Date.now() - t0}ms`);
   ok('밸런스 시뮬레이션 < 30초', Date.now() - t0 < 30000, `${Date.now() - t0}ms`);
+}
+
+// ---- Task 5b: 인물 명단과 등용 (스펙 5.9) ----
+{
+  const { NPCS } = require('./npcs.js');
+  const R = (o) => Object.assign(A({}), o);
+  ok('NPCS 20명, id 유일', NPCS.length === 20 && new Set(NPCS.map(n => n.id)).size === 20, String(NPCS.length));
+  ok('NPCS: rank 0..4, stats 4개 1~100', NPCS.every(n => Number.isInteger(n.rank) && n.rank >= 0 && n.rank <= 4
+    && ['work', 'talk', 'net', 'ambition'].every(k => Number.isInteger(n.stats[k]) && n.stats[k] >= 1 && n.stats[k] <= 100)));
+  ok('NPCS: 사원~임원 모두 있음', [0, 1, 2, 3, 4].every(r => NPCS.some(n => n.rank === r)));
+  ok('NPCS: 이름 유일', new Set(NPCS.map(n => n.name)).size === 20);
+  const core = { kim: '그거, 내가 예전에 얘기했던 거잖아.', park: '아 그거요? 제가 정리해서 공유드릴게요~', lee: '야, 이번 개편 때 누가 올라갈지 알아?', choi: '이건 진짜 우리끼리 얘긴데…', yoon: '결론부터.' };
+  ok('핵심 5명 문구 그대로', Object.keys(core).every(id => NPCS.find(n => n.id === id).quote === core[id]));
+  const g0 = S.newGame(3, 'appeal');
+  ok('State.npcs 20명, side/loyalty 초기값(park=rival, 나머지 none)', Object.keys(g0.npcs).length === 20
+    && NPCS.every(n => g0.npcs[n.id] && g0.npcs[n.id].side === (n.id === 'park' ? 'rival' : 'none') && typeof g0.npcs[n.id].loyalty === 'number' && /^[AB]$/.test(g0.npcs[n.id].faction)));
+  ok('KEYS 7개, recruit 포함', S.KEYS.length === 7 && S.KEYS.includes('recruit'));
+  ok('recruit > 0 인데 target 없음 → throw', throws(() => S.planWeek(g0, R({ work: 4, recruit: 1 }))));
+  ok('recruit 대상이 없는 id → throw', throws(() => S.planWeek(g0, R({ work: 4, recruit: 1, target: 'nobody' }))));
+  ok('park 등용 → throw', throws(() => S.planWeek(g0, R({ work: 4, recruit: 1, target: 'park' }))));
+  ok('yoon 등용 → throw', throws(() => S.planWeek(g0, R({ work: 4, recruit: 1, target: 'yoon' }))));
+  ok('recruit 0이면 target 없어도 됨', !throws(() => S.planWeek(g0, R({ work: 5 }))));
+  const r1 = S.planWeek(g0, R({ work: 4, recruit: 1, target: 'jung' }));
+  ok('recruit → 대상 호감 크게 증가', r1.npcs.jung.like - g0.npcs.jung.like >= 15, String(r1.npcs.jung.like));
+  ok('호감 60 미만이면 등용 안 됨', r1.npcs.jung.side === 'none');
+  ok('recruitChance: 호감 60 미만 → 0', S.recruitChance(g0, 'jung') === 0);
+  const hi = (o) => { const x = S.clamp(g0); Object.assign(x.npcs.jung, o); return x; };
+  ok('recruitChance: 호감↑ → 확률↑', S.recruitChance(hi({ like: 90 }), 'jung') > S.recruitChance(hi({ like: 60 }), 'jung'));
+  ok('recruitChance: 나보다 직급 낮을수록↑', S.recruitChance(Object.assign(hi({ like: 80 }), { rank: 3 }), 'jung') > S.recruitChance(hi({ like: 80 }), 'jung'));
+  ok('recruitChance: 야망 높으면↓ (seo 야망70 < jung 야망40)', (() => { const x = hi({ like: 80 }); x.npcs.seo.like = 80; return S.recruitChance(x, 'seo') < S.recruitChance(x, 'jung'); })());
+  ok('recruitChance: 박대리 편이면↓', S.recruitChance(hi({ like: 80, side: 'rival' }), 'jung') < S.recruitChance(hi({ like: 80 }), 'jung'));
+  ok('recruitChance: park/yoon → 0', S.recruitChance(g0, 'park') === 0 && S.recruitChance(g0, 'yoon') === 0);
+  // 호감 60 이상이면 (시드 고정으로) 등용 성공 가능
+  let won = null;
+  for (let seed = 1; seed <= 50 && !won; seed++) {
+    const x = S.newGame(seed, 'appeal'); x.npcs.jung.like = 70;
+    const y = S.planWeek(x, R({ work: 4, recruit: 1, target: 'jung' }));
+    if (y.npcs.jung.side === 'me') won = { seed, y };
+  }
+  ok('호감 ≥ 60 → 등용 성공 가능(시드 고정), loyalty 60', won && won.y.npcs.jung.loyalty === 60, won ? 'seed ' + won.seed : 'none');
+  const fixed = S.newGame(won.seed, 'appeal'); fixed.npcs.jung.like = 70;
+  ok('등용 결정성(같은 시드 → 같은 결과)', S.planWeek(fixed, R({ work: 4, recruit: 1, target: 'jung' })).npcs.jung.side === 'me');
+  // 내 사람: 실무→perf, 화술→vis, 인맥→동료 호감, 충성 매주 감소
+  const mineBase = () => { const x = S.newGame(5, 'appeal'); x.npcs.kang.side = 'me'; x.npcs.kang.loyalty = 60; return x; };
+  const plain = S.planWeek(S.newGame(5, 'appeal'), R({ rest: 5 }));
+  const withMe = S.planWeek(mineBase(), R({ rest: 5 }));
+  ok('내 사람의 실무 → 내 perf에 보탬', withMe.perf > plain.perf, `${plain.perf} -> ${withMe.perf}`);
+  ok('내 사람의 화술 → vis에 보탬', withMe.vis > plain.vis, `${plain.vis} -> ${withMe.vis}`);
+  ok('내 사람의 인맥 → 동료 호감에 보탬', withMe.npcs.lee.like > plain.npcs.lee.like && withMe.npcs.choi.like > plain.npcs.choi.like);
+  ok('충성 매주 감소', withMe.npcs.kang.loyalty < 60, String(withMe.npcs.kang.loyalty));
+  const kept = S.planWeek(mineBase(), R({ rest: 4, recruit: 1, target: 'kang' }));
+  ok('이미 내 사람이면 recruit → 충성 증가', kept.npcs.kang.loyalty > 60 && kept.npcs.kang.side === 'me', String(kept.npcs.kang.loyalty));
+  let dec = mineBase(); dec.npcs.kang.loyalty = 1;
+  dec = S.planWeek(dec, R({ rest: 5 }));
+  ok('충성은 0 아래로 안 내려감', dec.npcs.kang.loyalty === 0);
+  // 세력
+  const pw = mineBase();
+  const st = NPCS.find(n => n.id === 'kang').stats;
+  ok('power(me) = 내 사람 stats 합 × 계수', Math.abs(S.power(pw, 'me') - (st.work + st.talk + st.net + st.ambition) * S.E.POWER_W) < 1e-9, String(S.power(pw, 'me')));
+  ok('power(rival)에 박대리 포함', S.power(g0, 'rival') > 0 && S.power(g0, 'me') === 0);
+  ok('score에 power(me) 반영', Math.abs(S.score(pw) - S.score(S.newGame(5, 'appeal')) - S.power(pw, 'me')) < 1e-9);
+  // 박대리 데려가기
+  let rv = S.newGame(2, 'appeal'), took = false;
+  for (let i = 0; i < 60 && !took; i++) { rv = S.rivalWeek(rv); took = Object.keys(rv.npcs).some(id => id !== 'park' && rv.npcs[id].side === 'rival'); }
+  ok('rivalWeek: 박대리가 중립 인물을 데려갈 수 있음', took);
+  ok('rivalWeek: yoon·내 사람은 안 데려감', (() => { let x = mineBase(); for (let i = 0; i < 200; i++) x = S.rivalWeek(x); return x.npcs.yoon.side === 'none' && x.npcs.kang.side === 'me'; })());
+  // 배신
+  const bt = mineBase(); bt.npcs.kang.loyalty = 10; // kang 야망 45 → 배신 안 함
+  ok('betrayalCheck: 야망 60 미만이면 null', S.betrayalCheck(bt) === null);
+  bt.npcs.hong.side = 'me'; bt.npcs.hong.loyalty = 20; // hong 야망 72
+  ok('betrayalCheck: 충성<30 & 야망≥60 → 그 사람', S.betrayalCheck(bt) === 'hong');
+  ok('배신 카드 강제(id betray)', S.drawEvent(bt).id === 'betray' && S.drawEvent(bt, [{ id: 'x', rank: 'any', text: 'x', choices: [{ label: 'x', fx: {} }] }]).id === 'betray');
+  const bt2 = S.clamp(bt); bt2.npcs.hong.loyalty = 30;
+  ok('충성 30이면 배신 없음', S.betrayalCheck(bt2) === null && S.drawEvent(bt2).id !== 'betray');
+  const btCard = require('./events.js').EVENTS.find(c => c.id === 'betray');
+  ok('events.js: betray 카드, 선택지가 rival/none', btCard && btCard.choices.every(c => c.betray === 'rival' || c.betray === 'none') && btCard.choices.some(c => c.betray === 'rival') && btCard.choices.some(c => c.betray === 'none'));
+  const wk = S.planWeek(bt, R({ rest: 5 }));
+  ok('planWeek가 state.betrayer 기록', wk.betrayer === 'hong', String(wk.betrayer));
+  const ri = btCard.choices.findIndex(c => c.betray === 'rival'), ni = btCard.choices.findIndex(c => c.betray === 'none');
+  const toRival = S.resolveEvent(wk, 'betray', ri), toNone = S.resolveEvent(wk, 'betray', ni);
+  ok('배신 해결 → rival 또는 none, betrayer 비움', toRival.npcs.hong.side === 'rival' && toNone.npcs.hong.side === 'none' && !toRival.betrayer && !toNone.betrayer);
+  ok('배신 해결 후 다시 강제되지 않음', S.drawEvent(toNone).id !== 'betray');
+  ok('betray는 usedEvents에 안 들어감', !toNone.usedEvents.includes('betray'));
+  ok('일반 뽑기에선 betray 안 나옴', (() => { let q = S.newGame(4, 'ally'); for (let i = 0; i < 40; i++) { const c = S.drawEvent(q); if (c.id === 'betray') return false; q = S.resolveEvent(q, c.id, 0); } return true; })());
+  // 인사 개편: 약해진 파벌의 내 사람 충성 −25
+  const rg0 = S.newGame(8, 'appeal'); rg0.season = 3;
+  for (const id of ['kang', 'jo']) { rg0.npcs[id].side = 'me'; rg0.npcs[id].loyalty = 70; } // kang A(개발팀), jo B(인사팀)
+  const rg = S.reorg(rg0);
+  const weakId = rg0.npcs.kang.faction === rg.weakFaction ? 'kang' : 'jo', strongId = weakId === 'kang' ? 'jo' : 'kang';
+  ok('reorg: 약해진 파벌 내 사람 loyalty −25, 다른 쪽 그대로', rg.npcs[weakId].loyalty === 45 && rg.npcs[strongId].loyalty === 70, JSON.stringify([weakId, rg.npcs[weakId].loyalty, rg.npcs[strongId].loyalty]));
+  // 사장 승진에 세력 필요
+  const top = Object.assign(S.newGame(11, 'appeal'), { week: 6, rank: 4, perf: 5000, vis: 1, rival: { perf: 0, vis: 0 } });
+  const noPow = S.evaluate(top);
+  ok('임원: 점수 충분해도 power 부족 → 사장 못 됨', noPow.ending !== 'ceo' && noPow.rank === 4, JSON.stringify([noPow.lastEval, S.power(top, 'me'), S.E.CEO_POWER]));
+  const top2 = S.clamp(top);
+  for (const id of ['kang', 'ryu', 'hong', 'baek', 'nam', 'lim', 'jo', 'shin']) { top2.npcs[id].side = 'me'; top2.npcs[id].loyalty = 80; }
+  ok('임원: power ≥ CEO_POWER → 사장', S.power(top2, 'me') >= S.E.CEO_POWER && S.evaluate(top2).ending === 'ceo');
+  const low = Object.assign(S.newGame(11, 'appeal'), { week: 6, rank: 0, perf: 500, vis: 1, rival: { perf: 0, vis: 0 } });
+  ok('임원 아래 승진엔 power 조건 없음', S.evaluate(low).lastEval === 'promoted');
+  // clamp / 저장
+  const cl = S.clamp(Object.assign(S.newGame(1, 'ally'))); cl.npcs.jung.loyalty = 500; cl.npcs.seo.loyalty = -5;
+  const cl2 = S.clamp(cl);
+  ok('clamp: loyalty 0..100', cl2.npcs.jung.loyalty === 100 && cl2.npcs.seo.loyalty === 0);
+  const sv = S.serialize(withMe);
+  const back = S.deserialize(sv);
+  ok('직렬화 왕복: side/loyalty 유지', back && back.npcs.kang.side === 'me' && back.npcs.kang.loyalty === withMe.npcs.kang.loyalty && Object.keys(back.npcs).length === 20);
+  const old = JSON.parse(sv); old.v = 1;
+  ok('옛 저장(v:1) → null', S.deserialize(JSON.stringify(old)) === null);
+  const noSide = JSON.parse(sv); delete noSide.npcs.jung.side;
+  ok('side 없는 저장 → null', S.deserialize(JSON.stringify(noSide)) === null);
+  const noLoy = JSON.parse(sv); delete noLoy.npcs.kim.loyalty;
+  ok('loyalty 없는 저장 → null', S.deserialize(JSON.stringify(noLoy)) === null);
+  const badSide = JSON.parse(sv); badSide.npcs.jung.side = 'boss';
+  ok('잘못된 side → null', S.deserialize(JSON.stringify(badSide)) === null);
+  const missing = JSON.parse(sv); delete missing.npcs.nam;
+  ok('일반 인물 누락 → null', S.deserialize(JSON.stringify(missing)) === null);
+  // 전략: 등용 대상 고르기
+  const P = require('./strategies.js');
+  const pick = P.recruitTarget;
+  const t0 = S.newGame(1, 'appeal'); t0.npcs.jo.like = 30; t0.npcs.park.like = 90; t0.npcs.yoon.like = 95;
+  ok('recruitTarget: 호감 높은 비-me(park·yoon 제외)', pick(t0) === 'jo', pick(t0));
+  t0.npcs.kang.side = 'me'; t0.npcs.kang.loyalty = 35;
+  ok('recruitTarget: 충성 40 미만 내 사람 우선', pick(t0) === 'kang', pick(t0));
+  ok('balanced: 체력 30 미만 → 휴식 5', JSON.stringify(P.STRATEGIES.balanced.alloc(Object.assign(S.newGame(1, 'appeal'), { hp: 20 }))) === JSON.stringify({ rest: 5 }));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

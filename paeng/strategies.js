@@ -1,8 +1,9 @@
 /*
  * strategies.js — 밸런스 시뮬레이션용 자동 플레이 전략 (UMD: window.PaengStrategies / require)
  *  · grinder : 업무 5칸 몰빵, 사건은 항상 0번 선택지('참는다/그냥 일한다' 계열)
- *  · balanced: 업무 2 · 어필 1 · 상사 1 · 동료 또는 휴식 1. 체력 30 미만이면 그 주는 휴식.
+ *  · balanced: 업무 2 · 어필 1 · 상사 1 · 등용 1(recruitTarget). 체력 30 미만이면 그 주는 휴식.
  *              사건은 tag 없는 선택지 중 like 합이 가장 큰 것
+ *  · balancedNoRecruit: 업무 2 · 어필 1 · 상사 1 · 동료 1 (등용의 효과를 재는 대조군)
  *  · flatter : 상사 4 · 어필 1 몰빵, 사건은 항상 tag 선택지(있으면). 체력 30 미만이면 휴식.
  * playOut(seed, strategy, deck?) → 엔딩 문자열 (20시즌 안에 안 끝나면 'timeout')
  */
@@ -29,13 +30,32 @@
     return i >= 0 ? i : bestUntagged(card);
   }
 
+  // 등용 대상: 충성 40 미만인 내 사람(가장 낮은 사람)이 있으면 그 사람,
+  // 아니면 호감이 가장 높은 비-내 사람(박대리·윤상무 제외, 중립 우선, 동점이면 명단 순서)
+  function recruitTarget(s) {
+    const ids = Object.keys(s.npcs);
+    const shaky = ids.filter(id => s.npcs[id].side === 'me' && s.npcs[id].loyalty < 40);
+    if (shaky.length) return shaky.reduce((a, id) => s.npcs[id].loyalty < s.npcs[a].loyalty ? id : a);
+    const cand = ids.filter(id => s.npcs[id].side !== 'me' && !S.NO_RECRUIT.includes(id));
+    const none = cand.filter(id => s.npcs[id].side === 'none');
+    const pool = none.length ? none : cand;
+    if (!pool.length) return ids.filter(id => s.npcs[id].side === 'me').reduce((a, id) => s.npcs[id].loyalty < s.npcs[a].loyalty ? id : a);
+    return pool.reduce((a, id) => s.npcs[id].like > s.npcs[a].like ? id : a);
+  }
+
   const STRATEGIES = {
     grinder: { trait: 'ally', alloc: { work: 5 }, choose: () => 0 },
     balanced: {
       trait: 'appeal',
-      // 체력이 낮으면 한 주 쉬고, 아니면 다섯째 칸을 동료(짝수 주)·휴식(홀수 주)으로 번갈아 쓴다
+      // 체력이 낮으면 한 주 쉬고, 아니면 다섯째 칸으로 사람을 챙긴다(등용·충성 관리)
       alloc: (s) => s.hp < LOW_HP ? { rest: 5 }
-        : { work: 2, pitch: 1, boss: 1, [s.week % 2 === 0 ? 'peers' : 'rest']: 1 },
+        : { work: 2, pitch: 1, boss: 1, recruit: 1, target: recruitTarget(s) },
+      choose: bestUntagged,
+    },
+    // 대조군: 등용 칸을 동료 칸으로 바꾼 균형형
+    balancedNoRecruit: {
+      trait: 'appeal',
+      alloc: (s) => s.hp < LOW_HP ? { rest: 5 } : { work: 2, pitch: 1, boss: 1, peers: 1 },
       choose: bestUntagged,
     },
     flatter: {
@@ -64,7 +84,7 @@
     return s.ending || 'timeout';
   }
 
-  const api = { STRATEGIES, playOut, bestUntagged, firstTagged, MAX_SEASONS };
+  const api = { STRATEGIES, playOut, bestUntagged, firstTagged, recruitTarget, MAX_SEASONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengStrategies = api;
 })(typeof window !== 'undefined' ? window : this);

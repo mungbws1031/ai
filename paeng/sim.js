@@ -3,18 +3,29 @@
  * 브라우저(window.PaengSim)와 Node(require) 공용.
  *
  * 규칙 요약
- *  · 한 주 = 시간대 5칸. 칸을 work/pitch/boss/peers/intel/rest 에 나눠 쓴다(합 5).
+ *  · 한 주 = 시간대 5칸. 칸을 work/pitch/boss/peers/intel/rest/recruit 에 나눠 쓴다(합 5).
+ *    recruit > 0 이면 alloc.target(npc id)이 필요하다(스펙 5.9, 인물 명단과 등용).
+ *  · 브라우저에선 npcs.js, events.js를 sim.js보다 먼저 로드한다.
  *  · 인정 성과 = perf × vis (vis 0..1). 일만 하면 vis가 매주 -0.05씩 줄어든다.
  *  · 모든 값은 항상 범위 안(hp 0..100, like -100..100, vis 0..1, paengRisk 0..100).
  */
 (function (root) {
   const RANKS = ['사원', '대리', '과장', '팀장', '임원', '사장'];
-  const KEYS = ['work', 'pitch', 'boss', 'peers', 'intel', 'rest'];
+  const KEYS = ['work', 'pitch', 'boss', 'peers', 'intel', 'rest', 'recruit'];
   const SLOTS = 5, WEEKS = 6;
   // 사건 카드 목록: Node는 require, 브라우저는 window.PaengEvents (events.js를 먼저 로드)
   const EVENTS = (typeof module !== 'undefined' && module.exports)
     ? require('./events.js').EVENTS
     : (root.PaengEvents ? root.PaengEvents.EVENTS : []);
+  // 인물 명단(20명): 능력치·직급은 npcs.js가 원본, State에는 관계 수치(like/side/loyalty)만 둔다
+  const ROSTER_MOD = (typeof module !== 'undefined' && module.exports) ? require('./npcs.js') : (root.PaengNPCS || { NPCS: [], DEPT_FACTION: {} });
+  const ROSTER = ROSTER_MOD.NPCS;
+  const STATS = {}, NPC_RANK = {};
+  for (const n of ROSTER) { STATS[n.id] = n.stats; NPC_RANK[n.id] = n.rank; }
+  const CORE = ['kim', 'park', 'lee', 'choi', 'yoon'];
+  const NO_RECRUIT = ['park', 'yoon'];      // 등용 불가
+  const SIDES = ['me', 'rival', 'none'];
+  const SPECIAL_EVENTS = ['expose', 'betray']; // 조건으로만 강제되는 카드(일반 뽑기·usedEvents 제외)
   const EV = {
     EXPOSE_AT: 60,     // gossip가 이 값 이상이면 폭로 카드 강제
     EXPOSE_DROP: 40,   // 폭로 해결 시 gossip 감소
@@ -26,12 +37,20 @@
     VIS_DECAY: 0.05,      // 매주 vis 자연 감소
     PITCH_VIS: 0.08,      // pitch 1칸당 vis
     WORK_PERF: 8,         // work 1칸당 perf (±10% 난수)  [Task 5 fix: 10→8]
-    WORK_HP: -2.5,        // [Task 5 fix: -6→-2.5] 일만 해도 첫 인사철까지는 버틴다(그리고 팽)
+    WORK_HP: -1,          // [Task 5b: -2.5→-1] 두 번 기회(MAX_FAILS 2)에서도 일벌레가 번아웃 전에 팽 당한다
     PITCH_HP: -2, PITCH_PEER_LIKE: -2, PITCH_RIVAL_LIKE: -3, // '나대네'
     BOSS_LIKE: 4, BOSS_HP: -2,
     PEERS_LIKE: 4, PEERS_HP: -1,
     INTEL_GOSSIP: 1, INTEL_HP: -1,
     REST_HP: 8,
+    // Task 5b: 등용·내 사람
+    RECRUIT_LIKE: 20,      // recruit 1칸당 대상 호감
+    RECRUIT_LOYALTY: 20,   // 이미 내 사람이면 1칸당 충성
+    RECRUIT_HP: -1,
+    ALLY_WORK: 0.04,       // 내 사람 실무 1당 주간 perf
+    ALLY_TALK: 0.0004,     // 내 사람 화술 1당 주간 vis
+    ALLY_NET: 0.02,        // 내 사람 인맥 1당 주간 동료(상사 아닌 kim/lee/choi) 호감
+    LOYALTY_DECAY: 3,      // 내 사람 충성 주간 감소
   };
 
   // 평가·승진·라이벌·인사 개편 계수 (Task 5에서 밸런스 조정)
@@ -45,11 +64,25 @@
     REORG_RISK: 20,        // 개편: 약해진 쪽에 기대고 있었을 때 paengRisk
     REORG_LEAN: 50,        // '기대고 있다'의 호감 기준
     WEAK_FACTOR: 0.65,     // 약해진 파벌 호감 효과 배율
-    MAX_FAILS: 1,          // 연속 탈락 한도 (Task 5 fix: 2→1, 인사철 한 번 미끄러지면 팽 — '이 시즌부터 다시'로 재도전)
+    MAX_FAILS: 2,          // 연속 탈락 한도. Task 5b: 세력 층이 생겨 두 번 기회로 복원(Task 5 임시 1)
     REORG_EVERY: 3,        // 몇 시즌마다 개편
     QUIT_RANK: 2,          // 사표(범려 엔딩) 가능 최소 직급: 과장
     QUIT_PERF: 60,         // 사표 가능 최소 perf
-    QUIT_LIKE: 30,         // 사표 가능 최소 NPC 평균 호감
+    QUIT_LIKE: 30,         // 사표 가능 최소 NPC 평균 호감(핵심 5명)
+    // Task 5b: 세력·등용·배신
+    POWER_W: 0.05,         // 세력 = 해당 편 인물 stats(실무+화술+인맥+야망) 합 × 이 값
+    CEO_POWER: 43,         // 임원→사장 승진에 필요한 내 세력
+    RECRUIT_MIN_LIKE: 60,  // 이 호감 이상이어야 '내 사람 제안'이 가능
+    RC_BASE: 0.35,         // 등용 확률 = BASE + (호감−60)×LIKE + (내 직급−상대 직급)×RANK − (야망−50)×AMB
+    RC_LIKE: 0.01, RC_RANK: 0.1, RC_AMB: 0.006,
+    RC_RIVAL: 0.3,         // 박대리 편이면 확률 × 이 값
+    RC_MIN: 0.02, RC_MAX: 0.9,
+    RECRUIT_LOYALTY0: 60,  // 등용 직후 충성
+    RIVAL_RECRUIT_P: 0.1,  // 박대리가 한 주에 중립 1명을 데려갈 확률
+    BETRAY_LOYALTY: 30,    // 충성이 이 값 미만이고
+    BETRAY_AMBITION: 60,   // 야망이 이 값 이상이면 배신
+    BETRAY_LIKE: -30,      // 배신 해결 시 그 인물 호감 변화
+    REORG_LOYALTY: 25,     // 개편: 약해진 파벌 소속 내 사람 충성 감소
   };
   // 사원→대리, 대리→과장, 과장→팀장, 팀장→임원, 임원→사장
   // Task 5 밸런스: 균형형 전략 시드 1~100 사장 도달 60~95%
@@ -59,13 +92,17 @@
   const RIVAL_VIS = [0.03, 0.03, 0.025, 0.025, 0.02];
 
   // 초기 파벌: kim·lee·park = A, yoon·choi = B (박대리는 라이벌이지만 A 라인)
+  // 소속(side): 박대리만 'rival', 나머지는 'none'. 충성(loyalty)은 내 사람일 때만 의미가 있다.
   const NPC0 = {
-    kim: { like: 0, faction: 'A', role: '팀장' },
-    park: { like: 0, faction: 'A', role: '대리(라이벌)' },
-    lee: { like: 0, faction: 'A', role: '과장' },
-    choi: { like: 0, faction: 'B', role: '주임' },
-    yoon: { like: 0, faction: 'B', role: '상무' },
+    kim: { like: 0, faction: 'A', role: '팀장', side: 'none', loyalty: 0 },
+    park: { like: 0, faction: 'A', role: '대리(라이벌)', side: 'rival', loyalty: 0 },
+    lee: { like: 0, faction: 'A', role: '과장', side: 'none', loyalty: 0 },
+    choi: { like: 0, faction: 'B', role: '주임', side: 'none', loyalty: 0 },
+    yoon: { like: 0, faction: 'B', role: '상무', side: 'none', loyalty: 0 },
   };
+  // 일반 직원 15명: 파벌은 부서로 정한다(npcs.js DEPT_FACTION)
+  for (const n of ROSTER) if (!NPC0[n.id])
+    NPC0[n.id] = { like: 0, faction: ROSTER_MOD.DEPT_FACTION[n.dept] || 'A', side: 'none', loyalty: 0 };
 
   const TRAITS = ['flatter', 'appeal', 'network', 'ally'];
 
@@ -119,7 +156,10 @@
     s.perf = Math.max(0, s.perf);
     s.gossip = Math.max(0, s.gossip);
     s.paengRisk = clampN(s.paengRisk, 0, 100);
-    for (const id of Object.keys(s.npcs)) s.npcs[id].like = clampN(s.npcs[id].like, -100, 100);
+    for (const id of Object.keys(s.npcs)) {
+      s.npcs[id].like = clampN(s.npcs[id].like, -100, 100);
+      if (typeof s.npcs[id].loyalty === 'number') s.npcs[id].loyalty = clampN(s.npcs[id].loyalty, 0, 100);
+    }
     s.rival.vis = clampN(s.rival.vis, 0, 1);
     s.rival.perf = Math.max(0, s.rival.perf);
     return s;
@@ -127,7 +167,7 @@
 
   function checkAlloc(alloc) {
     if (!alloc || typeof alloc !== 'object') throw new Error('alloc required');
-    for (const k of Object.keys(alloc)) if (!KEYS.includes(k)) throw new Error('unknown action: ' + k);
+    for (const k of Object.keys(alloc)) if (!KEYS.includes(k) && k !== 'target') throw new Error('unknown action: ' + k);
     let sum = 0;
     const a = {};
     for (const k of KEYS) {
@@ -136,6 +176,12 @@
       a[k] = v; sum += v;
     }
     if (sum !== SLOTS) throw new Error('alloc must sum to ' + SLOTS + ' (got ' + sum + ')');
+    if (a.recruit > 0) {
+      if (typeof alloc.target !== 'string') throw new Error('recruit needs target');
+      if (!STATS[alloc.target]) throw new Error('unknown target: ' + alloc.target);
+      if (NO_RECRUIT.includes(alloc.target)) throw new Error('cannot recruit: ' + alloc.target);
+      a.target = alloc.target;
+    }
     return a;
   }
 
@@ -158,7 +204,26 @@
     for (const id of peerIds) s.npcs[id].like += a.pitch * K.PITCH_PEER_LIKE;
     s.npcs.park.like += a.pitch * K.PITCH_RIVAL_LIKE;
 
+    // 일은 사람이 한다: 내 사람의 실무→perf, 화술→vis, 인맥→동료 호감. 충성은 매주 조금씩 떨어진다.
+    for (const id of sideIds(s, 'me')) {
+      const st = STATS[id];
+      s.perf += st.work * K.ALLY_WORK;
+      s.vis += st.talk * K.ALLY_TALK;
+      for (const p of peerIds) s.npcs[p].like += st.net * K.ALLY_NET;
+      s.npcs[id].loyalty -= K.LOYALTY_DECAY;
+    }
+    if (a.recruit > 0) {
+      s.hp += a.recruit * K.RECRUIT_HP;
+      const n = s.npcs[a.target];
+      if (n.side === 'me') { n.loyalty += a.recruit * K.RECRUIT_LOYALTY; n.like += a.recruit * K.RECRUIT_LIKE; }
+      else {
+        n.like = clampN(n.like + a.recruit * K.RECRUIT_LIKE, -100, 100);
+        if (n.like >= E.RECRUIT_MIN_LIKE && rng(s) < recruitChance(s, a.target)) { n.side = 'me'; n.loyalty = E.RECRUIT_LOYALTY0; }
+      }
+    }
+
     Object.assign(s, rivalWeek(s));
+    s.betrayer = betrayalCheck(s); // 화면이 배신 카드의 {who}를 채울 수 있게 기록
 
     s.history.push({ rank: s.rank, alloc: a });
     s.log.push({ season: s.season, week: s.week, alloc: a });
@@ -172,9 +237,40 @@
     const r = Math.min(s.rank, RIVAL_PERF.length - 1);
     s.rival.perf += RIVAL_PERF[r] * (0.8 + 0.4 * rng(s));
     s.rival.vis += RIVAL_VIS[r] * (0.8 + 0.4 * rng(s));
+    // 박대리도 일정 확률로 중립 1명을 자기 편으로 데려간다(윤상무 제외)
+    if (rng(s) < E.RIVAL_RECRUIT_P) {
+      const pool = Object.keys(s.npcs).filter(id => s.npcs[id].side === 'none' && !NO_RECRUIT.includes(id));
+      if (pool.length) s.npcs[pool[Math.floor(rng(s) * pool.length)]].side = 'rival';
+    }
     return clamp(s);
   }
-  function rivalScore(state) { return state.rival.perf * state.rival.vis; }
+  function rivalScore(state) { return state.rival.perf * state.rival.vis + power(state, 'rival'); }
+
+  // ---- 인물: 세력·등용·배신 ----
+  function sideIds(state, side) { return Object.keys(state.npcs).filter(id => state.npcs[id].side === side && STATS[id]); }
+  // 세력 = 해당 편 인물 능력치 합 × POWER_W
+  function power(state, side) {
+    let sum = 0;
+    for (const id of sideIds(state, side)) { const st = STATS[id]; sum += st.work + st.talk + st.net + st.ambition; }
+    return sum * E.POWER_W;
+  }
+  // '내 사람 제안' 성공 확률: 호감↑, 나보다 직급이 낮을수록↑, 야망↑이면↓, 박대리 편이면 낮음
+  function recruitChance(state, id) {
+    const n = state.npcs[id];
+    if (!n || !STATS[id] || NO_RECRUIT.includes(id) || n.side === 'me' || n.like < E.RECRUIT_MIN_LIKE) return 0;
+    let p = E.RC_BASE + (n.like - 60) * E.RC_LIKE + (state.rank - NPC_RANK[id]) * E.RC_RANK
+      - (STATS[id].ambition - 50) * E.RC_AMB;
+    if (n.side === 'rival') p *= E.RC_RIVAL;
+    return clampN(p, E.RC_MIN, E.RC_MAX);
+  }
+  // 배신할 내 사람(충성 < 30, 야망 ≥ 60) 중 명단 순서로 첫 사람의 id, 없으면 null
+  function betrayalCheck(state) {
+    for (const n of ROSTER) {
+      const x = state.npcs[n.id];
+      if (x && x.side === 'me' && x.loyalty < E.BETRAY_LOYALTY && n.stats.ambition >= E.BETRAY_AMBITION) return n.id;
+    }
+    return null;
+  }
 
   // 개편으로 약해진 파벌이면 호감 효과가 절반
   function likeEffect(state, id) {
@@ -188,7 +284,7 @@
     const peers = ['kim', 'lee', 'choi', 'park'].filter(id => id !== boss);
     const peerAvg = peers.reduce((a, id) => a + likeEffect(state, id), 0) / peers.length;
     return state.perf * state.vis + likeEffect(state, boss) * E.BOSS_LIKE_W
-      + peerAvg * E.PEER_LIKE_W + state.gossip * E.NETWORK_W;
+      + peerAvg * E.PEER_LIKE_W + state.gossip * E.NETWORK_W + power(state, 'me');
   }
 
   // 인사 개편: season % 3 === 0 일 때 한쪽 파벌이 약해진다
@@ -196,8 +292,10 @@
     if (state.season % E.REORG_EVERY !== 0) return state;
     const s = copy(state);
     s.weakFaction = rng(s) < 0.5 ? 'A' : 'B';
-    const leaned = Object.keys(s.npcs).some(id => s.npcs[id].faction === s.weakFaction && s.npcs[id].like >= E.REORG_LEAN);
+    const leaned = CORE.some(id => s.npcs[id].faction === s.weakFaction && s.npcs[id].like >= E.REORG_LEAN);
     if (leaned) s.paengRisk += E.REORG_RISK;
+    // 약해진 파벌 소속 내 사람은 충성이 크게 떨어진다
+    for (const id of sideIds(s, 'me')) if (s.npcs[id].faction === s.weakFaction) s.npcs[id].loyalty -= E.REORG_LOYALTY;
     return clamp(s);
   }
 
@@ -205,7 +303,9 @@
   function evaluate(state) {
     let s = copy(state);
     const sc = score(s), rv = rivalScore(s);
-    if (sc >= THRESHOLDS[s.rank] && sc > rv) {
+    // 임원→사장은 세력(내 사람)이 기준 이상이어야 한다
+    const powerOk = s.rank < RANKS.length - 2 || power(s, 'me') >= E.CEO_POWER;
+    if (sc >= THRESHOLDS[s.rank] && sc > rv && powerOk) {
       s.rank += 1; s.fails = 0; s.perf *= E.PERF_KEEP; s.rival.perf *= E.RIVAL_KEEP;
       if (s.rank >= RANKS.length - 1) { s.lastEval = 'ceo'; s.ending = 'ceo'; }
       else s.lastEval = 'promoted';
@@ -241,12 +341,16 @@
       const ex = EVENTS.find(c => c.id === 'expose') || deck.find(c => c.id === 'expose');
       if (ex) return ex;
     }
+    if (betrayalCheck(state)) {
+      const bt = EVENTS.find(c => c.id === 'betray') || deck.find(c => c.id === 'betray');
+      if (bt) return bt;
+    }
     const used = state.usedEvents || [];
-    const fresh = (c) => c.id !== 'expose' && !used.includes(c.id);
+    const fresh = (c) => !SPECIAL_EVENTS.includes(c.id) && !used.includes(c.id);
     const r = { rngState: state.rngState };
     const pick = (list) => list[Math.floor(rng(r) * list.length)];
     const notLast = (list) => { const l = list.filter(c => c.id !== state.lastEvent); return l.length ? l : list; };
-    const anyCards = (d) => d.filter(c => c.rank === 'any' && c.id !== 'expose' && !(c.once && used.includes(c.id)));
+    const anyCards = (d) => d.filter(c => c.rank === 'any' && !SPECIAL_EVENTS.includes(c.id) && !(c.once && used.includes(c.id)));
     let pool = deck.filter(c => c.rank === state.rank && fresh(c));
     if (!pool.length) pool = notLast(deck.filter(c => c.rank === 'any' && fresh(c)));
     if (!pool.length) pool = notLast(anyCards(deck)); // 한 바퀴 소진: 재사용(직전 카드는 제외)
@@ -263,6 +367,18 @@
     let s = applyFx(state, ch.fx);
     if (ch.tag) s.gossip += EV.TAG_GOSSIP;
     if (card.id === 'expose') s.gossip -= EV.EXPOSE_DROP;
+    if (card.id === 'betray') {
+      // 배신자(런타임 대상)는 선택에 따라 박대리 편 또는 중립이 된다
+      const who = (state.betrayer && state.npcs[state.betrayer] && state.npcs[state.betrayer].side === 'me')
+        ? state.betrayer : betrayalCheck(state);
+      if (who) {
+        s.npcs[who].side = ch.betray === 'rival' ? 'rival' : 'none';
+        s.npcs[who].loyalty = 0;
+        s.npcs[who].like += E.BETRAY_LIKE;
+        s.lastBetrayer = who;
+      }
+      s.betrayer = null;
+    }
     if (ch.history) s.lastHistory = ch.history;
     if (ch.later) {
       const abs = (s.season - 1) * WEEKS + s.week + ch.later.weeks; // 시즌을 이어 센 절대 주
@@ -272,9 +388,9 @@
       });
     }
     s.usedEvents = (s.usedEvents || []).slice();
-    if (card.id !== 'expose' && !s.usedEvents.includes(card.id)) s.usedEvents.push(card.id);
+    if (!SPECIAL_EVENTS.includes(card.id) && !s.usedEvents.includes(card.id)) s.usedEvents.push(card.id);
     // 공용 카드를 한 바퀴 다 쓰면 once 아닌 공용 id만 비워 다음 바퀴를 연다
-    const anys = (deck || EVENTS).filter(c => c.rank === 'any' && c.id !== 'expose' && !c.once);
+    const anys = (deck || EVENTS).filter(c => c.rank === 'any' && !SPECIAL_EVENTS.includes(c.id) && !c.once);
     if (card.rank === 'any' && anys.length && anys.every(c => s.usedEvents.includes(c.id)))
       s.usedEvents = s.usedEvents.filter(id => !anys.some(c => c.id === id));
     s.lastEvent = card.id;
@@ -300,7 +416,8 @@
 
   // ---- 한 주 진행·엔딩·저장 ----
 
-  // 한 주를 끝까지 진행한 새 State. choose(card) → 선택지 index.
+  // 한 주를 끝까지 진행한 새 State. choose(card, state) → 선택지 index.
+  // (betray 카드면 state.betrayer가 대상 npc id — 화면은 카드 문구의 {who}를 그 이름으로 바꾼다)
   // planWeek는 week를 올려 두므로, 사건·지연효과는 원래 주 기준으로 처리하고 달력은 마지막에 한 번만 넘긴다.
   function advance(state, alloc, choose, deck) {
     if (state.ending) return state;
@@ -309,7 +426,7 @@
     s.week = wk;
     if (s.hp <= 0) { s.ending = 'burnout'; return s; }
     const card = drawEvent(s, deck);
-    s = resolveEvent(s, card.id, choose(card), deck);
+    s = resolveEvent(s, card.id, choose(card, s), deck);
     s = tickPending(s);
     if (s.ending) return s;
     if (s.hp <= 0) { s.ending = 'burnout'; return s; } // 사건·지연 효과로 쓰러진 경우
@@ -319,10 +436,9 @@
   }
 
   function npcLikeAvg(state) {
-    const ids = Object.keys(state.npcs);
-    return ids.reduce((a, id) => a + state.npcs[id].like, 0) / ids.length;
+    return CORE.reduce((a, id) => a + state.npcs[id].like, 0) / CORE.length;
   }
-  // 사표(범려 엔딩) 조건: 과장 이상, perf 기준 이상, 평균 호감 30 이상
+  // 사표(범려 엔딩) 조건: 과장 이상, perf 기준 이상, 핵심 5명 평균 호감 30 이상
   function canQuit(state) {
     return !state.ending && state.rank >= E.QUIT_RANK && state.perf >= E.QUIT_PERF && npcLikeAvg(state) >= E.QUIT_LIKE;
   }
@@ -341,7 +457,8 @@
     return withCheckpoint(s);
   }
 
-  const SAVE_VERSION = 1, SAVE_KEY = 'paeng.save.v1', META_KEY = 'paeng.meta.v1';
+  // v2(Task 5b): npcs가 20명이고 각자 side/loyalty를 가진다. v1 저장은 읽지 않는다(null) — 키도 v2로 바꿔 옛 저장과 섞이지 않게 한다.
+  const SAVE_VERSION = 2, SAVE_KEY = 'paeng.save.v2', META_KEY = 'paeng.meta.v1';
   const REQUIRED = { week: 'number', season: 'number', rank: 'number', hp: 'number', perf: 'number', vis: 'number',
     gossip: 'number', paengRisk: 'number', fails: 'number', rngState: 'number' };
   function serialize(state) { return JSON.stringify(Object.assign({ v: SAVE_VERSION }, state)); }
@@ -351,7 +468,10 @@
     if (!o || typeof o !== 'object' || o.v !== SAVE_VERSION) return null;
     for (const k of Object.keys(REQUIRED)) if (typeof o[k] !== REQUIRED[k]) return null;
     if (!o.npcs || typeof o.npcs !== 'object' || !o.rival || typeof o.rival !== 'object') return null;
-    for (const id of Object.keys(NPC0)) if (!o.npcs[id] || typeof o.npcs[id].like !== 'number') return null;
+    for (const id of Object.keys(NPC0)) {
+      const n = o.npcs[id];
+      if (!n || typeof n.like !== 'number' || typeof n.loyalty !== 'number' || !SIDES.includes(n.side)) return null;
+    }
     if (!Array.isArray(o.pending) || !Array.isArray(o.log) || !Array.isArray(o.history)) return null;
     delete o.v;
     return o;
@@ -378,7 +498,8 @@
 
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, RIVAL_PERF, RIVAL_VIS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
     rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
-    advance, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta };
+    advance, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
+    CORE, NO_RECRUIT, power, recruitChance, betrayalCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
 })(typeof window !== 'undefined' ? window : this);
