@@ -14,7 +14,8 @@ companion app), `scent-mixer/` (single-file PWA), `handfont/` (손글씨 → TTF
 `parking-game/` (가로 화면 주차 게임 '주차 한 판' — 지갑 들고 하루 돌며 직접 주차, 도로교통법 기준 판정, 정적 HTML + 바닐라 JS), and
 `cook/` (전자혀 — 요리 초보용 맛 튜닝 계산기 단일 파일 PWA + Capacitor 안드로이드 셸 `cook/app/`, 기획서 `cook/docs/PRD.md`, 출시 체크리스트 `cook/docs/RELEASE.md`), and
 `pm-map/` (PM 역량 맵 PWA — 16개 역량 맵·업무별 하이라이트·회고 퀴즈·PM 캐릭터·팀 퀘스트 배정, 단일 HTML), and
-`paeng/` (팽 당하지 마 — 직장 정치력 시뮬레이션: 주간 시간 배분·사건 카드·인물 등용, 정적 HTML + 바닐라 JS).
+`paeng/` (팽 당하지 마 — 직장 정치력 시뮬레이션: 주간 시간 배분·사건 카드·인물 등용, 정적 HTML + 바닐라 JS), and
+`banlife/` (우리 반 생존기 — 초등 고학년용 사회성 체험 게임: `paeng/` 엔진 아이디어를 학교 무대로, 모둠 발표회·반장 선거·대처 카드, 정적 HTML + 바닐라 JS, 기기 안 저장만).
 
 ## Scope of rules
 
