@@ -1,6 +1,6 @@
 /*
  * ui.js — '팽 당하지 마' 화면. 계산은 전부 sim.js(window.PaengSim)가 하고, 여기는 그리기와 입력만 한다.
- * 흐름: 시작 → 주간 계획 → (명단에서 챙길 사람 고르기) → 사건 → 결과 → [6주차면 인사철] → … → 결말 → 회고
+ * 흐름: 시작 → 주간 계획 → (명단에서 챙길 사람 고르기) → 사건(대화 장면: 대사 → 선택 → 반응) → 결과 → [6주차면 인사철] → … → 결말 → 회고
  * 한 주는 S.beginWeek(계획 적용 + 카드 뽑기) → 선택 → S.finishWeek(선택·지연 효과·평가)로 나눠 진행한다.
  * 저장은 finishWeek 뒤에만 한다(계획만 적용된 중간 상태를 저장하면 다시 계획할 때 두 번 적용된다).
  */
@@ -61,7 +61,7 @@
   const zero = function () { const a = {}; S.KEYS.forEach(function (k) { a[k] = 0; }); return a; };
   const ui = {
     screen: 'start', state: null, alloc: zero(), target: null,
-    pre: null, mid: null, card: null, choice: -1, fired: [], notes: [], evaluated: false,
+    pre: null, mid: null, card: null, scene: null, choice: -1, fired: [], notes: [], evaluated: false,
     rosterMode: 'view', rosterSort: 'rank', quitArm: false, trait: 'appeal', name: '', avatar: S.normAvatar(null),
     focus: null,
   };
@@ -152,14 +152,6 @@
     if (id === 'lee') return '줄 잘 서는 선배';
     if (id === 'choi') return '인사팀 동기 · 정보통';
     return RANKS[n.rank];
-  }
-  function badge(id, st, quote, stampText, meHtml) {
-    const n = BY[id];
-    return '<section class="person" style="--lan:' + lanOf(n) + '"><div class="badge">'
-      + (stampText ? '<span class="stamp mini" aria-hidden="true">' + stampText + '</span>' : '')
-      + '<div class="id' + (meHtml ? ' with-me' : '') + '">' + portrait(n) + '<div><p class="dept">' + esc(n.dept) + '</p><p class="name">' + esc(n.name)
-      + '</p><p class="role">' + esc(npcRole(id, st)) + '</p></div>' + (meHtml || '') + '</div>'
-      + '<p class="quote">' + quote + '</p></div></section>';
   }
 
   // ---------- 내 아바타 ----------
@@ -423,24 +415,147 @@
     if (card.who === 'betrayer') return st.betrayer || S.betrayalCheck(st);
     return card.who && BY[card.who] ? card.who : null;
   }
-  function cardText(card, st) {
+  // {who}·{who}이(가)·은(는)·을(를)·과(와)를 그 사람 이름으로(betray 카드: 배신자)
+  const JOSA = { '이(가)': ['이', '가'], '은(는)': ['은', '는'], '을(를)': ['을', '를'], '과(와)': ['과', '와'] };
+  function subst(t, card, st) {
     const who = cardWho(card, st);
-    if (!who) return card.text;
+    if (!who) return t;
     const nm = BY[who].name;
-    return card.text.replace('{who}이(가)', josa(nm, '이', '가')).replace(/\{who\}/g, nm);
+    return String(t).replace(/\{who\}(이\(가\)|은\(는\)|을\(를\)|과\(와\))/g, function (m, j) { return josa(nm, JOSA[j][0], JOSA[j][1]); }).replace(/\{who\}/g, nm);
+  }
+  function cardText(card, st) { return subst(card.text, card, st); }
+
+  // ---------- 화면: 사건(대화 장면) ----------
+  // 미연시처럼: 대사 한 줄씩(탭·클릭·Enter·Space) → 선택지 → 그 사람의 반응(reply) → 결과 화면.
+  // 대사 데이터는 events.js(lines·reply). 엔진은 이걸 읽지 않는다.
+  const reduceMotion = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  function newScene(card, st) {
+    const lines = window.PaengEvents.sceneLines(card).map(function (l) { return { who: l.who, text: subst(l.text, card, st), mood: l.mood }; });
+    return { step: lines.length ? 'line' : 'choice', i: 0, ri: 0, lines: lines, reply: [], typed: false, likes: null };
+  }
+  function sceneCur(sc) {
+    if (sc.step === 'reply') return sc.reply[sc.ri];
+    if (sc.step === 'choice') return sc.lines[sc.lines.length - 1] || null;
+    return sc.lines[sc.i];
+  }
+  // 무대에 선 사람: 지금 말하는 NPC, 아니면 바로 전에 말한 NPC, 아니면 카드의 who
+  function stageNpc(sc, card, st) {
+    let seq = sc.step === 'line' ? sc.lines.slice(0, sc.i + 1) : sc.lines.slice();
+    if (sc.step === 'reply') seq = seq.concat(sc.reply.slice(0, sc.ri + 1));
+    for (let k = seq.length - 1; k >= 0; k--) if (BY[seq[k].who]) return seq[k].who;
+    return cardWho(card, st);
+  }
+  function moodOfLine(line, sc) {
+    if (!line || !BY[line.who]) return '';
+    if (line.mood) return line.mood;
+    const d = sc.likes && sc.likes[line.who];
+    return !d ? '' : d >= 5 ? 'happy' : d <= -8 ? 'angry' : d < 0 ? 'sad' : '';
+  }
+  function bigPortrait(n, cls) {
+    if (LOOK[n.id]) return '<img class="vn-pt' + cls + '" src="img/npc/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" decoding="async">';
+    return '<svg class="vn-pt svgp' + cls + '" viewBox="0 0 104 121" role="img" aria-label="' + esc(n.name + ' 초상') + '">' + (n.svg || genPortrait(n)) + '</svg>';
+  }
+  function likeFloats(sc, speaker) {
+    if (sc.step !== 'reply' || sc.ri !== 0 || !sc.likes) return '';
+    const ids = Object.keys(sc.likes).filter(function (id) { return BY[id] && sc.likes[id]; });
+    ids.sort(function (a, b) { return (b === speaker) - (a === speaker); });
+    if (!ids.length) return '';
+    return '<div class="floats" aria-hidden="true">' + ids.slice(0, 3).map(function (id, k) {
+      const d = sc.likes[id];
+      return '<span class="fl ' + (d > 0 ? 'up' : 'down') + '" style="animation-delay:' + (k * 120) + 'ms">' + (id === speaker ? '' : '<small>' + esc(BY[id].name) + '</small> ')
+        + (d > 0 ? '♥ +' + d : '💔 −' + Math.abs(d)) + '</span>';
+    }).join('') + '</div>';
   }
   function vEvent() {
-    const c = ui.card, st = ui.mid, who = cardWho(c, st);
-    let h = '<p class="kicker">' + esc(RANKS[st.rank]) + ' · ' + esc(seasonLabel(st)) + ' · 이번 주 사건</p><h1 class="sr" tabindex="-1">이번 주 사건</h1>';
-    // 나 vs 그 사람: 사원증 오른쪽에 작은 내 얼굴
-    const me = '<figure class="vs-me">' + myPortrait(st.avatar, moodOf(st), 'sm', st.name) + '<figcaption>나</figcaption></figure>';
-    if (who) h += badge(who, st, esc(cardText(c, st)), c.id === 'betray' ? '배신' : '', me);
-    else h += '<div class="notice"><div class="notice-hd"><div><span class="tag">' + (c.id === 'expose' ? '단톡방' : '사내 공기') + '</span><p>' + esc(cardText(c, st)) + '</p></div>' + me + '</div></div>';
-    h += '<div class="choices" role="group" aria-label="어떻게 할까요?">';
-    c.choices.forEach(function (ch, i) {
-      h += '<button class="choice" data-act="choose" data-i="' + i + '" data-fk="ch-' + i + '"><span class="n">' + (i + 1) + '.</span>' + esc(ch.label) + '</button>';
-    });
-    return h + '</div>';
+    const c = ui.card, st = ui.mid, sc = ui.scene;
+    const cur = sceneCur(sc);
+    const npc = stageNpc(sc, c, st);
+    const speakerNpc = cur && BY[cur.who] ? cur.who : null;
+    const meTalk = cur && cur.who === 'me';
+    const mood = speakerNpc === npc ? moodOfLine(cur, sc) : '';
+    let h = '<p class="kicker">' + esc(RANKS[st.rank]) + ' · ' + esc(seasonLabel(st)) + ' · 이번 주 사건</p><h1 class="sr" tabindex="-1">이번 주 사건</h1>'
+      + '<p class="logline">' + esc(firstLine(cardText(c, st))) + '</p>';
+    // 무대: 사무실 배경 + 말하는 사람 초상(없으면 지문 장면)
+    h += '<div class="stage' + (npc ? '' : ' empty') + (mood ? ' mood-' + mood : '') + '"' + (npc ? ' style="--lan:' + lanOf(BY[npc]) + '"' : '') + '>'
+      + '<i class="win" aria-hidden="true"></i><i class="desk" aria-hidden="true"></i>';
+    if (npc) h += bigPortrait(BY[npc], (mood ? ' mood-' + mood : '') + (meTalk ? ' listen' : '') + (cur && cur.who === 'narr' ? ' still' : ''));
+    else h += '<p class="stage-cap">' + (c.id === 'expose' ? '단톡방' : '사내 공기') + '</p>';
+    if (c.id === 'betray') h += '<span class="stamp mini" aria-hidden="true">배신</span>';
+    h += likeFloats(sc, npc) + '</div>';
+    // 대화 상자
+    const tag = !cur || cur.who === 'narr' ? '' : meTalk ? esc(st.name || '나') : esc(BY[cur.who] ? BY[cur.who].name : '');
+    const role = speakerNpc ? '<span>' + esc(npcRole(speakerNpc, st)) + '</span>' : '';
+    const text = cur ? cur.text : '';
+    const typing = (sc.step === 'line' || sc.step === 'reply') && !sc.typed && !reduceMotion();
+    const total = sc.step === 'reply' ? sc.reply.length : sc.lines.length;
+    const at = sc.step === 'reply' ? sc.ri + 1 : sc.step === 'line' ? sc.i + 1 : total;
+    const last = sc.step === 'reply' && sc.ri >= sc.reply.length - 1;
+    h += '<div class="dlg' + (cur && cur.who === 'narr' ? ' narr' : '') + (meTalk ? ' me' : '') + '" data-step="' + sc.step + '" role="region" aria-label="대화"' + (npc ? ' style="--lan:' + lanOf(BY[npc]) + '"' : '') + '>'
+      + '<figure class="vs-me' + (meTalk ? ' on' : '') + '">' + myPortrait(st.avatar, moodOf(st), 'sm', st.name) + '<figcaption>나</figcaption></figure>'
+      + (tag ? '<p class="tag">' + tag + role + '</p>' : '')
+      + '<p class="say"><span class="shown">' + (typing ? '' : esc(text)) + '</span><span class="rest">' + (typing ? esc(text) : '') + '</span></p>';
+    if (sc.step === 'choice') {
+      h += '<div class="dlg-ctl"><span class="prompt">어떻게 할까?</span></div></div>';
+      // 포커스는 선택지 묶음에(첫 선택지가 아니라): Enter를 연타하다 실수로 1번을 고르지 않게. Tab으로 선택지, 1~4 키로 바로 고르기.
+      h += '<div class="choices" role="group" aria-label="어떻게 할까요? 1~' + c.choices.length + ' 키로도 고를 수 있어요" tabindex="-1" data-fk="choices">';
+      c.choices.forEach(function (ch, i) {
+        h += '<button class="choice" data-act="choose" data-i="' + i + '" data-fk="ch-' + i + '"><span class="n">' + (i + 1) + '.</span>' + esc(ch.label) + '</button>';
+      });
+      return h + '</div>';
+    }
+    h += '<div class="dlg-ctl"><span class="prog" aria-hidden="true">' + at + ' / ' + total + '</span>'
+      + '<button class="link skip" data-act="skip" data-fk="skip">건너뛰기</button>'
+      + '<button class="link adv" data-act="adv" data-fk="adv">' + (last ? '결과 보기' : '다음') + ' <span aria-hidden="true">▸</span></button></div></div>';
+    if (sc.step === 'reply') h += '<p class="picked-mini">내 선택: ' + esc(c.choices[ui.choice].label) + '</p>';
+    return h;
+  }
+  // 새 대사를 읽어 주는 곳(#vn-live, 화면을 다시 그려도 남는다)과 글자 나타내기
+  let typer = null;
+  function announce(t) { const el = document.getElementById('vn-live'); if (el) { el.textContent = ''; el.textContent = t; } }
+  function afterScene() {
+    const sc = ui.scene, cur = sceneCur(sc);
+    if (sc.step === 'choice') { announce('어떻게 할까요? 선택지 ' + ui.card.choices.length + '개'); return; }
+    if (!cur) return;
+    const who = cur.who === 'narr' ? '' : cur.who === 'me' ? (ui.mid.name || '나') + ': ' : (BY[cur.who] ? BY[cur.who].name + ': ' : '');
+    let t = who + cur.text;
+    if (sc.step === 'reply' && sc.ri === 0 && sc.likes) {
+      Object.keys(sc.likes).forEach(function (id) { if (BY[id] && sc.likes[id]) t += ' (' + BY[id].name + ' 호감 ' + signed(sc.likes[id]) + ')'; });
+    }
+    announce(t);
+    if (sc.typed || reduceMotion()) { sc.typed = true; return; }
+    const shown = app.querySelector('.dlg .shown'), rest = app.querySelector('.dlg .rest');
+    if (!shown || !rest) return;
+    const full = cur.text; let k = 0;
+    typer = setInterval(function () {
+      k = Math.min(full.length, k + 2);
+      shown.textContent = full.slice(0, k); rest.textContent = full.slice(k);
+      if (k >= full.length) stopTyping();
+    }, 28);
+  }
+  function stopTyping() {
+    if (typer) { clearInterval(typer); typer = null; }
+    const sc = ui.scene; if (!sc) return;
+    sc.typed = true;
+    const cur = sceneCur(sc), shown = app.querySelector('.dlg .shown'), rest = app.querySelector('.dlg .rest');
+    if (cur && shown && rest) { shown.textContent = cur.text; rest.textContent = ''; }
+  }
+  function advance() {
+    const sc = ui.scene;
+    if (!sc || ui.screen !== 'event' || sc.step === 'choice') return;
+    if (typer) return stopTyping(); // 나오는 중이면 먼저 한 줄을 다 보여 준다
+    if (sc.step === 'line') {
+      if (sc.i < sc.lines.length - 1) { sc.i++; sc.typed = false; ui.focus = 'adv'; return render(); }
+      sc.step = 'choice'; ui.focus = 'choices'; return render();
+    }
+    if (sc.ri < sc.reply.length - 1) { sc.ri++; sc.typed = false; ui.focus = 'adv'; return render(); }
+    go('result');
+  }
+  function skipScene() {
+    const sc = ui.scene;
+    if (!sc || ui.screen !== 'event') return;
+    if (typer) { clearInterval(typer); typer = null; }
+    if (sc.step === 'line') { sc.step = 'choice'; ui.focus = 'choices'; return render(); }
+    if (sc.step === 'reply') go('result');
   }
 
   // ---------- 화면: 결과 ----------
@@ -636,6 +751,7 @@
     const same = lastScreen === ui.screen;
     const fk = want || (same && active && active.getAttribute && active.getAttribute('data-fk'));
     ui.focus = null;
+    if (typer) { clearInterval(typer); typer = null; }
     app.innerHTML = VIEWS[ui.screen]();
     lastScreen = ui.screen;
     if (!same) window.scrollTo(0, 0);
@@ -644,6 +760,7 @@
     if (el && el.disabled && /^(inc|dec)-/.test(fk)) el = app.querySelector('[data-fk="' + (fk.indexOf('inc-') === 0 ? 'dec-' : 'inc-') + fk.slice(4) + '"]');
     if (el && !el.disabled) el.focus({ preventScroll: same });
     else if (!same) { const hd = app.querySelector('h1'); if (hd) hd.focus({ preventScroll: true }); }
+    if (ui.screen === 'event') afterScene();
   }
   function go(screen) { ui.screen = screen; render(); }
 
@@ -671,6 +788,8 @@
     if (!b.card) { ui.state = b.state; finishGame(); return; }
     ui.mid = b.state; ui.card = b.card;
     ui.notes = peopleNotes(ui.pre, ui.mid, a, ui.target);
+    ui.scene = newScene(b.card, ui.mid);
+    ui.focus = ui.scene.step === 'choice' ? 'choices' : 'adv';
     go('event');
   }
   function choose(i) {
@@ -683,7 +802,15 @@
     if (after.name == null) after.name = mid.name;
     save();
     if (after.ending || ui.evaluated) recordMeta();
-    go('result');
+    // 고른 뒤: 그 사람의 반응(reply)을 대화 장면에서 보여 주고 결과 화면으로
+    const ch = ui.card.choices[i], sc = ui.scene;
+    const reply = (ch.reply || []).map(function (l) { return { who: l.who, text: subst(l.text, ui.card, mid), mood: l.mood }; });
+    if (!sc || !reply.length) return go('result');
+    sc.step = 'reply'; sc.ri = 0; sc.reply = reply; sc.typed = false;
+    sc.likes = {};
+    Object.keys((ch.fx && ch.fx.like) || {}).forEach(function (id) { sc.likes[id] = ch.fx.like[id]; });
+    ui.focus = 'adv';
+    render();
   }
   function finishGame() {
     save(); recordMeta();
@@ -707,6 +834,8 @@
 
   app.addEventListener('click', function (ev) {
     const b = ev.target.closest('[data-act]');
+    // 대화 상자·무대 아무 데나 눌러도 다음 줄로
+    if (!b && ui.screen === 'event' && ev.target.closest('.dlg, .stage')) return advance();
     if (!b || b.disabled) return;
     const act = b.getAttribute('data-act'), k = b.getAttribute('data-k');
     if (act === 'new') return startNew();
@@ -747,6 +876,8 @@
     }
     if (act === 'confirm') return confirmWeek();
     if (act === 'choose') return choose(+b.getAttribute('data-i'));
+    if (act === 'adv') return advance();
+    if (act === 'skip') return skipScene();
     if (act === 'next') return afterResult();
     if (act === 'after-review') {
       ui.state.seenReport = ui.state.lastReport.season;
@@ -760,6 +891,19 @@
     if (act === 'retro') return go('retro');
     if (act === 'retry') return retry();
     if (act === 'restart') { ui.state = null; return go('start'); }
+  });
+  // 대화 장면 키보드: Enter·Space 다음 줄(버튼에 포커스가 있으면 버튼이 처리), Esc 건너뛰기, 1~4 선택
+  document.addEventListener('keydown', function (ev) {
+    if (ui.screen !== 'event' || !ui.scene || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const t = ev.target, onCtl = t && t.closest && t.closest('button, input, a, select, textarea');
+    const sc = ui.scene;
+    if (sc.step === 'choice') {
+      const n = +ev.key;
+      if (n >= 1 && n <= ui.card.choices.length && !onCtl) { ev.preventDefault(); choose(n - 1); }
+      return;
+    }
+    if ((ev.key === 'Enter' || ev.key === ' ') && !onCtl) { ev.preventDefault(); advance(); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); skipScene(); }
   });
   app.addEventListener('change', function (ev) {
     if (ev.target.name === 'trait') ui.trait = ev.target.value;

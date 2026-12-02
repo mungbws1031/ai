@@ -850,5 +850,54 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('saveGame/loadGame: 아바타 유지', same(S.loadGame(store).avatar, mine));
 }
 
+// 대화 장면(lines·reply): 화면 전용 데이터. 엔진은 읽지 않는다.
+{
+  const EV = require('./events.js');
+  const EVENTS = EV.EVENTS;
+  const npcIds = new Set(require('./npcs.js').NPCS.map(n => n.id));
+  const okWho = w => npcIds.has(w) || w === 'me' || w === 'narr';
+  const MOODS = ['angry', 'happy', 'sad'];
+  const okLine = l => l && okWho(l.who) && typeof l.text === 'string' && l.text.trim().length > 0 && (l.mood === undefined || MOODS.includes(l.mood));
+  ok('events.js: sceneLines·deriveLines export', typeof EV.sceneLines === 'function' && typeof EV.deriveLines === 'function');
+  const emptyScene = EVENTS.filter(c => !(EV.sceneLines(c).length > 0));
+  ok('모든 카드: 장면 대사(lines 또는 text에서 만든 것)가 비어 있지 않음', emptyScene.length === 0, emptyScene.map(c => c.id).join(','));
+  const emptyDerived = EVENTS.filter(c => { const d = EV.deriveLines(Object.assign({}, c, { lines: undefined })); return !(d.length > 0 && d.every(okLine)); });
+  ok('모든 카드: lines를 빼도 text에서 대사가 만들어짐(비지 않음, who 유효)', emptyDerived.length === 0, emptyDerived.map(c => c.id).join(','));
+  const badLines = EVENTS.filter(c => c.lines !== undefined && !(Array.isArray(c.lines) && c.lines.length >= 2 && c.lines.length <= 4 && c.lines.every(okLine)));
+  ok('lines: 2~4줄, who는 NPC id·me·narr, mood는 angry·happy·sad', badLines.length === 0, badLines.map(c => c.id).join(','));
+  const EXERCISE = ['any_gym', 'any_futsal', 'r2_hiking', 'any_marathon'];
+  const needLines = EVENTS.filter(c => c.rank === 0 || c.rank === 1 || EXERCISE.includes(c.id));
+  ok('사원·대리 카드 전부 + 운동 카드 4장에 lines', needLines.length === 22 && needLines.every(c => c.lines && c.lines.length), needLines.filter(c => !c.lines).map(c => c.id).join(','));
+  const allCh = EVENTS.flatMap(c => c.choices.map((ch, i) => ({ id: c.id + '[' + i + ']', ch })));
+  const noReply = allCh.filter(x => !(Array.isArray(x.ch.reply) && x.ch.reply.length >= 1 && x.ch.reply.length <= 2));
+  ok('모든 카드의 모든 선택지에 reply 1~2줄', noReply.length === 0, noReply.map(x => x.id).join(','));
+  const badReply = allCh.filter(x => (x.ch.reply || []).some(l => !okLine(l)));
+  ok('reply.who는 NPC id 또는 me·narr, text 문자열, mood 유효', badReply.length === 0, badReply.map(x => x.id).join(','));
+  const dialogTexts = EVENTS.flatMap(c => (c.lines || []).concat(...c.choices.map(ch => ch.reply || []))).map(l => l.text);
+  const longT = dialogTexts.filter(t => t.length > 70);
+  ok('대사 한 줄 ≤ 70자(폰 대화 상자 3줄 안)', longT.length === 0, longT.join(' | '));
+  const BANNED = ['삼성', '현대', 'LG', '엘지', 'SK', '카카오', '네이버', '쿠팡', '롯데', '배민', '토스', '구글', '애플'];
+  ok('대사에 금지어(실제 기업명) 없음', dialogTexts.every(t => !BANNED.some(w => t.includes(w))));
+  ok('대사에 설교("~해야 한다/~하라") 없음', dialogTexts.every(t => !/해야 한다|해야 합니다|하라(?![가-힣])/.test(t)), dialogTexts.filter(t => /해야 한다|해야 합니다|하라(?![가-힣])/.test(t)).join(' | '));
+  const braces = EVENTS.filter(c => c.id !== 'betray' && JSON.stringify([c.lines, c.choices.map(ch => ch.reply)]).includes('{who}'));
+  ok('{who} 자리표시는 betray 카드에만', braces.length === 0, braces.map(c => c.id).join(','));
+  // text에서 대사 만들기: 말머리 지우기, 따옴표 안은 who, 나머지는 지문, 아주 짧은 지문은 합친다
+  const d1 = EV.deriveLines({ id: 't', who: 'choi', text: '최주임: "이건 비밀인데…" 회식 자리. 다들 웃는다.', choices: [] });
+  ok('deriveLines: 말머리 제거·따옴표=who·짧은 지문 합치기', JSON.stringify(d1) === JSON.stringify([{ who: 'choi', text: '이건 비밀인데…' }, { who: 'narr', text: '회식 자리. 다들 웃는다.' }]), JSON.stringify(d1));
+  const d2 = EV.deriveLines({ id: 't', text: '상사가 말한다. "빼지 마!"', choices: [] });
+  ok('deriveLines: who 없는 카드의 따옴표는 지문(따옴표 유지)', d2.length === 2 && d2.every(l => l.who === 'narr') && d2[1].text === '"빼지 마!"', JSON.stringify(d2));
+  ok('sceneLines: lines가 있으면 그대로', EV.sceneLines(EVENTS[0]) === EVENTS[0].lines);
+  // 엔진은 lines·reply를 무시한다: 지운 덱과 같은 결과
+  const bare = EVENTS.map(c => Object.assign({}, c, { lines: undefined, choices: c.choices.map(ch => Object.assign({}, ch, { reply: undefined })) }));
+  let sameRun = true, a = S.newGame(21, 'network'), b = S.newGame(21, 'network');
+  const al = A({ work: 2, pitch: 1, boss: 1, rest: 1 });
+  for (let i = 0; i < 24 && !a.ending; i++) {
+    const pick = (card) => i % card.choices.length;
+    a = S.advance(a, al, pick); b = S.advance(b, al, pick, bare);
+    if (JSON.stringify(a) !== JSON.stringify(b)) { sameRun = false; break; }
+  }
+  ok('엔진은 lines·reply를 읽지 않는다(지운 덱과 24주 결과 동일)', sameRun);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
