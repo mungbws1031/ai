@@ -1,4 +1,5 @@
 // node paeng/test-play.js — 실제 브라우저(Playwright)로 폰·PC 폭에서 엔딩까지 한 판씩 자동 플레이. 콘솔 오류·가로 넘침·예고 일치·재시작 경로·운동 줄 확인 · 아바타(시작·계획·사건 화면의 내 사원증 사진)
+// · 대화 장면: 대사를 클릭·Enter·Space·다음 버튼·건너뛰기로 넘기고, 선택지 고른 뒤 그 사람의 반응 줄과 ♥ 표시 확인
 const { chromium } = require('playwright');
 const OUT = require('os').tmpdir();
 const URL = 'file://' + require('path').join(__dirname, 'index.html');
@@ -14,7 +15,8 @@ async function run(width, height, tag, choicePolicy) {
   const btn = sel => p.locator(sel).first();
   const has = async sel => (await p.locator(sel).count()) > 0;
   const overflow = async () => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  const stats = { avatar: {}, planMe: true, eventMe: true, weeks: 0, events: 0, reviews: 0, recruitWeeks: 0, intelWeeks: 0, gymWeeks: 0, gymRow: true, fitShown: true, previews: 0, previewMatch: 0, maxOverflow: 0, hpWarn: 0, screens: {} };
+  const stats = { avatar: {}, planMe: true, eventMe: true, weeks: 0, events: 0, reviews: 0, recruitWeeks: 0, intelWeeks: 0, gymWeeks: 0, gymRow: true, fitShown: true, previews: 0, previewMatch: 0, maxOverflow: 0, hpWarn: 0, screens: {},
+    dialogs: 0, nameTags: 0, replies: 0, floats: 0, floatLive: 0, keyAdv: 0, clickAdv: 0, skips: 0, keyChoose: 0, sceneTargets: true, liveLines: 0 };
   const shot = async name => { if (!stats.screens[name]) { stats.screens[name] = 1; await p.screenshot({ path: `${OUT}/${tag}-${name}.png` }); } };
 
   await p.fill('#nm', '테스트');
@@ -34,8 +36,17 @@ async function run(width, height, tag, choicePolicy) {
   await p.waitForTimeout(60);
   stats.avatar.saved = await p.evaluate(() => { try { const a = JSON.parse(localStorage.getItem('paeng.save.v2')).avatar; return a.hair === 'perm' && a.glasses === 'round' && a.face === 'square' && a.outfit === 'green'; } catch (e) { return false; } });
 
-  let preview = null, guard = 0, ending = null;
-  while (guard++ < 400) {
+  let preview = null, guard = 0, ending = null, inScene = false, sceneTag = false, adv = 0;
+  const targetsOk = async sels => p.evaluate(ss => ss.every(s => [...document.querySelectorAll(s)].every(e => { const r = e.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; })), sels);
+  // 대사 넘기기: 상자 클릭 · Enter · Space · 다음 버튼을 돌아가며 (글자가 나오는 중이면 첫 입력은 한 줄을 다 보여 준다)
+  const advanceDialog = async () => {
+    const m = adv++ % 4;
+    if (m === 0) { stats.clickAdv++; await p.click('.dlg .say'); }
+    else if (m === 1) { stats.keyAdv++; await p.keyboard.press('Enter'); }
+    else if (m === 2) { stats.keyAdv++; await p.keyboard.press(' '); }
+    else await btn('[data-act=adv]').click();
+  };
+  while (guard++ < 2500) {
     await p.waitForTimeout(40);
     stats.maxOverflow = Math.max(stats.maxOverflow, await overflow());
     if (await has('[data-act=confirm]')) {
@@ -68,14 +79,49 @@ async function run(width, height, tag, choicePolicy) {
       await btn('[data-act=confirm]').click(); stats.weeks++;
       continue;
     }
-    if (await has('[data-act=choose]')) {
-      await shot('event');
-      if ((await meAttr('.vs-me svg[data-me]')) !== 'square/perm/round/green') stats.eventMe = false;
-      const txt = (await p.locator('main, body').first().innerText()).replace(/\s+/g, ' ');
-      if (preview) { stats.previews++; if (txt.includes(preview.slice(0, 12))) stats.previewMatch++; preview = null; }
-      const n = await p.locator('[data-act=choose]').count();
-      await p.locator('[data-act=choose]').nth(choicePolicy(stats.events++, n)).click();
-      continue;
+    // 사건 = 대화 장면: 대사(line) → 선택지(choice) → 반응(reply) → 결과
+    if (await has('.dlg')) {
+      const step = await p.getAttribute('.dlg', 'data-step');
+      if (step === 'line') {
+        if (!inScene) {
+          inScene = true; sceneTag = false; stats.dialogs++;
+          await shot('event');
+          if ((await meAttr('.vs-me svg[data-me]')) !== 'square/perm/round/green') stats.eventMe = false;
+          const txt = (await p.locator('main, body').first().innerText()).replace(/\s+/g, ' ');
+          if (preview) { stats.previews++; if (txt.includes(preview.slice(0, 12))) stats.previewMatch++; preview = null; }
+          if (!(await targetsOk(['[data-act=adv]', '[data-act=skip]']))) stats.sceneTargets = false;
+          // 대화 상자는 role=region, 새 줄은 aria-live 영역(#vn-live)에
+          if ((await p.getAttribute('.dlg', 'role')) !== 'region' || !(await p.locator('#vn-live').innerText()).trim()) stats.sceneTargets = false;
+          // 다섯 번에 한 번은 건너뛰기
+          if (stats.dialogs % 5 === 0) { stats.skips++; await btn('[data-act=skip]').click(); continue; }
+        }
+        if (await has('.dlg .tag')) sceneTag = true;
+        if (/\S/.test(await p.locator('#vn-live').innerText())) stats.liveLines++;
+        await advanceDialog();
+        continue;
+      }
+      if (step === 'choice') {
+        inScene = false;
+        if (sceneTag || await has('.dlg .tag')) stats.nameTags++;
+        await shot('event-choice');
+        if (!(await targetsOk(['[data-act=choose]']))) stats.sceneTargets = false;
+        const n = await p.locator('[data-act=choose]').count();
+        const ci = choicePolicy(stats.events++, n);
+        if (stats.events % 4 === 3) { stats.keyChoose++; await p.keyboard.press(String(ci + 1)); }
+        else await p.locator('[data-act=choose]').nth(ci).click();
+        await p.waitForTimeout(60);
+        // 고른 뒤: 그 사람의 반응 한 줄이 대화 상자에
+        if (await has('.dlg[data-step=reply]')) {
+          const say = (await p.locator('.dlg .say').innerText()).trim();
+          if (say) stats.replies++;
+          if (await has('.fl')) {
+            stats.floats++; await shot('reply-like');
+            if (/호감 [+−]\d/.test(await p.locator('#vn-live').innerText())) stats.floatLive++;
+          }
+        }
+        continue;
+      }
+      if (step === 'reply') { await advanceDialog(); continue; }
     }
     if (await has('[data-act=next]')) {
       await shot('result');
@@ -103,7 +149,8 @@ async function run(width, height, tag, choicePolicy) {
   res.push(await run(1100, 800, 'pc', (i, n) => (n > 2 && i % 2 ? 2 : 0)));
   console.log(JSON.stringify(res, null, 1));
   const bad = res.filter(r => r.errors.length || r.maxOverflow > 0 || !r.ending || r.previews !== r.previewMatch || !r.endedEntry || !r.gymRow || !r.fitShown || !r.gymWeeks
-    || !r.planMe || !r.eventMe || !r.avatar.random || !r.avatar.keyboard || !r.avatar.start || !r.avatar.saved || !r.avatar.optTargets);
-  console.log(bad.length ? 'FAIL ' + bad.map(r => r.tag).join(',') : 'PASS  폰·PC 한 판씩 엔딩까지, 오류 0, 아바타가 시작·계획·사건 화면에');
+    || !r.planMe || !r.eventMe || !r.avatar.random || !r.avatar.keyboard || !r.avatar.start || !r.avatar.saved || !r.avatar.optTargets
+    || r.dialogs !== r.events || r.replies !== r.events || !r.nameTags || !r.floats || r.floatLive !== r.floats || !r.keyAdv || !r.clickAdv || !r.skips || !r.keyChoose || !r.sceneTargets || !r.liveLines);
+  console.log(bad.length ? 'FAIL ' + bad.map(r => r.tag).join(',') : 'PASS  폰·PC 한 판씩 엔딩까지, 오류 0, 아바타가 시작·계획·사건 화면에, 사건마다 대화 → 선택 → 반응');
   if (bad.length) process.exit(1);
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

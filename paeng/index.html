@@ -171,10 +171,65 @@ legend{font-weight:600;padding:0;margin:20px 0 8px}
 /* 사건 */
 .kicker{font-size:14px;color:var(--muted);margin:0 0 10px}
 .choices{margin-top:20px;display:grid;gap:10px}
+.choices:focus{outline:none}
+.choices:focus-visible{outline:3px solid var(--stamp);outline-offset:4px;border-radius:12px}
 .choice{display:block;width:100%;min-height:52px;padding:12px 16px;text-align:left;font-size:16px;font-weight:600;
   background:var(--badge);border:1.5px solid var(--ink);border-radius:12px;cursor:pointer;line-height:1.4}
 .choice:hover{background:#fff}
 .choice .n{display:inline-block;width:24px;color:var(--muted)}
+
+/* 사건: 대화 장면(미연시) — 무대(사무실 + 초상화) · 대화 상자 · 선택지 */
+.logline{font-size:15px;font-weight:600;margin:-4px 0 10px;color:var(--ink)}
+.stage{--lan:#8fa3b8;position:relative;height:clamp(230px,36vh,310px);margin:0 -16px;overflow:hidden;
+  background:linear-gradient(#eef2ef,#e2e8e4 70%);border-top:1px solid var(--partition-line);border-bottom:1px solid var(--partition-line)}
+.stage::before{content:"";position:absolute;left:50%;bottom:-40px;width:340px;height:340px;margin-left:-170px;border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--lan) 34%,transparent),transparent)}
+.stage .win{position:absolute;left:22px;top:20px;width:112px;height:96px;border:4px solid #fbfcfb;border-radius:4px;
+  background:repeating-linear-gradient(to bottom,#cfe0ea 0 9px,#b7cad6 9px 11px);box-shadow:0 1px 0 var(--line)}
+.stage .desk{position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(#c6cfca,#bcc6c1);border-top:3px solid #aeb8b3}
+.stage.empty .win{left:50%;margin-left:-80px;width:160px;height:120px;top:34px}
+.stage-cap{position:absolute;left:16px;top:14px;font-size:13px;font-weight:700;color:var(--muted);background:var(--badge);
+  padding:2px 10px;border-radius:999px;box-shadow:0 1px 0 var(--line)}
+.vn-pt{position:absolute;left:0;right:0;bottom:0;margin:0 auto;width:min(80%,290px);height:auto;aspect-ratio:1;display:block;
+  transition:filter .25s;transform-origin:50% 100%}
+.vn-pt.svgp{width:min(60%,210px);aspect-ratio:104/121;background:var(--lan);border-radius:12px 12px 0 0}
+.vn-pt.listen{filter:brightness(.78) saturate(.75)}
+.vn-pt.mood-angry{filter:saturate(1.25) sepia(.22) hue-rotate(-18deg) contrast(1.05);animation:vn-shake .42s ease-in-out}
+.vn-pt.mood-happy{filter:brightness(1.06) saturate(1.1);animation:vn-hop .5s ease-out}
+.vn-pt.mood-sad{filter:grayscale(.45) brightness(.93);transform:rotate(-3deg) translateY(6px)}
+.stage.mood-angry::after{content:"";position:absolute;inset:0;background:rgba(200,55,45,.08);pointer-events:none}
+.stage.mood-sad::after{content:"";position:absolute;inset:0;background:rgba(80,100,130,.10);pointer-events:none}
+@keyframes vn-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px) rotate(-1deg)}40%{transform:translateX(6px) rotate(1deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes vn-hop{0%,100%{transform:translateY(0)}35%{transform:translateY(-10px)}}
+.stage .stamp.mini{z-index:2}
+.floats{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:2}
+.fl{font-weight:700;font-size:19px;line-height:1.2;padding:5px 12px;border-radius:999px;background:var(--badge);
+  box-shadow:0 6px 14px -8px rgba(31,39,51,.5);animation:vn-float .7s cubic-bezier(.2,.9,.3,1.2) both}
+.fl small{font-size:13px;color:var(--muted);font-weight:600}
+.fl.up{color:#c2255c}
+.fl.down{color:var(--ink)}
+@keyframes vn-float{from{opacity:0;transform:translateY(14px) scale(.8)}to{opacity:1;transform:none}}
+.dlg{position:relative;z-index:1;margin:-26px 0 0;padding:20px 16px 8px;min-height:150px;background:var(--badge);
+  border:2px solid var(--ink);border-radius:14px;box-shadow:0 12px 26px -16px rgba(31,39,51,.6);cursor:pointer}
+.dlg[data-step=choice]{cursor:default;min-height:0}
+.dlg .tag{position:absolute;left:12px;top:-17px;margin:0;padding:4px 12px;border-radius:999px;background:var(--lan,#2d2d34);
+  color:#fff;font-weight:700;font-size:15px;line-height:1.4;max-width:calc(100% - 90px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg .tag span{font-weight:600;font-size:12px;opacity:.85;margin-left:6px}
+.dlg.me .tag{background:var(--me)}
+.dlg .say{font-size:17px;line-height:1.6;margin:0 56px 4px 0;min-height:54px;word-break:keep-all;overflow-wrap:anywhere}
+.dlg .say .rest{color:transparent}
+.dlg.narr .say{color:#46505d}
+.dlg .vs-me{position:absolute;right:10px;top:-34px;opacity:.6;transition:opacity .2s,transform .2s}
+.dlg .vs-me.on{opacity:1;transform:translateY(-4px)}
+.dlg .vs-me.on .pt{box-shadow:0 0 0 3px var(--me)}
+.dlg .vs-me figcaption{background:var(--badge);border-radius:999px;padding:0 6px}
+.dlg-ctl{display:flex;align-items:center;gap:8px;margin-top:6px}
+.dlg-ctl .prog{flex:1;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dlg-ctl .prompt{flex:1;font-size:14px;font-weight:700;color:var(--muted);padding:6px 0}
+.dlg-ctl .adv{background:var(--ink);color:#fff;min-width:88px}
+.dlg-ctl .skip{border-color:var(--line);color:var(--muted);background:transparent}
+.picked-mini{margin-top:10px;font-size:14px;color:var(--muted)}
+.scene-choices{margin-top:14px}
 
 /* 결과 */
 .picked{font-size:20px;font-weight:700;margin:6px 0 14px}
@@ -275,11 +330,13 @@ legend{font-weight:600;padding:0;margin:20px 0 8px}
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
   .postit,.postit.r,.stamp,.stamp.mini{transform:none!important}
+  .vn-pt.mood-sad{transform:none!important}
 }
 </style>
 </head>
 <body>
 <main id="app" aria-live="off"></main>
+<div id="vn-live" class="sr" aria-live="polite" aria-atomic="true"></div>
 <noscript><p style="padding:20px">이 게임은 자바스크립트가 필요해요.</p></noscript>
 <script src="npcs.js"></script>
 <script src="events.js"></script>
