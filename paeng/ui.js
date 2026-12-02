@@ -397,7 +397,13 @@
     const d = sc.likes && sc.likes[line.who];
     return !d ? '' : d >= 5 ? 'happy' : d <= -8 ? 'angry' : d < 0 ? 'sad' : '';
   }
+  // 표정 그림(사용자가 ChatGPT로 만든 것, img/npc/expr/<id>-<표정>.webp): 대사 기분 angry → 화남, sad → 당황
+  const EXPR = { kim: 1, park: 1, lee: 1, choi: 1, yoon: 1 };
+  const EXPR_OF = { angry: 'angry', sad: 'flustered' };
+  const EXPR_WORD = { angry: '화난 표정', flustered: '당황한 표정' };
   function bigPortrait(n, cls) {
+    const m = /mood-(\w+)/.exec(cls || ''), ex = m && EXPR[n.id] && EXPR_OF[m[1]];
+    if (ex) return '<img class="vn-pt expr' + cls + '" src="img/npc/expr/' + n.id + '-' + ex + '.webp" alt="' + esc(n.name + ' 초상: ' + EXPR_WORD[ex]) + '" decoding="async">';
     if (LOOK[n.id]) return '<img class="vn-pt' + cls + '" src="img/npc/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" decoding="async">';
     return '<svg class="vn-pt svgp' + cls + '" viewBox="0 0 104 121" role="img" aria-label="' + esc(n.name + ' 초상') + '">' + (n.svg || genPortrait(n)) + '</svg>';
   }
