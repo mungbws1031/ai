@@ -124,7 +124,22 @@
       '<ellipse cx="52" cy="79" rx="4" ry="3" fill="#1f2733"/>'][mouth];
     return g;
   }
+  // 일러스트 초상화(사용자 제공 시트에서 잘라 냄, img/npc/<id>.webp). 대체 문구는 생김새 묘사.
+  const LOOK = {
+    nam: '은발을 넘긴 머리, 넥타이, 여유로운 미소', kim: '벗어진 이마, 동그란 안경, 어색한 미소',
+    yoon: '희끗한 머리, 굳은 표정', baek: '검은 머리, 뿔테 안경, 단정한 미소',
+    lee: '웨이브 머리, 실눈 웃음', ryu: '웨이브 단발, 환한 웃음', hong: '짙은 머리, 차분한 표정',
+    shin: '넘긴 갈색 머리, 여유로운 미소', kang: '안경, 곱슬머리, 무덤덤한 표정',
+    jo: '웨이브 단발, 고개를 든 미소', lim: '곱슬머리, 검은 안경, 자신감 있는 미소',
+    park: '넘긴 검은 머리, 큰 미소', seo: '올림머리, 밝은 미소', oh: '긴 생머리, 잔잔한 미소',
+    jang: '갈색 웨이브 머리, 능청스러운 미소', choi: '앞머리 단발, 동그란 안경, 크게 웃음',
+    jung: '짧은 검은 머리, 안경, 조끼', song: '웨이브 머리, 수줍은 미소',
+    han: '긴 머리, 안경, 차분한 미소', noh: '곱슬머리, 눈웃음'
+  };
   function portrait(n) {
+    if (LOOK[n.id]) {
+      return '<img class="pt pi" src="img/npc/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" style="background:' + lanOf(n) + '" loading="lazy" decoding="async">';
+    }
     const inner = n.svg || genPortrait(n);
     const label = n.name + ' 초상' + (n.look ? ': ' + n.look : '');
     return '<svg class="pt" viewBox="0 0 104 121" role="img" aria-label="' + esc(label) + '" style="background:' + lanOf(n) + '">' + inner + '</svg>';
