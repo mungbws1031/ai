@@ -50,3 +50,14 @@ def test_download_reports_first_error_when_both_fail(tmp_path):
     result = download("u", tmp_path, "chrome", run=fake_run)
     assert result.files == []
     assert "로그인" in result.error
+
+
+# ---------- 쿠키 파일 (안드로이드 Termux용) ----------
+
+def test_cookie_file_used_instead_of_browser(tmp_path):
+    cookies = tmp_path / "cookies.txt"
+    g = gallery_dl_cmd("u", tmp_path, "file:" + str(cookies))
+    y = ytdlp_cmd("u", tmp_path, "file:" + str(cookies))
+    assert "--cookies-from-browser" not in g and "--cookies-from-browser" not in y
+    assert g[g.index("--cookies") + 1] == str(cookies)
+    assert y[y.index("--cookies") + 1] == str(cookies)

@@ -131,3 +131,13 @@ def test_download_threads_fetch_error_is_explained(tmp_path):
         raise RuntimeError("HTTP Error 404: Not Found")
     result = download_threads("u", "T", tmp_path, "chrome", fetch=boom, get=lambda u: b"")
     assert "삭제" in result.error
+
+
+def test_cookie_file_is_loaded_for_threads(tmp_path):
+    from feedsaver.threads import _cookie_opener
+    f = tmp_path / "cookies.txt"
+    f.write_text("# Netscape HTTP Cookie File\n"
+                 ".threads.com\tTRUE\t/\tTRUE\t2000000000\tsessionid\tabc\n")
+    opener = _cookie_opener("file:" + str(f))
+    jar = next(h.cookiejar for h in opener.handlers if hasattr(h, "cookiejar"))
+    assert [c.name for c in jar] == ["sessionid"]

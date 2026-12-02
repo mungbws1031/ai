@@ -16,10 +16,17 @@ class Result:
     error: str | None = None
 
 
+def cookie_args(browser: str) -> list[str]:
+    """'chrome' 같은 브라우저 이름, 또는 'file:/경로/cookies.txt' (안드로이드용)."""
+    if browser.startswith("file:"):
+        return ["--cookies", browser[len("file:"):]]
+    return ["--cookies-from-browser", browser]
+
+
 def gallery_dl_cmd(url: str, dest: Path, browser: str) -> list[str]:
     return [
         "gallery-dl",
-        "--cookies-from-browser", browser,
+        *cookie_args(browser),
         "-D", str(dest),
         "--write-metadata",          # 캡션·날짜가 담긴 .json 함께 저장
         "--sleep-request", "1-3",    # 천천히 요청 (계정 보호)
@@ -30,7 +37,7 @@ def gallery_dl_cmd(url: str, dest: Path, browser: str) -> list[str]:
 def ytdlp_cmd(url: str, dest: Path, browser: str) -> list[str]:
     return [
         "yt-dlp",
-        "--cookies-from-browser", browser,
+        *cookie_args(browser),
         "-P", str(dest),
         "-f", "bv*+ba/b",            # 최고 화질 영상 + 소리
         "--write-info-json",

@@ -42,3 +42,8 @@ def test_files_over_50mb_are_skipped(tmp_path):
     groups, skipped = plan_sends([ok, huge], mode="album")
     assert groups == [[("video", ok)]]
     assert skipped == [huge]
+
+
+def test_none_mode_sends_nothing(tmp_path):
+    files = [make(tmp_path, "a.jpg")]
+    assert plan_sends(files, mode="none") == ([], [])

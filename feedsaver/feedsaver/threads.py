@@ -104,8 +104,13 @@ def parse_media(page_html: str, post_id: str) -> tuple[list[Media], str]:
 # ---------- 네트워크 ----------
 
 def _cookie_opener(browser: str):
-    from yt_dlp.cookies import extract_cookies_from_browser  # 무거워서 필요할 때만
-    jar = extract_cookies_from_browser(browser)
+    if browser.startswith("file:"):     # 안드로이드: 내보낸 cookies.txt 사용
+        from http.cookiejar import MozillaCookieJar
+        jar = MozillaCookieJar(browser[len("file:"):])
+        jar.load(ignore_discard=True, ignore_expires=True)
+    else:
+        from yt_dlp.cookies import extract_cookies_from_browser  # 무거워서 필요할 때만
+        jar = extract_cookies_from_browser(browser)
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 
 

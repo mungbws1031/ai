@@ -11,7 +11,8 @@ from pathlib import Path
 from telegram import InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message, Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
-from feedsaver.core import extract_link, is_allowed_user, parse_url, plan_sends, post_dir
+from feedsaver.core import TELEGRAM_FILE_LIMIT, extract_link, is_allowed_user, parse_url, plan_sends, post_dir
+from feedsaver.shrink import phone_ready
 from feedsaver.downloader import download
 from feedsaver.threads import download_threads
 
@@ -85,9 +86,14 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
     # 링크와 함께 '원본'이라고 쓰면 그 게시물만 원본 파일로
     mode = "file" if "원본" in text else SEND_MODE
-    groups, too_big = plan_sends(result.files, mode)
+    files = result.files
+    if mode != "none" and any(f.stat().st_size > TELEGRAM_FILE_LIMIT for f in files):
+        await status.edit_text("🎬 영상이 50MB가 넘어 폰으로 보낼 수 있게 줄이는 중… (몇 분 걸릴 수 있어요)")
+        files = await asyncio.to_thread(phone_ready, files)  # 원본은 그대로 저장
+    groups, too_big = plan_sends(files, mode)
     head = "이미 받아 둔 게시물이에요." if result.cached else "✅ 받았어요"
-    await status.edit_text(f"{head} ({len(result.files)}개)")
+    where = f" — {folder}" if mode == "none" else ""
+    await status.edit_text(f"{head} ({len(result.files)}개){where}")
 
     for group in groups:
         handles = [f.open("rb") for _, f in group]
@@ -104,7 +110,7 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
     if too_big:
         names = ", ".join(f.name for f in too_big)
-        await msg.reply_text(f"50MB가 넘어 폰으로는 못 보냈어요 (PC에는 저장됨): {names}")
+        await msg.reply_text(f"줄여도 50MB가 넘어 폰으로는 못 보냈어요 (저장 폴더에는 있어요): {names}")
 
 
 def main() -> None:

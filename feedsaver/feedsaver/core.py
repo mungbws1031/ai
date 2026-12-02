@@ -88,6 +88,8 @@ def plan_sends(files: list[Path], mode: str = "album"):
     file : 모두 원본 파일(문서)로
     반환: (묶음 목록, 50MB가 넘어 못 보내는 파일 목록)
     """
+    if mode == "none":           # 폰 갤러리 폴더에 바로 저장하는 경우 등
+        return [], []
     media, docs, skipped = [], [], []
     for f in files:
         size = f.stat().st_size
