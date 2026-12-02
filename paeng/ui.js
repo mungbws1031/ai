@@ -155,81 +155,32 @@
   }
 
   // ---------- 내 아바타 ----------
-  // 고른 값(avatar)은 State에, 표정·직급 장식은 상태(mood)에서 그때그때: avatarSVG(avatar, mood)는 순수 함수다.
-  const AV = {
-    face: { round: ['둥근형', '#f1cfb4'], oval: ['갸름형', '#e8b996'], long: ['긴 얼굴', '#f5dcc6'], square: ['각진형', '#c99a74'] },
-    hair: { short: ['짧은 머리'], part: ['가르마'], bob: ['단발'], long: ['긴 머리'], perm: ['파마'], bald: ['민머리'] },
-    glasses: { none: ['안경 없음'], round: ['동그란 안경'], square: ['네모 안경'] },
-    outfit: { navy: ['남색', '#2b3a55'], gray: ['회색', '#5a6170'], beige: ['베이지', '#a88d6a'], green: ['초록', '#3f6b52'], wine: ['자주', '#7a2e3a'] },
+  // 고른 값(avatar.hero)은 State에, 표정·직급 장식은 상태(mood)에서 그때그때 CSS로: myPortrait는 순수 함수다.
+  const HEROES = {
+    m1: ['남자 신입', '남색 블레이저, 단정한 머리'],
+    f1: ['여자 신입', '베이지 카디건, 단정한 머리'],
   };
-  const AV_LEGEND = { face: '얼굴', hair: '머리', glasses: '안경', outfit: '옷 색' };
-  // 직급이 오를수록 사원증 끈 색이 바뀐다(사원→사장). 사장은 금색.
+  // 직급이 오를수록 사원증 끈 색(초상 배경)이 바뀐다(사원→사장). 사장은 금색 테.
   const RANK_LAN = ['#8fa3b8', '#4f9a8c', '#2f5d8a', '#6a4c93', '#2d2d34', '#b08a2e'];
-  const GOLD = '#e0b84a';
-  const HAIR_C = '#2b2622';
   function moodOf(st) { return { rank: st ? st.rank : 0, hp: st ? st.hp : 80, ending: st ? st.ending : null }; }
-  function avatarSVG(av, mood) {
-    av = S.normAvatar(av); mood = mood || {};
-    const rank = mood.rank || 0, hp = typeof mood.hp === 'number' ? mood.hp : 80, end = mood.ending;
-    const skin = AV.face[av.face][1], cloth = AV.outfit[av.outfit][1], lan = RANK_LAN[rank] || RANK_LAN[0];
-    const tired = end === 'burnout' || end === 'paeng' || hp < LOW_HP, happy = !tired && (hp >= 70 || end === 'ceo' || end === 'fanli' || end === 'second');
-    let g = '';
-    // 뒷머리(얼굴 뒤)
-    if (av.hair === 'bob') g += '<path d="M24 60c-2-26 12-34 28-34s30 8 28 34l2 22H70V54c-8 2-26 0-36-8v36H22z" fill="' + HAIR_C + '"/>';
-    if (av.hair === 'long') g += '<path d="M22 64c-4-32 12-40 30-40s34 8 30 40l4 40H72V56c-8-2-28-4-38-12v60H18z" fill="' + HAIR_C + '"/>';
-    if (av.hair === 'perm') g += '<circle cx="26" cy="64" r="8" fill="' + HAIR_C + '"/><circle cx="78" cy="64" r="8" fill="' + HAIR_C + '"/><circle cx="28" cy="76" r="6" fill="' + HAIR_C + '"/><circle cx="76" cy="76" r="6" fill="' + HAIR_C + '"/>';
-    // 몸: 옷 → 셔츠 깃 → (팀장부터) 재킷 깃 → (과장부터) 넥타이 → 목걸이 끈과 사원증
-    g += '<rect x="22" y="96" width="60" height="30" rx="14" fill="' + cloth + '"/>'
-      + '<path d="M44 96l8 10 8-10z" fill="#fbfcfb"/>';
-    if (rank >= 3) g += '<path d="M40 96l12 24-15-7zM64 96l-12 24 15-7z" fill="#000" opacity=".28"/>';
-    if (rank >= 2) g += '<path d="M50 99h4l2 3-2 13h-4l-2-13z" fill="#c8372d"/>';
-    g += '<path d="M37 98l12 14M67 98l-12 14" stroke="' + lan + '" stroke-width="3" stroke-linecap="round"/>';
-    if (rank >= 4) g += '<rect x="48.5" y="108" width="7" height="4" rx="1" fill="' + GOLD + '"/>';
-    g += '<rect x="45" y="111" width="14" height="10" rx="1.5" fill="#fbfcfb"/><rect x="45" y="111" width="14" height="3" fill="' + lan + '"/>';
-    // 얼굴
-    g += av.face === 'round' ? '<ellipse cx="52" cy="61" rx="27" ry="29" fill="' + skin + '"/>'
-      : av.face === 'long' ? '<ellipse cx="52" cy="60" rx="23" ry="31" fill="' + skin + '"/>'
-      : av.face === 'square' ? '<rect x="27" y="30" width="50" height="60" rx="19" fill="' + skin + '"/>'
-      : '<ellipse cx="52" cy="60" rx="25" ry="30" fill="' + skin + '"/>';
-    // 앞머리
-    const front = {
-      short: 'M27 54c0-18 12-26 25-26s25 8 25 26c-6-8-14-11-25-11s-19 3-25 11z',
-      part: 'M27 52c0-18 14-24 25-24s25 6 25 24c-10-8-16-10-22-10l-3 8-2-8c-10 0-16 4-23 10z',
-      bob: 'M30 50c6-12 30-16 44-4-14 0-30 0-44 4z',
-      long: 'M26 54c-2-22 20-30 36-24 10 3 16 10 16 22-8-10-22-14-40-8z',
-    }[av.hair];
-    if (front) g += '<path d="' + front + '" fill="' + HAIR_C + '"/>';
-    if (av.hair === 'perm') {
-      [[30, 47, 8], [35, 37, 8.5], [44, 31, 8.5], [55, 30, 8.5], [65, 33, 8.5], [72, 42, 8], [75, 51, 6], [28, 55, 5.5]].forEach(function (c) {
-        g += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + c[2] + '" fill="' + HAIR_C + '"/>';
-      });
-    }
-    if (av.hair === 'bald') g += '<path d="M26 54c0-10 4-16 8-18v14zM78 54c0-10-4-16-8-18v14z" fill="' + HAIR_C + '"/><path d="M40 38q8-5 16-4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/>';
-    // 눈: 지치면 반쯤 감기고 다크서클
-    if (tired) g += '<path d="M37 70q5 3 10 0M57 70q5 3 10 0" stroke="#7d5a4a" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>'
-      + '<path d="M38 63h8M58 63h8" stroke="#1f2733" stroke-width="3" stroke-linecap="round"/>';
-    else g += '<circle cx="42" cy="62" r="3" fill="#1f2733"/><circle cx="62" cy="62" r="3" fill="#1f2733"/>';
-    if (av.glasses === 'round') g += '<circle cx="42" cy="62" r="7.5" fill="none" stroke="#1f2733" stroke-width="2.5"/><circle cx="62" cy="62" r="7.5" fill="none" stroke="#1f2733" stroke-width="2.5"/><path d="M49.5 62h5" stroke="#1f2733" stroke-width="2.5"/>';
-    if (av.glasses === 'square') g += '<rect x="33" y="56" width="18" height="12" rx="3" fill="none" stroke="#1f2733" stroke-width="2.5"/><rect x="53" y="56" width="18" height="12" rx="3" fill="none" stroke="#1f2733" stroke-width="2.5"/><path d="M51 61h2" stroke="#1f2733" stroke-width="2.5"/>';
-    // 입
-    g += tired ? '<path d="M43 81q3-3 6 0t6 0t6 0" stroke="#1f2733" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
-      : happy ? '<path d="M43 77q9 7 18 0" stroke="#1f2733" stroke-width="3" fill="none" stroke-linecap="round"/>'
-      : '<path d="M45 79h14" stroke="#1f2733" stroke-width="3" stroke-linecap="round"/>';
-    return g;
-  }
+  function isTired(mood) { return mood.ending === 'burnout' || mood.ending === 'paeng' || (typeof mood.hp === 'number' && mood.hp < LOW_HP); }
   function avatarLabel(av, mood, name) {
     av = S.normAvatar(av);
     const m = mood || moodOf(null);
-    const look = [AV.face[av.face][0], AV.hair[av.hair][0], AV.glasses[av.glasses][0], AV.outfit[av.outfit][0] + ' 옷'];
-    const feel = m.ending === 'paeng' || m.ending === 'burnout' || m.hp < LOW_HP ? '지친 얼굴' : m.hp >= 70 || m.ending === 'ceo' ? '웃는 얼굴' : '';
-    return (name || '나') + ' 초상: ' + look.join(', ') + (feel ? ', ' + feel : '');
+    const feel = isTired(m) ? '지친 얼굴' : m.hp >= 70 || m.ending === 'ceo' ? '웃는 얼굴' : '';
+    return (name || '나') + ' 초상: ' + HEROES[av.hero][0] + ', ' + HEROES[av.hero][1] + (feel ? ', ' + feel : '');
   }
   function myPortrait(av, mood, cls, name) {
     mood = mood || moodOf(null);
     av = S.normAvatar(av);
     const lan = RANK_LAN[mood.rank || 0] || RANK_LAN[0];
-    return '<svg class="pt me' + (cls ? ' ' + cls : '') + (mood.ending === 'ceo' ? ' gold' : '') + '" data-me data-hair="' + av.hair + '" data-face="' + av.face + '" data-glasses="' + av.glasses + '" data-outfit="' + av.outfit
-      + '" viewBox="0 0 104 121" role="img" aria-label="' + esc(avatarLabel(av, mood, name)) + '" style="background:' + lan + '">' + avatarSVG(av, mood) + '</svg>';
+    return '<img class="pt pi me' + (cls ? ' ' + cls : '') + (mood.ending === 'ceo' ? ' gold' : '') + (isTired(mood) ? ' tired' : '') + '" data-me data-hero="' + av.hero
+      + '" src="img/hero/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, mood, name)) + '" style="background:' + lan + '" decoding="async">';
+  }
+  // 대화 장면의 큰 내 초상(말하는 사람이 나일 때)
+  function bigHero(st, cls) {
+    const m = moodOf(st), av = S.normAvatar(st.avatar);
+    return '<img class="vn-pt hero' + cls + (isTired(m) ? ' tired' : '') + '" data-me data-hero="' + av.hero + '" src="img/hero/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, m, st.name)) + '" decoding="async">';
   }
   // 내 사원증: 사진·부서·이름·직급 (+ 도장)
   function myBadge(av, mood, name, opts) {
@@ -268,18 +219,13 @@
     h += '<h2 class="sec-h">내 사원증</h2>' + myBadge(ui.avatar, moodOf(null), ui.name.trim() || '나', { id: 'me-preview' })
       + '<label class="field" for="nm">내 이름</label>'
       + '<input class="input" id="nm" data-fk="nm" maxlength="8" autocomplete="off" placeholder="예: 정민" value="' + esc(ui.name) + '">'
-      + '<div class="maker">';
-    Object.keys(AV).forEach(function (k) {
-      h += '<fieldset class="opts"><legend>' + AV_LEGEND[k] + '</legend><div class="opt-row">';
-      Object.keys(AV[k]).forEach(function (v) {
-        const sw = AV[k][v][1];
-        h += '<label class="opt"><input type="radio" name="av-' + k + '" value="' + v + '"' + (ui.avatar[k] === v ? ' checked' : '') + ' data-fk="av-' + k + '-' + v + '">'
-          + (sw ? '<span class="sw" style="background:' + sw + '" aria-hidden="true"></span>' : '') + '<span>' + AV[k][v][0] + '</span></label>';
-      });
-      h += '</div></fieldset>';
+      + '<fieldset class="heroes"><legend>나는 어떤 신입인가요?</legend><div class="hero-row">';
+    Object.keys(HEROES).forEach(function (k) {
+      h += '<label class="hero-card"><input type="radio" name="av-hero" value="' + k + '"' + (ui.avatar.hero === k ? ' checked' : '') + ' data-fk="av-hero-' + k + '">'
+        + '<img src="img/hero/' + k + '.webp" alt="" decoding="async"><b>' + HEROES[k][0] + '</b><span>' + HEROES[k][1] + '</span></label>';
     });
-    h += '<button class="btn" data-act="random-avatar" data-fk="random-avatar" style="margin-top:14px">무작위로 꾸미기</button></div>'
-      + '<fieldset><legend>어떤 신입이었나요?</legend><div class="traits">';
+    h += '</div></fieldset>'
+      + '<fieldset><legend>일하는 스타일은요?</legend><div class="traits">';
     TRAITS.forEach(function (t) {
       h += '<label class="trait"><input type="radio" name="trait" value="' + t.k + '"' + (ui.trait === t.k ? ' checked' : '')
         + ' data-fk="t-' + t.k + '"><b>' + t.name + '</b><span>' + t.d + '</span></label>';
@@ -473,13 +419,14 @@
     const speakerNpc = cur && BY[cur.who] ? cur.who : null;
     const meTalk = cur && cur.who === 'me';
     const mood = speakerNpc === npc ? moodOfLine(cur, sc) : '';
-    let h = '<p class="kicker">' + esc(RANKS[st.rank]) + ' · ' + esc(seasonLabel(st)) + ' · 이번 주 사건</p><h1 class="sr" tabindex="-1">이번 주 사건</h1>'
+    let h = '<div class="scene"><p class="kicker">' + esc(RANKS[st.rank]) + ' · ' + esc(seasonLabel(st)) + ' · 이번 주 사건</p><h1 class="sr" tabindex="-1">이번 주 사건</h1>'
       + '<p class="logline">' + esc(firstLine(cardText(c, st))) + '</p>';
     // 무대: 사무실 배경 + 말하는 사람 초상(없으면 지문 장면)
-    h += '<div class="stage' + (npc ? '' : ' empty') + (mood ? ' mood-' + mood : '') + '"' + (npc ? ' style="--lan:' + lanOf(BY[npc]) + '"' : '') + '>'
+    h += '<div class="stage' + (npc || meTalk ? '' : ' empty') + (meTalk ? ' me-talk' : '') + (mood ? ' mood-' + mood : '') + '"' + (meTalk ? ' style="--lan:' + (RANK_LAN[st.rank] || RANK_LAN[0]) + '"' : npc ? ' style="--lan:' + lanOf(BY[npc]) + '"' : '') + '>'
       + '<i class="win" aria-hidden="true"></i><i class="desk" aria-hidden="true"></i>';
-    if (npc) h += bigPortrait(BY[npc], (mood ? ' mood-' + mood : '') + (meTalk ? ' listen' : '') + (cur && cur.who === 'narr' ? ' still' : ''));
-    else h += '<p class="stage-cap">' + (c.id === 'expose' ? '단톡방' : '사내 공기') + '</p>';
+    if (npc) h += bigPortrait(BY[npc], (mood ? ' mood-' + mood : '') + (meTalk ? ' behind' : '') + (cur && cur.who === 'narr' ? ' still' : ''));
+    if (meTalk) h += bigHero(st, '');
+    if (!npc && !meTalk) h += '<p class="stage-cap">' + (c.id === 'expose' ? '단톡방' : '사내 공기') + '</p>';
     if (c.id === 'betray') h += '<span class="stamp mini" aria-hidden="true">배신</span>';
     h += likeFloats(sc, npc) + '</div>';
     // 대화 상자
@@ -501,13 +448,13 @@
       c.choices.forEach(function (ch, i) {
         h += '<button class="choice" data-act="choose" data-i="' + i + '" data-fk="ch-' + i + '"><span class="n">' + (i + 1) + '.</span>' + esc(ch.label) + '</button>';
       });
-      return h + '</div>';
+      return h + '</div></div>';
     }
     h += '<div class="dlg-ctl"><span class="prog" aria-hidden="true">' + at + ' / ' + total + '</span>'
       + '<button class="link skip" data-act="skip" data-fk="skip">건너뛰기</button>'
       + '<button class="link adv" data-act="adv" data-fk="adv">' + (last ? '결과 보기' : '다음') + ' <span aria-hidden="true">▸</span></button></div></div>';
     if (sc.step === 'reply') h += '<p class="picked-mini">내 선택: ' + esc(c.choices[ui.choice].label) + '</p>';
-    return h;
+    return h + '</div>';
   }
   // 새 대사를 읽어 주는 곳(#vn-live, 화면을 다시 그려도 남는다)과 글자 나타내기
   let typer = null;
@@ -839,13 +786,6 @@
     if (!b || b.disabled) return;
     const act = b.getAttribute('data-act'), k = b.getAttribute('data-k');
     if (act === 'new') return startNew();
-    if (act === 'random-avatar') {
-      const pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
-      const next = {}; Object.keys(S.AVATAR_OPTS).forEach(function (k) { next[k] = pick(S.AVATAR_OPTS[k]); });
-      if (JSON.stringify(next) === JSON.stringify(ui.avatar)) next.hair = S.AVATAR_OPTS.hair[(S.AVATAR_OPTS.hair.indexOf(next.hair) + 1) % S.AVATAR_OPTS.hair.length];
-      ui.avatar = next;
-      return render();
-    }
     if (act === 'continue') {
       const s = S.loadGame();
       if (!s) return render();
@@ -921,6 +861,6 @@
     old.replaceWith(t.firstChild);
   }
   // 그림 점검용(순수 함수만 내보낸다)
-  window.PaengAvatar = { avatarSVG: avatarSVG, myPortrait: myPortrait };
+  window.PaengAvatar = { myPortrait: myPortrait };
   render();
 })();

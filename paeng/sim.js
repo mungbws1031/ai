@@ -119,19 +119,12 @@
   }
 
   const TRAITS = ['flatter', 'appeal', 'network', 'ally'];
-  // 내 아바타(사원증 사진): 고른 값만 저장한다. 표정·직급 장식은 화면(ui.js)이 상태에서 그때그때 정한다.
-  const AVATAR_OPTS = {
-    face: ['round', 'oval', 'long', 'square'],            // 얼굴형·피부 톤
-    hair: ['short', 'part', 'bob', 'long', 'perm', 'bald'],
-    glasses: ['none', 'round', 'square'],
-    outfit: ['navy', 'gray', 'beige', 'green', 'wine'],
-  };
-  const AVATAR_DEFAULT = { face: 'oval', hair: 'short', glasses: 'none', outfit: 'navy' };
-  // 아는 키·값만 남기고 빠지거나 틀린 값은 기본값으로 (던지지 않는다: 옛 저장·잘못된 입력도 게임은 계속된다)
+  // 내 아바타(사원증 사진): 일러스트 주인공 둘 중 하나(m1 남자 신입 · f1 여자 신입). 표정·직급 장식은 화면(ui.js)이 상태에서 정한다.
+  const AVATAR_HEROES = ['m1', 'f1'];
+  const AVATAR_DEFAULT = { hero: 'm1' };
+  // 모르는 값·옛 저장(얼굴·머리·안경·옷 조합)·없음은 기본 주인공으로 (던지지 않는다: 저장은 지우지 않는다)
   function normAvatar(a) {
-    const out = {};
-    for (const k of Object.keys(AVATAR_OPTS)) out[k] = a && typeof a === 'object' && AVATAR_OPTS[k].includes(a[k]) ? a[k] : AVATAR_DEFAULT[k];
-    return out;
+    return { hero: a && typeof a === 'object' && AVATAR_HEROES.includes(a.hero) ? a.hero : AVATAR_DEFAULT.hero };
   }
 
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -607,7 +600,7 @@
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, RIVAL_PERF, RIVAL_VIS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
     rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
     advance, beginWeek, finishWeek, riskView, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
-    CORE, NO_RECRUIT, AVATAR_OPTS, AVATAR_DEFAULT, normAvatar, power, recruitChance, betrayalCheck, absWeek };
+    CORE, NO_RECRUIT, AVATAR_HEROES, AVATAR_DEFAULT, normAvatar, power, recruitChance, betrayalCheck, absWeek };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
 })(typeof window !== 'undefined' ? window : this);
