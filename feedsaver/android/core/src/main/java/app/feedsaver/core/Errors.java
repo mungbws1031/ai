@@ -1,0 +1,20 @@
+package app.feedsaver.core;
+
+/** 사람이 읽을 오류 메시지. */
+public final class Errors {
+    private Errors() {}
+
+    public static final String NOT_LOGGED_IN =
+            "로그인이 필요해요. 피드세이버 앱을 열어 로그인해 주세요.";
+    public static final String NO_MEDIA =
+            "이 게시물에는 사진·영상이 없어요. (글만 있거나, 로그인해야 보이는 게시물일 수 있어요)";
+    public static final String UNSUPPORTED =
+            "인스타그램 게시물·릴스, 스레드 게시물 링크만 받을 수 있어요.";
+
+    public static String forHttp(int code) {
+        if (code == 401 || code == 403) return "로그인이 만료됐어요. 피드세이버 앱에서 다시 로그인해 주세요.";
+        if (code == 404) return "게시물을 찾을 수 없어요. 삭제됐거나 비공개일 수 있어요.";
+        if (code == 429) return "요청이 너무 많다고 막혔어요. 잠시(10분 이상) 뒤에 다시 해 주세요.";
+        return "서버 오류가 났어요 (HTTP " + code + "). 잠시 뒤 다시 해 주세요.";
+    }
+}

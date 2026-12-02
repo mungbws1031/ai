@@ -13,7 +13,9 @@
 | 인스타 게시물 `/p/…`, 릴스 `/reel/…`, 캐러셀 | ✅ gallery-dl |
 | 스레드 `threads.net` / `threads.com` (사진·영상·캐러셀) | ✅ 자체 파서 (`feedsaver/threads.py`) — 페이지 속 데이터에서 원본 주소 추출 (실제 페이지로 첫 확인 필요) |
 
-> 📱 **안드로이드 폰에서 PC 없이 돌리려면 → [`docs/ANDROID.md`](docs/ANDROID.md)**
+> 📱 **안드로이드 앱(추천)** — 공유 → 저장, PC·봇 필요 없음 → [`android/README.md`](android/README.md)
+>
+> 텔레그램 봇을 폰(Termux)에서 돌리는 방법 → [`docs/ANDROID.md`](docs/ANDROID.md)
 
 ## 설치 (PC 또는 맥, 처음 한 번)
 
