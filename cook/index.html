@@ -391,7 +391,7 @@
   .ready-lead{font-size:15px;color:var(--muted);margin:2px 0 10px}
   .ready-ing{font-size:14px;line-height:1.55;margin:10px 0;word-break:keep-all}
   .ready-ing b{display:block;margin-bottom:2px}
-  .ready-go{display:block;width:100%;min-height:60px;margin:14px 0 8px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-family:var(--body);font-size:18px;font-weight:800;cursor:pointer}
+  .ready-go{display:block;width:100%;min-height:60px;margin:14px 0 8px;border:0;border-radius:14px;background:var(--accent);color:#1a130c;font-family:var(--body);font-size:18px;font-weight:800;cursor:pointer}
   .ready-sub{display:flex;gap:8px}
   .ready-sub button{flex:1;min-height:48px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-family:var(--body);font-size:14px;font-weight:700;cursor:pointer}
   .today-none{font-size:13px;color:var(--muted);margin:0}
@@ -2330,7 +2330,7 @@ function renderCart(){
     return `<div class="cart-row" data-name="${na}"><div class="cr-top"><span class="cr-nm">${n}</span>${q?`<span class="cr-q">${esc(q)}</span>`:""}</div>`+
       (it.from&&it.from.length?`<div class="cr-from">${esc(it.from.join(" · "))}</div>`:"")+
       `<div class="cr-acts"><button class="cart-btn" data-act="home" data-name="${na}">□ 집에 있어요</button><button class="cart-btn primary" data-act="bought" data-name="${na}">✓ 샀어요</button><span class="cart-buy"><a href="${escAttr(buyUrl(it.name))}" data-buy="${na}" rel="noopener">구매 →</a></span></div></div>`;
-  }).join(""):`<div class="empty" style="padding:30px 20px">${home.length?"살 재료가 없어요 🎉":"장바구니가 비어 있어요.<br>맛·식단에서 재료를 담아보세요 🛒"}</div>`;
+  }).join(""):`<div class="empty" style="padding:30px 20px">${home.length?"살 재료가 없어요 🎉":"장바구니가 비어 있어요.<br>오늘·찾기·식단에서 재료를 담아보세요 🛒"}</div>`;
   const cookNames=[...new Set(loadCart().flatMap(it=>it.from||[]))].filter(n=>findDish(n));
   $("cartCook").innerHTML=cookNames.length?`<span>👩‍🍳 만드는 법</span>${cookNames.map(n=>`<button data-cook="${escAttr(n)}">${esc(n)}</button>`).join("")}`:"";
   $("cartHomeHdr").innerHTML=home.length?`<div class="savedhdr">🏠 집에 있음 <span>${home.length}</span></div>`:"";

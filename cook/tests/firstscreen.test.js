@@ -137,3 +137,15 @@ test("혼자를 고르면 1인분으로 열린다", () => withApp(async page => 
   assert.ok(t.includes("1인분"), t);
   assert.ok(!t.includes("👶"), t);
 }));
+
+test("같이 시작해요 버튼 글씨는 이걸로 할게요 버튼처럼 진한 색(대비 확보)", () => withApp(async page => {
+  await todayTo(page);
+  const [r, g] = await page.evaluate(() => [getComputedStyle(document.querySelector("#dishSheet .ready-go")).color, "rgb(26, 19, 12)"]);
+  assert.strictEqual(r, g);
+}));
+
+test("빈 장바구니 안내는 있는 탭 이름(오늘·찾기)을 쓴다", () => withApp(async page => {
+  await page.click('.nav button[data-view="cart"]');
+  const t = await page.innerText("#cartList");
+  assert.ok(t.includes("오늘·찾기") && !t.includes("맛·식단"), t);
+}));
