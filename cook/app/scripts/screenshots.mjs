@@ -37,18 +37,17 @@ const shot = async (name) => {
   console.log("saved", name);
 };
 
-// 1) 맛 고르기: 요즘 말하는 맛
-await page.click('.nav button[data-view="sense"]');
-await page.click(".scard:has-text('기름떡볶이맛')");
-await page.waitForTimeout(500);
-// 첫 화면 카드: 아이랑 · 30분 → 오늘의 추천 결과, 맨 위에서 찍는다
+// 1) 첫 화면(오늘): 아이랑 · 30분 → 오늘의 추천 결과, 맨 위에서 찍는다
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.click('#todayPick [data-today-who="kid"]');
 await page.click('#todayPick [data-today-time="30"]');
 await page.evaluate(() => window.scrollTo(0, 0));
 await shot("1-gamseong.png");
 
-// 2) 요리 고르기 시트
+// 2) 요리 고르기 시트: 찾기 탭 → 맛 카드
+await page.click('.nav button[data-view="find"]');
+await page.click(".scard:has-text('기름떡볶이맛')");
+await page.waitForTimeout(500);
 await page.click("text=살 재료 · 만드는 법");
 await page.click("#dishSheet .dish-opt >> nth=0");
 await page.click('#dishSheet [data-serv="2"]');
@@ -70,8 +69,9 @@ await page.waitForTimeout(3000); // 토스트가 사라질 때까지
 await page.evaluate(() => window.scrollTo(0, 0));
 await shot("3-cart.png");
 
-// 4) 계산 결과
-await page.click('.nav button[data-view="calc"]');
+// 4) 계산 결과 (더보기 › 맛 계산)
+await page.click('.nav button[data-view="more"]');
+await page.click('#view-more [data-go="calc"]');
 await page.click("#styleChips .chip:has-text('기름떡볶이')");
 await page.click("text=맛 계산하기");
 await page.waitForTimeout(3000); // 토스트가 사라질 때까지

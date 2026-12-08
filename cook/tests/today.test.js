@@ -115,15 +115,15 @@ test("처음부터: 첫 질문으로 돌아간다", () => withApp(async page => 
   assert.ok((await q(page)).includes("오늘 누구랑 먹어요?"));
 }));
 
-test("이걸로 할게요 → 혼자는 1인분, 가족은 4인분으로 만드는 법", () => withApp(async page => {
+test("이걸로 할게요 → 혼자는 1인분, 가족은 4인분으로 안심 화면", () => withApp(async page => {
   await answer(page, "solo", 0, 1);
   await page.click('#todayPick [data-today="go"]');
-  assert.ok((await page.innerText("#dishSheet")).includes(" · 1인분"));
+  assert.ok((await page.innerText("#dishSheet")).includes("(1인분)"));
   await page.click("#dishSheet .dish-close");
   await page.click('#todayPick [data-today="reset"]');
   await answer(page, "family", 0, 1);
   await page.click('#todayPick [data-today="go"]');
-  assert.ok((await page.innerText("#dishSheet")).includes(" · 4인분"));
+  assert.ok((await page.innerText("#dishSheet")).includes("(4인분)"));
 }));
 
 test("조건 완화: 맞는 요리가 없으면 시간 조건을 없애고 안내", () => withApp(async page => {

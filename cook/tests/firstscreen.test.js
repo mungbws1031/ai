@@ -86,3 +86,54 @@ test("찾기 화면에서 새로고침해도 오류 없이 찾기 화면과 목�
   assert.strictEqual(await page.locator("#view-find.active").count(), 1);
   assert.ok(await page.locator("#view-find .df-kid").count() >= 1);
 }));
+
+/* ── 안심 화면 ── */
+async function todayTo(page, who = "kid") {
+  await page.click(`#todayPick [data-today-who="${who}"]`);
+  await page.click(`#todayPick [data-today-time="${who === "solo" ? 15 : 30}"]`);
+  if (who !== "kid") await page.click('#todayPick [data-today-spicy="0"]');
+  await page.click('#todayPick [data-today="go"]');
+}
+
+test("이걸로 할게요 → 안심 화면", () => withApp(async page => {
+  await todayTo(page);
+  assert.ok(await page.isVisible("#dishSheet .dishsheet.ready"));
+  const t = await page.innerText("#dishSheet");
+  for (const w of ["오늘 이거 같이 만들어요", "만 있으면 돼요", "재료", "2인분", "👶", "같이 시작해요", "만드는 법 먼저 볼래요", "재료 담기"]) assert.ok(t.includes(w), w + "\n" + t);
+  assert.strictEqual(await page.locator("#dishSheet .howto-steps").count(), 0);
+}));
+
+test("같이 시작해요 → 준비 체크", () => withApp(async page => {
+  await todayTo(page);
+  await page.click("#dishSheet .ready-go");
+  assert.ok((await page.innerText("#dishSheet")).includes("불 켜기 전에"));
+}));
+
+test("요리 모드의 ← 만드는 법은 같은 인분의 만드는 법을 연다", () => withApp(async page => {
+  await todayTo(page);
+  await page.click("#dishSheet .ready-go");
+  await page.click('#dishSheet [data-ck="exit"]');
+  assert.strictEqual(await page.locator("#dishSheet .howto-steps").count(), 1);
+  assert.strictEqual((await page.innerText("#dishSheet .dish-serv .chip.on")).trim(), "2");
+}));
+
+test("만드는 법 먼저 볼래요 → 만드는 법 시트", () => withApp(async page => {
+  await todayTo(page);
+  await page.click("#dishSheet .ready-how");
+  assert.strictEqual(await page.locator("#dishSheet .howto-steps").count(), 1);
+}));
+
+test("안심 화면에서 뒤로가기 → 시트만 닫히고 첫 화면에 남는다", () => withApp(async page => {
+  await todayTo(page);
+  await page.goBack();
+  await page.waitForTimeout(100);
+  assert.strictEqual(await page.locator("#dishSheet.show").count(), 0);
+  assert.strictEqual(await page.locator("#view-sense.active").count(), 1);
+}));
+
+test("혼자를 고르면 1인분으로 열린다", () => withApp(async page => {
+  await todayTo(page, "solo");
+  const t = await page.innerText("#dishSheet");
+  assert.ok(t.includes("1인분"), t);
+  assert.ok(!t.includes("👶"), t);
+}));
