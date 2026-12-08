@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
-const { openApp } = require("./helpers");
+const { openApp, toFind } = require("./helpers");
 
 async function withApp(fn) {
   const { browser, page } = await openApp({ device: "Pixel 7" });
@@ -21,6 +21,7 @@ test("맛 카드의 모든 요리에 조리 순서가 3단계 이상 있다", ()
 }));
 
 test("요리 고르기 → 만드는 법: 재료 양과 순서가 보이고, 인분이 반영된다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-opt >> nth=0");
@@ -45,6 +46,7 @@ test("레시피에 연결된 요리(떡볶이)도 만드는 법이 나온다", (
 }));
 
 test("장바구니에서 담은 요리의 만드는 법을 다시 열 수 있고, 담을 때 고른 인분을 기억한다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-opt >> nth=0");
@@ -70,6 +72,7 @@ test("단계 문장에서 타이머 시간을 읽는다", () => withApp(async pa
 }));
 
 test("만드는 법 재료에 저울 없이 쓸 숟가락 양이 함께 나온다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-how");
@@ -84,6 +87,7 @@ async function passPrep(page) {
 }
 
 test("요리 모드: 한 단계씩 넘기고, 타이머가 끝나면 알리고, 마지막에 맛보기 처방이 나온다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-how");
@@ -113,6 +117,7 @@ test("요리 모드: 한 단계씩 넘기고, 타이머가 끝나면 알리고, 
 }));
 
 test("요리 모드에서 '← 만드는 법'으로 돌아가고, 장바구니에서 연 요리도 요리 모드가 된다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-how");
@@ -143,6 +148,7 @@ test("요리 레시피 카드에서도 요리 모드를 시작할 수 있다", (
 test("양념 섞는 단계는 식용유를 빼라고 하고, 요리 모드에서 양념 양을 바로 보여 준다", () => withApp(async page => {
   const st = await page.evaluate(() => dishSteps(findDish("기름떡볶이").dish).steps[1]);
   assert.ok(st.includes("식용유는 빼고"), st);
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-how");

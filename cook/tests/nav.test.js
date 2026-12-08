@@ -17,18 +17,18 @@ const isActive = (page, id) => page.evaluate(i => document.getElementById("view-
 
 test("탭은 4개이고 순서·문구가 맞다", () => withApp({}, async page => {
   const t = await page.$$eval(".nav button", bs => bs.map(b => b.innerText.replace(/\s+/g, "")));
-  assert.deepStrictEqual(t, ["🍽️맛고르기", "🛒장바구니", "🧮계산", "☰더보기"]);
+  assert.deepStrictEqual(t, ["🍳오늘", "🔍찾기", "🛒장바구니", "☰더보기"]);
   const v = await page.$$eval(".nav button", bs => bs.map(b => b.dataset.view));
-  assert.deepStrictEqual(v, ["sense", "cart", "calc", "more"]);
+  assert.deepStrictEqual(v, ["sense", "find", "cart", "more"]);
 }));
 
-test("첫 화면은 맛 고르기", () => withApp({}, async page => {
+test("첫 화면은 오늘", () => withApp({}, async page => {
   assert.ok(await isActive(page, "sense"));
   assert.deepStrictEqual(await onTab(page), ["sense"]);
 }));
 
-test("더보기 7항목이 각 화면으로 간다", () => withApp({}, async page => {
-  const ids = ["recipe", "sauce", "meal", "fridge", "fix", "saved", "explore"];
+test("더보기 8항목이 각 화면으로 간다", () => withApp({}, async page => {
+  const ids = ["calc", "recipe", "sauce", "meal", "fridge", "fix", "saved", "explore"];
   assert.deepStrictEqual(await page.evaluate(() => MORE_VIEWS), ids);
   await page.click('.nav button[data-view="more"]');
   assert.deepStrictEqual(await page.$$eval("#view-more [data-go]", bs => bs.map(b => b.dataset.go)), ids);
@@ -46,7 +46,7 @@ test("더보기 7항목이 각 화면으로 간다", () => withApp({}, async pag
 }));
 
 test("더보기 밖 화면에서는 ← 더보기 줄이 없다", () => withApp({}, async page => {
-  for (const v of ["sense", "cart", "calc", "more"]) {
+  for (const v of ["sense", "find", "cart", "more"]) {
     await page.click(`.nav button[data-view="${v}"]`);
     assert.strictEqual(await page.locator("#moreBack").isVisible(), false, v);
   }
@@ -60,6 +60,7 @@ test("goSauce 뒤 더보기 탭 강조", () => withApp({}, async page => {
 
 test("빈 장바구니 배지 숨김 / 담으면 숫자", () => withApp({}, async page => {
   assert.strictEqual(await page.locator("#cartCount").isVisible(), false);
+  await page.click('.nav button[data-view="find"]');
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-opt >> nth=0");
@@ -76,7 +77,7 @@ test("360px 가로 스크롤 없음", async () => {
   const { browser, page } = await openApp();
   try {
     await page.setViewportSize({ width: 360, height: 740 });
-    for (const v of ["sense", "cart", "calc", "more"]) {
+    for (const v of ["sense", "find", "cart", "more"]) {
       await page.click(`.nav button[data-view="${v}"]`);
       const r = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       assert.ok(r[0] <= r[1], v + JSON.stringify(r));
@@ -115,7 +116,7 @@ test("← 더보기 버튼은 히스토리를 되감고, 이어서 뒤로가기�
 
 test("탭 이동은 히스토리를 쌓지 않는다", () => withApp({}, async page => {
   const before = await page.evaluate(() => history.length);
-  for (const v of ["cart", "calc", "sense", "more", "cart", "calc"]) await page.click(`.nav button[data-view="${v}"]`);
+  for (const v of ["cart", "find", "sense", "more", "cart", "find"]) await page.click(`.nav button[data-view="${v}"]`);
   assert.strictEqual(await page.evaluate(() => history.length), before);
 }));
 
@@ -141,8 +142,9 @@ test("앱 안 문구에 없어진 탭 이름이 없다", () => withApp({}, async
   assert.ok((await page.innerText("#view-saved")).includes("더보기 › 요리 레시피"));
 }));
 
-test("맛 고르기 화면 제목", () => withApp({}, async page => {
-  assert.strictEqual((await page.innerText("#view-sense .hd .name")).trim(), "맛 고르기");
+test("오늘·찾기 화면 제목", () => withApp({}, async page => {
+  assert.strictEqual((await page.innerText("#view-sense .hd .name")).trim(), "오늘 뭐 먹을까요?");
+  assert.strictEqual((await page.innerText("#view-find .hd .name")).trim(), "요리 찾기");
 }));
 
 test("배지는 살 것 개수, 집에 있는 건 제외, aria-label 동기화", () => withApp({}, async page => {

@@ -52,4 +52,9 @@ async function engineSnapshot(page) {
   });
 }
 
-module.exports = { openApp, engineSnapshot, APP_URL, pageUrl, loadPlaywright };
+/* 검색창·맛 카드는 찾기 화면에 있다. 이미 찾기 화면이면 아무것도 하지 않는다 */
+async function toFind(page) {
+  if (!(await page.locator("#view-find.active").count())) await page.click('.nav button[data-view="find"]');
+}
+
+module.exports = { openApp, engineSnapshot, APP_URL, pageUrl, loadPlaywright, toFind };

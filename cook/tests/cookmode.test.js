@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { openApp, loadPlaywright } = require("./helpers");
+const { openApp, loadPlaywright, toFind } = require("./helpers");
 
 async function withApp(fn, opts = {}) {
   const { browser, page } = await openApp({ device: "Pixel 7", ...opts });
@@ -13,6 +13,7 @@ async function withApp(fn, opts = {}) {
 }
 
 async function startCook(page, name) {
+  await toFind(page);
   await page.fill("#dishSearch", name);
   await page.click(`#dishResults [data-dish="${name}"]`);
   await page.click("#dishSheet .dish-cook");
@@ -54,6 +55,7 @@ test("dishes.js 를 못 불러와도 오류 없이 찾기·만드는 법이 된�
     await page.goto(pathToFileURL(path.join(dir, "index.html")).href);
     assert.strictEqual(await page.evaluate(() => typeof HOME_DISHES), "undefined");
     assert.ok(await page.isVisible("#todayPick"));
+    await toFind(page);
     await page.fill("#dishSearch", "기름떡볶이");
     await page.click('#dishResults [data-dish="기름떡볶이"]');
     assert.ok((await page.innerText("#dishSheet")).includes("기름떡볶이 · 2인분"));
@@ -105,11 +107,13 @@ test("😋 잘 먹었어요를 누른 즉시 (검색어를 지우지 않아도) 
   await toDone(page, "된장찌개");
   await page.evaluate(() => { $("dishSearch").value = ""; });
   await page.click('#dishSheet [data-kid="good"]');
+  await toFind(page);
   assert.ok((await page.innerText("#dishResults")).includes("🏆 우리 집 성공 요리"));
 }));
 
 /* 6. 망가진 아이 반응 기록이 있어도 시작할 때 멈추지 않는다 */
 test("cj_kid_log 가 망가져 있어도 오류 없이 시작하고, 숫자 문자열은 숫자로 바꾼다", () => withApp(async page => {
+  await toFind(page);
   const t = await page.innerText("#dishResults");
   assert.ok(!t.includes("처음이라면"), t);
   assert.ok(t.includes("🏆 우리 집 성공 요리") && t.includes("김치볶음밥") && t.includes("잘 먹은 2번"), t);
@@ -153,19 +157,21 @@ test("개·대·모·마리·장·공기·봉은 0.5 단위, 아주 적으면 '�
 
 /* 10. 빈 검색 화면에는 추천 목록이 없다 (추천은 '오늘 뭐 먹을까요?' 카드가 맡는다) */
 test("빈 검색에는 '처음이라면' 목록 없이 👶 버튼만 있다", () => withApp(async page => {
+  await toFind(page);
   assert.strictEqual(await page.locator("#dishResults .df-item").count(), 0);
   assert.ok(await page.isVisible("#dishResults .df-kid"));
 }));
 
 /* 11. 뒤로가기는 열린 시트만 닫는다 */
-test("만드는 법이 열려 있을 때 뒤로가기 → 시트만 닫히고 맛 고르기 화면에 남는다", () => withApp(async page => {
+test("만드는 법이 열려 있을 때 뒤로가기 → 시트만 닫히고 찾기 화면에 남는다", () => withApp(async page => {
+  await toFind(page);
   await page.fill("#dishSearch", "된장찌개");
   await page.click('#dishResults [data-dish="된장찌개"]');
   assert.strictEqual(await page.locator("#dishSheet.show").count(), 1);
   await page.goBack();
   await page.waitForTimeout(100);
   assert.strictEqual(await page.locator("#dishSheet.show").count(), 0);
-  assert.ok(await page.evaluate(() => $("view-sense").classList.contains("active")));
+  assert.ok(await page.evaluate(() => $("view-find").classList.contains("active")));
   assert.ok(page.url().endsWith("index.html"));
 }));
 
@@ -176,23 +182,25 @@ test("요리 모드에서 뒤로가기 → 요리 모드가 끝나고 시트가 
   await page.waitForTimeout(100);
   assert.strictEqual(await page.locator("#dishSheet.show").count(), 0);
   assert.strictEqual(await page.evaluate(() => _cook), null);
-  assert.ok(await page.evaluate(() => $("view-sense").classList.contains("active")));
+  assert.ok(await page.evaluate(() => $("view-find").classList.contains("active")));
 }));
 
 test("버튼으로 닫으면 시트 기록만 되감고 화면은 그대로 (히스토리가 쌓이지 않는다)", () => withApp(async page => {
   const before = await page.evaluate(() => history.length);
+  await toFind(page);
   await page.fill("#dishSearch", "된장찌개");
   await page.click('#dishResults [data-dish="된장찌개"]');
   await page.click("#dishSheet .dish-close");
   await page.waitForTimeout(150);
-  assert.ok(await page.evaluate(() => $("view-sense").classList.contains("active")));
+  assert.ok(await page.evaluate(() => $("view-find").classList.contains("active")));
   assert.strictEqual(await page.inputValue("#dishSearch"), "된장찌개");
   assert.ok(!(await page.evaluate(() => history.state && history.state.sheet)));
   // 다시 열고 닫아도 같은 자리
+  await toFind(page);
   await page.click('#dishResults [data-dish="된장찌개"]');
   await page.click("#dishSheet .dish-close");
   await page.waitForTimeout(150);
-  assert.ok(await page.evaluate(() => $("view-sense").classList.contains("active")));
+  assert.ok(await page.evaluate(() => $("view-find").classList.contains("active")));
   assert.ok(await page.evaluate(() => history.length) <= before + 1);
 }));
 

@@ -25,10 +25,11 @@ test("dishMinutes: 분·시간·별도", () => withApp(async page => {
 }));
 
 test("첫 화면 맨 위에 카드와 첫 질문, '처음이라면' 목록은 없다", () => withApp(async page => {
-  const [ty, sy] = await page.evaluate(() => [$("todayPick").getBoundingClientRect().top, $("dishSearch").getBoundingClientRect().top]);
-  assert.ok(ty < sy, ty + " " + sy);
+  const [ty, fy] = await page.evaluate(() => [$("todayPick").getBoundingClientRect().top, document.querySelector("#view-sense>.today-find").getBoundingClientRect().top]);
+  assert.ok(ty < fy, ty + " " + fy);
+  assert.strictEqual((await page.innerText("#view-sense .hd .name")).trim(), "오늘 뭐 먹을까요?");
   const t = await q(page);
-  assert.ok(t.includes("오늘 뭐 먹을까요?") && t.includes("오늘 누구랑 먹어요?"), t);
+  assert.ok(t.includes("오늘 누구랑 먹어요?"), t);
   for (const l of ["👶 아이랑", "🙋 혼자", "👨‍👩‍👧 가족 다"]) assert.ok(t.includes(l), t);
   assert.ok(!(await page.innerText("#view-sense")).includes("처음이라면"));
 }));
@@ -164,7 +165,7 @@ test("dishes.js 없어도 카드가 오류 없이 안내를 보여 준다", asyn
     page.on("pageerror", e => errors.push(String(e)));
     await page.goto(pathToFileURL(path.join(dir, "index.html")).href);
     const t = await page.innerText("#todayPick");
-    assert.ok(t.includes("오늘 뭐 먹을까요?") && t.includes("찾기"), t);
+    assert.ok(t.includes("찾기") && !t.includes("아래"), t);
     assert.deepStrictEqual(errors, []);
   } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

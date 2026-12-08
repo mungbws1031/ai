@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
-const { openApp } = require("./helpers");
+const { openApp, toFind } = require("./helpers");
 
 const DEVICE = "Pixel 7";
 async function withApp(opts, fn) {
@@ -16,6 +16,7 @@ async function goMore(page, viewId) {
 
 async function addOilTteokbokki(page) {
   await page.click('.nav button[data-view="sense"]');
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-opt >> nth=0");
@@ -69,8 +70,9 @@ test("식단 탭 담기 버튼", () => withApp({ storage: { et_meal_plan: JSON.s
   assert.ok((await page.innerText("#cartList")).includes("김밥김"));
 }));
 
-test("계산 탭에도 담기 버튼이 있다", () => withApp({}, async page => {
-  await page.click('.nav button[data-view="calc"]');
+test("계산 화면에도 담기 버튼이 있다", () => withApp({}, async page => {
+  await page.click('.nav button[data-view="more"]');
+  await page.click('#view-more [data-go="calc"]');
   await page.click("#styleChips .chip:has-text('기름떡볶이')");
   await page.click("#styleCartBtn");
   assert.ok(await page.isVisible("#dishSheet"));
