@@ -235,3 +235,48 @@
   - 손질 단계에 할 말이 없으면 `null`로 둔다.
 - [ ] **Step 4: Run** `node --test cook/tests/*.test.js`. Expected: 전부 PASS.
 - [ ] **Step 5: Commit**: `전자혀(cook): 대표 요리 20개 단계별 왜·확인 신호`
+
+### Task 5: 동작 안내 — 움직이는 그림·빠르기·따라 하기 세기 (설계 '추가 2026-12-09')
+
+**Files:**
+- Modify: `cook/index.html`
+  - `MOVES`, `stepMove(text)`, 단계 카드의 `.cook-move`
+  - `[data-ck="move"]` 처리, CSS 애니메이션
+- Test: `cook/tests/senses.test.js`
+
+**Interfaces:**
+- Produces:
+  - `MOVES: {flip|whisk|shake|knead|mix|stir|toss: {icon,label,tempo,period(ms),sec(기본 초|0),once?}}`
+  - `stepMove(text): id|null`
+  - `koCount(n): string`: 1→"한 번" … 10→"열 번", 11→"11번"
+
+- [ ] **Step 1: Write the failing tests**
+  - `stepMove`
+    - "젓가락으로 휘저어 몽글몽글"→whisk
+    - "계란을 풀어 둬요"→whisk
+    - "된장을 풀어 넣어요"→null
+    - "뒤집개로 뒤집어"→flip
+    - "체에 담아 가볍게 흔들어"→shake
+    - "조물조물 무쳐요"→knead
+    - "양념에 버무려요"→mix
+    - "저으며 졸여요"→stir
+    - "중불에서 볶아요"→toss
+    - "감자를 썰어요"→null
+  - `koCount`: 1→"한 번", 3→"세 번", 10→"열 번", 11→"11번"
+  - `동작 칸: 그림·빠르기·따라 하기`
+    - 볶는 단계에 `.cook-move svg`가 있고, 글에 `볶기`와 `2초마다`가 있다.
+  - `따라 하기는 주기마다 센다` (clock)
+    - 시간 없는 섞기 단계(가짜 dish 주입 또는 `findDish` 대상 선택)에서 `[data-ck="move"]` 클릭
+    - `runFor(3100)` → `.move-count` 글이 `세 번`이고 남은 시간 `0:17`
+    - `runFor(20000)` → 글에 `다 했어요`
+  - `시간이 있는 볶기 단계에서 따라 하기를 누르면 단계 타이머도 돈다`
+    - `.cook-timer` 글에 `남음`
+  - `움직임 줄이기면 그림 애니메이션이 꺼진다`
+    - `emulateMedia({reducedMotion:"reduce"})` → `.cook-move svg *`의 computed `animation-name`이 모두 `none`
+- [ ] **Step 2: Run** → 새 테스트 FAIL
+- [ ] **Step 3: Implement**
+  - 값은 설계 표 그대로 쓴다.
+  - 세기 간격은 `period`로 잡는다. 남은 시간은 Task 2처럼 끝나는 시각 기준으로 계산한다.
+  - 단계를 옮기거나 요리 모드를 끝내면 세기를 멈춘다.
+- [ ] **Step 4: Run** `node --test cook/tests/*.test.js` → 전부 PASS
+- [ ] **Step 5: Commit**: `전자혀(cook): 젓기·섞기·뒤집기 동작 그림·빠르기·따라 하기 세기`
