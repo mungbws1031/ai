@@ -394,6 +394,15 @@
   .ready-go{display:block;width:100%;min-height:60px;margin:14px 0 8px;border:0;border-radius:14px;background:var(--accent);color:#1a130c;font-family:var(--body);font-size:18px;font-weight:800;cursor:pointer}
   .ready-sub{display:flex;gap:8px}
   .ready-sub button{flex:1;min-height:48px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-family:var(--body);font-size:14px;font-weight:700;cursor:pointer}
+  .cook-fire{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:6px 0 2px;font-size:15px}
+  .cook-fire b{font-size:20px;font-weight:800}
+  .cook-fire span{color:var(--muted)}
+  .cook-why{margin:4px 0 10px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--surface)}
+  .cook-why summary{font-weight:800;cursor:pointer;min-height:32px;display:flex;align-items:center}
+  .cook-why p{margin:6px 0 2px;font-size:15px;line-height:1.55;word-break:keep-all}
+  .cook-why .cook-sig{color:var(--muted)}
+  .fire-guide{margin:10px 0;font-size:14px;line-height:1.7}
+  .fire-guide p{margin:4px 0 0;color:var(--muted);font-size:13px}
   .today-none{font-size:13px;color:var(--muted);margin:0}
   .dish-find{padding:12px 16px 4px}
   .dish-find input{width:100%;box-sizing:border-box;font-family:var(--body);font-size:15px;padding:13px 14px;border:1.5px solid var(--accent);border-radius:14px;background:#fff;color:var(--text)}
@@ -2389,7 +2398,7 @@ function howToHtml(styleId,dish,serv){
   const meta=h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div>`+(h.kidTip?`<div class="howto-kid"><b>👶 아이랑 먹는다면</b>${esc(h.kidTip)}</div>`:""):"";
   return `<h3>${esc(dish.emoji||"")} ${esc(dish.name)} · ${serv}인분</h3>`+meta+
     `<div class="howto-sec">재료 <small>(저울이 없으면 숟가락 양을 보세요)</small></div><ul class="howto-ing">${lines.map(l=>`<li><span>${esc(l.name)}</span><b>${l.spoon&&l.spoon!=="약간"?`${esc(l.spoon)} <small>${esc(l.qty)}</small>`:l.spoon==="약간"?`약간 <small>${esc(l.qty)}</small>`:esc(l.qty)}</b></li>`).join("")}</ul>`+
-    `<div class="howto-sec">만드는 법</div><ol class="howto-steps">${st.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`+
+    `<div class="howto-sec">만드는 법</div><ol class="howto-steps">${st.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`+fireGuideHtml()+
     `<p class="howto-tip">💡 ${esc(st.tip||"양념은 80%만 먼저 넣고, 맛을 보며 조금씩 더하세요.")}</p>`;
 }
 /* 장바구니에서 바로 '만드는 법' 열기 */
@@ -2565,6 +2574,28 @@ function stepTimerSec(t){
   const m=t.match(/(\d+)(?:~\d+)?\s*분/); if(m) return +m[1]*60;
   const s=t.match(/(\d+)\s*초/); return s?+s[1]:0;
 }
+/* 불 세기: 단계 문장에서 처음 나온 불 → 배지·냄비 상태·공통 '왜' */
+const FIRE={
+  high:{emoji:"🔥",label:"강불",pot:"큰 기포가 팔팔, 김이 확",why:"강불이면 물이 빨리 날아가고 겉면이 지져져서 향과 색이 나요."},
+  mid:{emoji:"🍳",label:"중불",pot:"가장자리만 보글보글",why:"중불이면 열이 고르게 퍼져 속까지 익고 양념이 배어들어요."},
+  low:{emoji:"🕯️",label:"약불",pot:"기포가 아주 작고 잔잔",why:"약불이면 타지 않게 천천히 익히고, 향이 기름에 녹아들어요."}
+};
+const FIRE_RE={high:/센\s?불|강불|강한\s?불/,mid:/중약불|중불|중간\s?불/,low:/약불|약한\s?불/};
+function stepFire(t){
+  let best=null,bp=1e9; t=String(t||"");
+  for(const k in FIRE_RE){ const p=t.search(FIRE_RE[k]); if(p>=0&&p<bp){ bp=p; best=k; } }
+  return best;
+}
+/* 단계의 '왜': 요리 사전에 직접 쓴 글이 먼저, 없으면 불 세기 공통 설명 */
+function stepWhy(dish,i){
+  const w=dish&&dish.home&&dish.home.why&&dish.home.why[i];
+  if(w&&w.w) return {w:w.w,sig:w.sig||""};
+  const steps=dishSteps(dish).steps, f=stepFire(steps[i]);
+  return f?{w:FIRE[f].why,sig:""}:null;
+}
+function fireGuideHtml(){
+  return `<div class="fire-guide"><div class="howto-sec">불 세기 감각</div>${["high","mid","low"].map(k=>`<div><b>${FIRE[k].emoji} ${FIRE[k].label}</b> ${FIRE[k].pot}</div>`).join("")}<p>인덕션은 불을 줄여도 바로 식지 않아요. 줄이고 30초 뒤에 판단해요.</p></div>`;
+}
 function fmtClock(sec){ return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0"); }
 function cookBeep(){
   try{ navigator.vibrate&&navigator.vibrate([300,150,300,150,300]); }catch(e){}
@@ -2627,6 +2658,10 @@ function startCookMode(styleId,dish,serv,onBack){
     if(homeSeas.length){ const l=homeSeas.filter((x,k)=>seasAt[k]===i).map(x=>({name:x.n,qty:x.q})); return l.length?seasBox(l):""; }
     return seas.length&&i===firstSeas?seasBox(seas.map(l=>({name:l.name,qty:l.spoon==="약간"?"약간":l.spoon}))):"";
   };
+  const firstWhy=steps.findIndex((_,k)=>stepWhy(dish,k));
+  const fireHtml=t=>{ const f=stepFire(t); return f?`<div class="cook-fire"><b>${FIRE[f].emoji} ${FIRE[f].label}</b> <span>냄비: ${esc(FIRE[f].pot)}</span></div>`:""; };
+  const whyHtml=i=>{ const w=stepWhy(dish,i); if(!w) return "";
+    return `<details class="cook-why"${i===firstWhy?" open":""}><summary>💡 왜 이렇게 하나요?</summary><p>${esc(w.w)}</p>${w.sig?`<p class="cook-sig">👀 ${esc(w.sig)}</p>`:""}</details>`; };
   const draw=()=>{
     const c=_cook; if(!c) return;
     if(c.i<0){
@@ -2650,7 +2685,7 @@ function startCookMode(styleId,dish,serv,onBack){
     sh.innerHTML=`<div class="dishsheet cookmode" role="dialog" aria-label="요리 모드"><button class="dish-back" data-ck="exit">← 만드는 법</button>`+
       `<div class="cook-prog">${esc(dish.emoji||"")} ${esc(dish.name)} · <b>${c.i+1}</b> / ${steps.length} 단계</div>`+
       `<div class="cook-bar"><i style="width:${Math.round((c.i+1)/steps.length*100)}%"></i></div>`+
-      `<p class="cook-step">${esc(t)}</p>`+seasHtml(c.i)+
+      fireHtml(t)+`<p class="cook-step">${esc(t)}</p>`+whyHtml(c.i)+seasHtml(c.i)+
       (sec?`<button class="cook-timer${c.tid?" on":""}" data-ck="timer">${c.tid?`⏸ ${fmtClock(c.left)} 남음`:c.left>0&&c.left<sec?`▶ 이어서 (${fmtClock(c.left)})`:`⏱ ${fmtClock(sec)} 타이머 시작`}</button>`:"")+
       `<div class="cook-nav"><button data-ck="prev">${c.i?"◀ 이전":"◀ 준비"}</button><button class="primary" data-ck="next">${c.i===steps.length-1?"다 했어요! 맛보기 ▶":"다음 ▶"}</button></div></div>`;
   };
