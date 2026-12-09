@@ -179,4 +179,64 @@ test("개인정보처리방침에 계량 도구 저장이 적혀 있고 캐시�
   assert.ok(fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").includes("jeonjahyeo-v21"));
 });
 
+/* ── Task 5: 동작 안내 ── */
+test("stepMove: 문장에서 처음 나온 동작", () => withApp(async page => {
+  const r = await page.evaluate(() => ["젓가락으로 휘저어 몽글몽글", "계란을 풀어 둬요", "된장을 풀어 넣어요", "뒤집개로 뒤집어", "체에 담아 가볍게 흔들어", "조물조물 무쳐요", "양념에 버무려요", "저으며 졸여요", "중불에서 볶아요", "감자를 썰어요", "애호박과 새우젓을 넣고 볶아요", "젓지 말고 30초 기다려요"].map(stepMove));
+  assert.deepStrictEqual(r, ["whisk", "whisk", null, "flip", "shake", "knead", "mix", "stir", "toss", null, "toss", null]);
+}));
+
+test("koCount: 열 번까지 우리말, 그다음은 숫자", () => withApp(async page => {
+  assert.deepStrictEqual(await page.evaluate(() => [1, 3, 10, 11].map(koCount)), ["한 번", "세 번", "열 번", "11번"]);
+}));
+
+test("동작 칸: 그림·빠르기·따라 하기", () => withApp(async page => {
+  await openCook(page, "돼지고기 숙주볶음");
+  await toStep(page, 3);
+  const mv = page.locator("#dishSheet .cook-move");
+  assert.strictEqual(await mv.locator("svg").count(), 1);
+  const txt = await mv.textContent();
+  assert.ok(txt.includes("볶기") && txt.includes("2초마다"), txt);
+  assert.strictEqual(await mv.locator('[data-ck="move"]').count(), 1);
+  assert.deepStrictEqual(page.__errors, []);
+}));
+
+test("따라 하기는 주기마다 세고, 기본 시간이 끝나면 알린다", () => withClock(async page => {
+  await openCook(page, "주먹밥");
+  await toStep(page, 2); // 고루 섞어요(시간 없음) → 섞기 20초
+  await page.click('#dishSheet [data-ck="move"]');
+  await page.clock.runFor(3100);
+  assert.strictEqual((await page.locator("#dishSheet .move-count").textContent()).trim(), "세 번");
+  assert.ok((await page.locator("#dishSheet .cook-move").textContent()).includes("0:17"));
+  await page.clock.runFor(20000);
+  assert.ok((await page.locator("#dishSheet .cook-move").textContent()).includes("다 했어요"));
+}));
+
+test("뒤집기는 하나, 둘, 셋 다음에 뒤집어요", () => withClock(async page => {
+  await openCook(page, "두부부침");
+  await toStep(page, 3); // 뒤집어 3~4분
+  await page.click('#dishSheet [data-ck="move"]');
+  await page.clock.runFor(1100);
+  assert.strictEqual((await page.locator("#dishSheet .move-count").textContent()).trim(), "둘");
+  await page.clock.runFor(2000);
+  assert.ok((await page.locator("#dishSheet .move-count").textContent()).includes("뒤집어요"));
+}));
+
+test("시간이 있는 볶기 단계에서 따라 하기를 누르면 단계 타이머도 돈다", () => withClock(async page => {
+  await openCook(page, "돼지고기 숙주볶음");
+  await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="move"]');
+  await page.clock.runFor(4100);
+  assert.ok((await page.locator("#dishSheet .cook-timer").textContent()).includes("남음"));
+  assert.strictEqual((await page.locator("#dishSheet .move-count").textContent()).trim(), "두 번");
+  await page.click('#dishSheet [data-ck="next"]');
+  assert.strictEqual(await page.evaluate(() => _cook.mv), null);
+}));
+
+test("움직임 줄이기면 그림 애니메이션이 꺼진다", () => withClock(async page => {
+  await openCook(page, "돼지고기 숙주볶음");
+  await toStep(page, 3);
+  const names = await page.evaluate(() => [...document.querySelectorAll("#dishSheet .cook-move svg *")].map(e => getComputedStyle(e).animationName));
+  assert.ok(names.length > 0 && names.every(n => n === "none"), names.join());
+}, { reducedMotion: "reduce" }));
+
 module.exports = { withApp, withClock, openCook, toStep };
