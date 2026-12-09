@@ -412,6 +412,9 @@
   .cookmode.cook-over2{box-shadow:inset 0 0 0 4px #d6392f}
   @keyframes cookFlash{50%{box-shadow:inset 0 0 0 6px var(--accent)}}
   @media (prefers-reduced-motion: reduce){.cookmode.cook-over{animation:none}}
+  .measure-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+  .measure-tools .chip{min-height:40px}
+  .measure-note{font-size:12px;color:var(--muted);margin:4px 0 8px}
   .today-none{font-size:13px;color:var(--muted);margin:0}
   .dish-find{padding:12px 16px 4px}
   .dish-find input{width:100%;box-sizing:border-box;font-family:var(--body);font-size:15px;padding:13px 14px;border:1.5px solid var(--accent);border-radius:14px;background:#fff;color:var(--text)}
@@ -2401,12 +2404,59 @@ function dishSteps(dish){
   const r=dish.recipe&&RECIPES.find(x=>x.name===dish.recipe);
   return r?{steps:r.steps||[],tip:r.tip||""}:{steps:[],tip:""};
 }
+/* ── 내 계량 도구: 큰술·작은술·컵·ml 양을 집에 있는 도구로 바꿔 보여 준다 (1컵=200ml, 뚜껑 7ml, 종이컵 180ml) ── */
+const MEASURE_KEY="cj_measure_tool", MEASURE_TOOLS=[["spoon","🥄 밥숟가락"],["cap","🧴 생수 뚜껑"],["cup","🥤 종이컵"],["size","🧊 크기 비유"]];
+const UNIT_ML={"큰술":15,"작은술":5,"컵":200,"ml":1};
+let _measureTool=null;
+function loadMeasureTool(){ if(_measureTool) return _measureTool; let t="spoon"; try{ const v=localStorage.getItem(MEASURE_KEY); if(MEASURE_TOOLS.some(x=>x[0]===v)) t=v; }catch(e){} return t; }
+function saveMeasureTool(t){ _measureTool=t; try{ localStorage.setItem(MEASURE_KEY,t); }catch(e){} }
+function qtyMl(q){
+  const parts=String(q||"").trim().split(/\s+/); let ml=0;
+  for(const x of parts){ const m=x.match(/^([\d.]+)(큰술|작은술|컵|ml)$/); if(!m) return null; ml+=+m[1]*UNIT_ML[m[2]]; }
+  return ml>0?Math.round(ml*10)/10:null;
+}
+function cupText(ml){
+  if(ml<60) return `종이컵 바닥 ${(ml/22).toFixed(1)}cm`;
+  const q=ml/180, k=Math.floor(q), F=[[0,""],[1/4,"1/4"],[1/3,"1/3"],[1/2,"1/2"],[2/3,"2/3"],[3/4,"3/4"]];
+  const grid=F.map(([f,t])=>({g:k+f,t})).concat([{g:k+1,t:""}]).filter(x=>x.g>0);
+  const name=x=>{ const w=Math.floor(x.g+1e-9); return x.t?(w?`${w}과 ${x.t}컵`:`${x.t}컵`):`${w}컵`; };
+  const hit=grid.find(x=>Math.abs(q-x.g)/x.g<=0.03); if(hit) return "종이컵 "+name(hit);
+  const below=grid.filter(x=>x.g<=q).pop(); return "종이컵 "+(below?name(below):"1/4컵 조금 덜")+" + 살짝";
+}
+function measureText(ml,tool){
+  if(tool==="cap"){
+    const n=ml/7;
+    if(n<0.85){ const F=[[1/3,"3분의 1"],[1/2,"반"],[2/3,"3분의 2"]]; return "생수 뚜껑 "+F.reduce((a,b)=>Math.abs(b[0]-n)<Math.abs(a[0]-n)?b:a)[1]; }
+    const k=Math.floor(n), r=n-k;
+    return "생수 뚜껑 "+(r<0.1?`${k}개`:r<0.4?`${k}개 + 살짝`:r<0.7?`${k}개 반`:`${k+1}개`);
+  }
+  if(tool==="cup") return cupText(ml);
+  if(tool==="size"){
+    if(ml<=15) return `작은 주사위 ${Math.max(1,Math.round(ml/5))}개`;
+    if(ml<=60) return `메추리알 ${Math.round(ml/10)}개 부피`;
+    return cupText(ml);
+  }
+  return "";
+}
+/* 양 칸: 기본(밥숟가락)이면 원래 글 그대로, 다른 도구면 바꾼 글 + 원래 양을 작게. data-orig 로 도구를 바꿀 때 제자리에서 다시 쓴다 */
+function mvInner(origHtml,orig,tool){ const ml=qtyMl(orig); return ml&&tool!=="spoon"?`${esc(measureText(ml,tool))} <small>${esc(orig)}</small>`:origHtml; }
+function mvHtml(origHtml,orig){ return `<span class="mv" data-orig="${escAttr(orig)}" data-html="${escAttr(origHtml)}">${mvInner(origHtml,orig,loadMeasureTool())}</span>`; }
+function measureBarHtml(){
+  const t=loadMeasureTool();
+  return `<div class="measure-tools" role="group" aria-label="내 계량 도구">${MEASURE_TOOLS.map(([id,lb])=>`<button type="button" class="chip${id===t?" on":""}" data-tool="${id}">${lb}</button>`).join("")}</div><p class="measure-note">숟가락은 집마다 ±20% 달라요. 간은 마지막에 한 번 더 보세요.</p>`;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest(".measure-tools [data-tool]"); if(!b) return;
+  saveMeasureTool(b.dataset.tool); const root=b.closest(".dishsheet")||document;
+  root.querySelectorAll(".measure-tools [data-tool]").forEach(x=>x.classList.toggle("on",x===b));
+  root.querySelectorAll(".mv").forEach(x=>{ x.innerHTML=mvInner(x.dataset.html,x.dataset.orig,b.dataset.tool); });
+},true);
 function howToHtml(styleId,dish,serv){
   const lines=dishLines(styleId,dish,serv), st=dishSteps(dish);
   const h=dish.home;
   const meta=h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div>`+(h.kidTip?`<div class="howto-kid"><b>👶 아이랑 먹는다면</b>${esc(h.kidTip)}</div>`:""):"";
   return `<h3>${esc(dish.emoji||"")} ${esc(dish.name)} · ${serv}인분</h3>`+meta+
-    `<div class="howto-sec">재료 <small>(저울이 없으면 숟가락 양을 보세요)</small></div><ul class="howto-ing">${lines.map(l=>`<li><span>${esc(l.name)}</span><b>${l.spoon&&l.spoon!=="약간"?`${esc(l.spoon)} <small>${esc(l.qty)}</small>`:l.spoon==="약간"?`약간 <small>${esc(l.qty)}</small>`:esc(l.qty)}</b></li>`).join("")}</ul>`+
+    `<div class="howto-sec">재료 <small>(저울이 없으면 숟가락 양을 보세요)</small></div>`+measureBarHtml()+`<ul class="howto-ing">${lines.map(l=>`<li><span>${esc(l.name)}</span><b>${l.spoon&&l.spoon!=="약간"?mvHtml(`${esc(l.spoon)} <small>${esc(l.qty)}</small>`,l.spoon):l.spoon==="약간"?`약간 <small>${esc(l.qty)}</small>`:mvHtml(esc(l.qty),l.qty)}</b></li>`).join("")}</ul>`+
     `<div class="howto-sec">만드는 법</div><ol class="howto-steps">${st.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`+fireGuideHtml()+
     `<p class="howto-tip">💡 ${esc(st.tip||"양념은 80%만 먼저 넣고, 맛을 보며 조금씩 더하세요.")}</p>`;
 }
@@ -2710,7 +2760,7 @@ function startCookMode(styleId,dish,serv,onBack){
     if(c.i<0){
       sh.innerHTML=`<div class="dishsheet cookmode" role="dialog" aria-label="요리 준비"><button class="dish-back" data-ck="exit">← 만드는 법</button>`+
         `<div class="cook-prog">${esc(dish.emoji||"")} ${esc(dish.name)} · <b>준비</b></div><div class="cook-bar"><i style="width:0%"></i></div>`+
-        `<h3>불 켜기 전에, 이것만 준비해요</h3><div class="cook-prep">${prepLines.map((l,k)=>`<label><input type="checkbox" data-prep="${k}"${c.prep[k]?" checked":""}> <span>${esc(l.name)}</span><small>${esc(l.spoon||l.qty)}</small></label>`).join("")}</div>`+
+        `<h3>불 켜기 전에, 이것만 준비해요</h3>`+measureBarHtml()+`<div class="cook-prep">${prepLines.map((l,k)=>`<label><input type="checkbox" data-prep="${k}"${c.prep[k]?" checked":""}> <span>${esc(l.name)}</span><small>${mvHtml(esc(l.spoon||l.qty),l.spoon||l.qty)}</small></label>`).join("")}</div>`+
         `<div class="cook-nav"><button class="primary" data-ck="prepdone"${prepLines.every((_,k)=>c.prep[k])?"":" disabled"}>다 준비했어요 ▶</button></div></div>`;
       return;
     }

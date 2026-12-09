@@ -126,4 +126,57 @@ test("시간을 넘기면 경고가 올라간다", () => withClock(async page =>
   assert.ok(t.includes("‼️") && t.includes("국물이 많이 줄었어요"), t);
 }));
 
+/* ── Task 3: 내 계량 도구 ── */
+test("measureText·qtyMl 값", () => withApp(async page => {
+  const r = await page.evaluate(() => ({
+    cap: [[30], [15], [60], [5], [14]].map(([m]) => measureText(m, "cap")),
+    cup: [30, 15, 60, 180, 360].map(m => measureText(m, "cup")),
+    size: [5, 15, 30, 200].map(m => measureText(m, "size")),
+    ml: ["2큰술", "1.5컵", "3작은술", "200ml", "약간", "1개", "1큰술 1작은술"].map(qtyMl)
+  }));
+  assert.deepStrictEqual(r.cap, ["생수 뚜껑 4개 + 살짝", "생수 뚜껑 2개 + 살짝", "생수 뚜껑 8개 반", "생수 뚜껑 3분의 2", "생수 뚜껑 2개"]);
+  assert.deepStrictEqual(r.cup, ["종이컵 바닥 1.4cm", "종이컵 바닥 0.7cm", "종이컵 1/3컵", "종이컵 1컵", "종이컵 2컵"]);
+  assert.deepStrictEqual(r.size, ["작은 주사위 1개", "작은 주사위 3개", "메추리알 3개 부피", "종이컵 1컵 + 살짝"]);
+  assert.deepStrictEqual(r.ml, [30, 300, 15, 200, null, null, 20]);
+}));
+
+test("준비 체크에서 생수 뚜껑을 고르면 액체 양만 바뀌고, 다시 열어도 기억한다", () => withApp(async page => {
+  await toFind(page);
+  await page.fill("#dishSearch", "된장찌개");
+  await page.click('#dishResults [data-dish="된장찌개"]');
+  await page.click("#dishSheet .dish-cook");
+  await page.check('#dishSheet [data-prep="0"]');
+  await page.click('#dishSheet .measure-tools [data-tool="cap"]');
+  assert.ok((await page.innerText('#dishSheet .cook-prep label:has-text("된장")')).includes("생수 뚜껑"));
+  assert.ok((await page.innerText('#dishSheet .cook-prep label:has-text("애호박")')).includes("0.5개"));
+  assert.ok(await page.isChecked('#dishSheet [data-prep="0"]'));
+  assert.ok((await page.innerText("#dishSheet")).includes("±20%"));
+  await page.evaluate(() => { closeDishSheet(); openHowTo("된장찌개"); });
+  assert.strictEqual(await page.locator('#dishSheet .measure-tools [data-tool="cap"].on').count(), 1);
+  assert.ok((await page.innerText("#dishSheet .howto-ing")).includes("생수 뚜껑"));
+}));
+
+test("밥숟가락(기본)일 때 만드는 법 재료 글은 예전과 같다", () => withApp(async page => {
+  await page.evaluate(() => openHowTo("된장찌개"));
+  assert.strictEqual(await page.innerText("#dishSheet .howto-ing"), "물\n2.5컵\n된장\n2큰술\n애호박\n0.5개\n감자\n1개\n양파\n0.5개\n두부\n0.5모\n대파\n0.5대\n다진마늘\n1큰술");
+}));
+
+test("localStorage가 막혀도 도구를 바꾸면 화면이 바뀌고 오류가 없다", async () => {
+  const { browser, page } = await openApp({ device: "Pixel 7" });
+  try {
+    await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("blocked"); }; });
+    await page.reload();
+    await page.evaluate(() => openHowTo("된장찌개"));
+    await page.click('#dishSheet .measure-tools [data-tool="cup"]');
+    assert.ok((await page.innerText("#dishSheet .howto-ing")).includes("종이컵"));
+    assert.deepStrictEqual(page.__errors, []);
+  } finally { await browser.close(); }
+});
+
+test("개인정보처리방침에 계량 도구 저장이 적혀 있고 캐시는 v21", () => {
+  const fs = require("fs"), path = require("path");
+  assert.ok(fs.readFileSync(path.join(__dirname, "..", "privacy.html"), "utf8").includes("고른 계량 도구"));
+  assert.ok(fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").includes("jeonjahyeo-v21"));
+});
+
 module.exports = { withApp, withClock, openCook, toStep };
