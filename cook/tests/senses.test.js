@@ -239,4 +239,64 @@ test("움직임 줄이기면 그림 애니메이션이 꺼진다", () => withClo
   assert.ok(names.length > 0 && names.every(n => n === "none"), names.join());
 }, { reducedMotion: "reduce" }));
 
+/* ── 최종 검토 고침 ── */
+test("검토: '-면' 어미는 면 요리가 아니다", () => withApp(async page => {
+  const r = await page.evaluate(() => [
+    overWarn("센 불에서 끓으면 중불로 10분 끓여요", 600, 400).kind,
+    overWarn("국물이 끓어오르면 20분 더 끓여요", 1200, 700).kind,
+    overWarn("소면을 넣고 3분 삶아요", 180, 100).kind,
+    overWarn("끓는 물에 면을 넣고 4분 삶아요", 240, 100).kind]);
+  assert.deepStrictEqual(r, ["boil", "boil", "noodle", "noodle"]);
+}));
+
+test("검토: stepMove 잘못 잡던 문장", () => withApp(async page => {
+  const r = await page.evaluate(() => [
+    "뚜껑을 덮고 약불에서 3~4분, 계란이 부풀어 오르면 불을 꺼요",
+    "멸치액젓과 설탕을 넣어요",
+    "뒤집개로 꾹꾹 눌러 5분 구워요",
+    "계란을 풀지 않으면 국물이 맑아요",
+    "볶음밥 위에 계란을 올려요",
+    "계란에 우유와 소금 한 꼬집을 넣고 알끈이 없어질 때까지 풀어요"].map(stepMove));
+  assert.deepStrictEqual(r, [null, null, null, null, null, "whisk"]);
+}));
+
+test("검토: 'N번쯤만'은 N번에서, '가끔'은 타이머와 묶지 않는다", () => withClock(async page => {
+  const r = await page.evaluate(() => [moveLimit("주걱으로 10번쯤만 섞어요"), moveLimit("가끔 저으며 15분 끓여요"), moveLimit("고루 섞어요")]);
+  assert.deepStrictEqual(r, [{ n: 10, timer: true }, { n: 5, timer: false }, { n: 0, timer: true }]);
+}));
+
+test("검토: 생수 뚜껑은 컵 단위 큰 양이면 종이컵으로 말한다", () => withApp(async page => {
+  const r = await page.evaluate(() => [measureText(500, "cap"), measureText(15, "cap")]);
+  assert.ok(!r[0].includes("생수 뚜껑") && r[0].includes("종이컵"), r[0]);
+  assert.strictEqual(r[1], "생수 뚜껑 2개 + 살짝");
+}));
+
+test("검토: '불을 약하게'도 약불 배지", () => withApp(async page => {
+  assert.strictEqual(await page.evaluate(() => stepFire("불을 아주 약하게 줄이고 저어요")), "low");
+}));
+
+test("검토: 타이머가 도는 동안 열어 둔 '왜'가 닫히지 않고, 경고는 한 번만 새로 그린다", () => withClock(async page => {
+  await openCook(page, "돼지고기 숙주볶음");
+  await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]');
+  await page.locator("#dishSheet .cook-why summary").click();
+  await page.clock.runFor(3000);
+  assert.strictEqual(await page.locator("#dishSheet .cook-why").evaluate(e => e.open), true);
+  assert.ok((await page.locator("#dishSheet .cook-timer").textContent()).includes("2:57"));
+  await page.clock.runFor(180000 + 70000);
+  const a = await page.locator("#dishSheet .cook-warn").elementHandle();
+  await page.clock.runFor(3000);
+  assert.strictEqual(await a.evaluate(e => e.isConnected), true);
+  assert.ok((await page.locator("#dishSheet .cook-done").textContent()).includes("+1:16"));
+}));
+
+test("검토: 시간이 다 된 뒤 따라 하기는 동작 기본 시간으로 센다", () => withClock(async page => {
+  await openCook(page, "돼지고기 숙주볶음");
+  await toStep(page, 3);
+  await page.evaluate(() => { _cook.over = Date.now() - 5000; });
+  await page.click('#dishSheet [data-ck="move"]');
+  await page.clock.runFor(1100);
+  assert.ok(!(await page.locator("#dishSheet .cook-move").textContent()).includes("다 했어요"));
+}));
+
 module.exports = { withApp, withClock, openCook, toStep };
