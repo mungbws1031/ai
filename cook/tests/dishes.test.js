@@ -171,3 +171,49 @@ test("물·생수는 장바구니에 담지 않는다 (요리 담기, 식단 담
   assert.ok(r.cart.includes("떡") && r.cart.includes("드레싱"));
   assert.ok(!r.cart.some(n => n.includes("(")), r.cart.join());
 }));
+
+const WHY20 = ["새우볶음밥","주먹밥","콩나물국","계란국","감잣국","고등어구이","돼지고기 숙주볶음","닭봉구이","감자조림","멸치볶음","감자채볶음","애호박볶음","길거리 토스트","핫케이크","계란찜","스크램블에그","토마토 계란볶음","두부부침","토마토 스파게티","프렌치토스트"];
+
+test("대표 20개 요리는 단계마다 왜가 있다", () => withApp(async page => {
+  const bad = await page.evaluate(names => {
+    const out = [];
+    for (const n of names) {
+      const d = HOME_DISHES.find(x => x.name === n);
+      if (!d) { out.push(n + ":없음"); continue; }
+      if (!Array.isArray(d.why) || d.why.length !== d.steps.length) { out.push(n + ":길이"); continue; }
+      if (d.why.filter(Boolean).length * 2 < d.steps.length) out.push(n + ":절반");
+    }
+    return out;
+  }, WHY20);
+  assert.deepStrictEqual(bad, []);
+}));
+
+test("왜 글 규칙", () => withApp(async page => {
+  const bad = await page.evaluate(() => {
+    const out = [];
+    for (const d of HOME_DISHES) for (const y of (d.why || [])) {
+      if (!y) continue;
+      if (!y.w || y.w.length > 90) out.push(d.name + ":w:" + y.w);
+      if (!y.sig || !y.sig.trim() || y.sig.length > 40) out.push(d.name + ":sig:" + y.sig);
+      if (/적당히|알맞게|기호에 따라/.test(y.w + y.sig)) out.push(d.name + ":말:" + y.w);
+    }
+    return out;
+  });
+  assert.deepStrictEqual(bad, []);
+}));
+
+test("요리 모드에서 직접 쓴 왜가 공통 문구보다 먼저 나온다", () => withApp(async page => {
+  const { toFind } = require("./helpers");
+  const info = await page.evaluate(() => { const d = HOME_DISHES.find(x => x.name === "계란찜"); const i = d.why.findIndex(Boolean); return { i, y: d.why[i] }; });
+  await toFind(page);
+  await page.fill("#dishSearch", "계란찜");
+  await page.click('#dishResults [data-dish="계란찜"]');
+  await page.click("#dishSheet .dish-cook");
+  for (const c of await page.locator("#dishSheet .cook-prep input").all()) await c.check();
+  await page.click('#dishSheet [data-ck="prepdone"]');
+  for (let k = 0; k < info.i; k++) await page.click('#dishSheet [data-ck="next"]');
+  const why = page.locator("#dishSheet .cook-why").first();
+  await why.evaluate(e => e.open = true);
+  assert.ok((await why.textContent()).includes(info.y.w));
+  assert.ok((await page.locator("#dishSheet .cook-sig").first().textContent()).includes(info.y.sig));
+}));
