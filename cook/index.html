@@ -403,6 +403,15 @@
   .cook-why .cook-sig{color:var(--muted)}
   .fire-guide{margin:10px 0;font-size:14px;line-height:1.7}
   .fire-guide p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .cook-done{margin:10px 0 4px;font-size:18px;font-weight:800}
+  .cook-done b{font-variant-numeric:tabular-nums}
+  .cook-warn{margin:6px 0;padding:10px 12px;border-radius:12px;font-size:15px;font-weight:700;line-height:1.5;word-break:keep-all}
+  .cook-warn.lv1{background:#FFF3CD;color:#5c4400;border:1px solid #e8c95a}
+  .cook-warn.lv2{background:#FDE2E0;color:#7a1410;border:2px solid #d6392f}
+  .cookmode.cook-over{box-shadow:inset 0 0 0 3px var(--accent);animation:cookFlash 1s ease-in-out 3}
+  .cookmode.cook-over2{box-shadow:inset 0 0 0 4px #d6392f}
+  @keyframes cookFlash{50%{box-shadow:inset 0 0 0 6px var(--accent)}}
+  @media (prefers-reduced-motion: reduce){.cookmode.cook-over{animation:none}}
   .today-none{font-size:13px;color:var(--muted);margin:0}
   .dish-find{padding:12px 16px 4px}
   .dish-find input{width:100%;box-sizing:border-box;font-family:var(--body);font-size:15px;padding:13px 14px;border:1.5px solid var(--accent);border-radius:14px;background:#fff;color:var(--text)}
@@ -2605,6 +2614,21 @@ function cookBeep(){
     setTimeout(()=>ctx.close(),1500); }catch(e){}
 }
 function stopCookTimer(){ if(_cook&&_cook.tid){ clearInterval(_cook.tid); _cook.tid=null; } }
+/* 시간을 넘기면: 단계 문장으로 무엇이 문제인지 고르고, 넘긴 정도로 경고 단계(0·1·2) */
+const OVER_WARN=[
+  {kind:"noodle",test:t=>/(?<![양표한])면|국수|파스타|스파게티|라면|우동|떡|소면/.test(t)&&/삶|끓/.test(t),w:["면이 퍼지기 시작해요. 바로 건져요.","면이 퍼지고 있어요! 지금 불을 끄고 건져 찬물에 헹궈요."]},
+  {kind:"braise",test:t=>/졸|조려|조림/.test(t),w:["국물이 거의 졸았어요. 바닥을 저어 확인해요.","탈 수 있어요! 불을 끄고, 눌었으면 물을 2큰술 넣어요."]},
+  {kind:"boil",test:t=>/끓/.test(t),w:["국물이 졸고 있어요. 맛이 짜질 수 있어요.","국물이 많이 줄었어요! 물을 반 컵 붓거나 불을 꺼요."]},
+  {kind:"grill",test:t=>/굽|구워|부치|부쳐|튀기|튀겨|지져|지지/.test(t),w:["밑면이 탈 수 있어요. 뒤집거나 확인해요.","타고 있을 수 있어요! 불을 끄고 바로 꺼내요."]},
+  {kind:"stirfry",test:t=>/볶/.test(t),w:["바닥에 눌어붙기 시작해요. 불을 줄여요.","눌어붙고 있어요! 불을 끄고 다음 단계로 넘어가요."]},
+  {kind:"steam",test:t=>/찌|쪄|삶/.test(t),w:["너무 익으면 단단해져요. 상태를 봐요.","너무 익고 있어요! 불을 끄고 꺼내요."]},
+  {kind:"plain",test:()=>true,w:["정한 시간이 지났어요. 상태를 봐요.","많이 지났어요! 불을 끄고 상태를 확인해요."]}
+];
+function overWarn(text,sec,overSec){
+  const r=OVER_WARN.find(x=>x.test(String(text||"")));
+  const lv=overSec>=Math.max(180,sec*0.5)?2:overSec>=Math.max(60,sec*0.2)?1:0;
+  return {lv,kind:r.kind,msg:lv?r.w[lv-1]:""};
+}
 async function cookWake(on){
   try{
     if(on&&"wakeLock" in navigator&&!(_cook&&_cook.lock)){ const l=await navigator.wakeLock.request("screen"); if(_cook) _cook.lock=l; else l.release(); }
@@ -2639,7 +2663,7 @@ function endCookMode(){ stopCookTimer(); cookWake(false); _cook=null; }
 function startCookMode(styleId,dish,serv,onBack){
   const steps=dishSteps(dish).steps; if(!steps.length) return;
   endCookMode();
-  _cook={i:-1,left:0,tid:null,lock:null,done:false,prep:[]};
+  _cook={i:-1,left:0,endAt:null,over:null,lv:0,tid:null,lock:null,done:false,prep:[]};
   const prepLines=dishLines(styleId,dish,serv);
   const sh=$("dishSheet"), weight=dish.gPerServing?dish.gPerServing*serv:300;
   const oilApart=(dish.steps||[]).some(t=>/식용유/.test(t));
@@ -2659,6 +2683,25 @@ function startCookMode(styleId,dish,serv,onBack){
     return seas.length&&i===firstSeas?seasBox(seas.map(l=>({name:l.name,qty:l.spoon==="약간"?"약간":l.spoon}))):"";
   };
   const firstWhy=steps.findIndex((_,k)=>stepWhy(dish,k));
+  const timerHtml=(t,sec)=>{
+    const c=_cook, now=Date.now();
+    if(c.over){
+      const o=Math.floor((now-c.over)/1000), w=overWarn(t,sec,o);
+      return `<p class="cook-done">⏰ 시간 다 됐어요! <b>+${fmtClock(o)}</b></p>`+
+        (w.lv?`<p class="cook-warn lv${w.lv}" role="alert">${w.lv===2?"‼️":"⚠️"} ${esc(w.msg)}</p>`:"")+
+        `<button class="cook-timer" data-ck="more30">⏱ 30초 더</button>`;
+    }
+    if(c.endAt) return `<button class="cook-timer on" data-ck="timer">⏸ ${fmtClock(Math.max(0,Math.ceil((c.endAt-now)/1000)))} 남음</button>`;
+    return `<button class="cook-timer" data-ck="timer">${c.left>0&&c.left<sec?`▶ 이어서 (${fmtClock(c.left)})`:`⏱ ${fmtClock(sec)} 타이머 시작`}</button>`;
+  };
+  /* 1초마다 다시 그리기만 한다. 남은 시간은 끝나는 시각(endAt)으로 계산해서 화면이 꺼져 있던 시간도 반영된다 */
+  const tick=()=>{
+    const c=_cook; if(!c) return;
+    if(c.endAt&&Date.now()>=c.endAt){ c.over=c.endAt; c.endAt=null; c.left=0; c.lv=0; cookBeep(); toast("⏰ 시간 됐어요! 상태를 보고 다음 단계로"); }
+    if(c.over&&c.i>=0&&!c.done){ const t=steps[c.i], w=overWarn(t,stepTimerSec(t),Math.floor((Date.now()-c.over)/1000)); if(w.lv>c.lv){ c.lv=w.lv; cookBeep(); } }
+    draw();
+  };
+  const runTimer=ms=>{ const c=_cook; stopCookTimer(); c.endAt=Date.now()+ms; c.over=null; c.lv=0; c.tid=setInterval(tick,1000); };
   const fireHtml=t=>{ const f=stepFire(t); return f?`<div class="cook-fire"><b>${FIRE[f].emoji} ${FIRE[f].label}</b> <span>냄비: ${esc(FIRE[f].pot)}</span></div>`:""; };
   const whyHtml=i=>{ const w=stepWhy(dish,i); if(!w) return "";
     return `<details class="cook-why"${i===firstWhy?" open":""}><summary>💡 왜 이렇게 하나요?</summary><p>${esc(w.w)}</p>${w.sig?`<p class="cook-sig">👀 ${esc(w.sig)}</p>`:""}</details>`; };
@@ -2682,11 +2725,11 @@ function startCookMode(styleId,dish,serv,onBack){
       return;
     }
     const t=steps[c.i], sec=stepTimerSec(t);
-    sh.innerHTML=`<div class="dishsheet cookmode" role="dialog" aria-label="요리 모드"><button class="dish-back" data-ck="exit">← 만드는 법</button>`+
+    sh.innerHTML=`<div class="dishsheet cookmode${c.over?" cook-over":""}${c.over&&c.lv===2?" cook-over2":""}" role="dialog" aria-label="요리 모드"><button class="dish-back" data-ck="exit">← 만드는 법</button>`+
       `<div class="cook-prog">${esc(dish.emoji||"")} ${esc(dish.name)} · <b>${c.i+1}</b> / ${steps.length} 단계</div>`+
       `<div class="cook-bar"><i style="width:${Math.round((c.i+1)/steps.length*100)}%"></i></div>`+
       fireHtml(t)+`<p class="cook-step">${esc(t)}</p>`+whyHtml(c.i)+seasHtml(c.i)+
-      (sec?`<button class="cook-timer${c.tid?" on":""}" data-ck="timer">${c.tid?`⏸ ${fmtClock(c.left)} 남음`:c.left>0&&c.left<sec?`▶ 이어서 (${fmtClock(c.left)})`:`⏱ ${fmtClock(sec)} 타이머 시작`}</button>`:"")+
+      (sec?timerHtml(t,sec):"")+
       `<div class="cook-nav"><button data-ck="prev">${c.i?"◀ 이전":"◀ 준비"}</button><button class="primary" data-ck="next">${c.i===steps.length-1?"다 했어요! 맛보기 ▶":"다음 ▶"}</button></div></div>`;
   };
   const kidNoHtml=()=>{
@@ -2696,7 +2739,7 @@ function startCookMode(styleId,dish,serv,onBack){
       fixHtml(weight,"kid_reject")+
       `<div class="cook-kid-pick">${others.map(d=>`<button data-dish="${escAttr(d.name)}">${esc(d.emoji)} ${esc(d.name)}</button>`).join("")}</div>`;
   };
-  const go=i=>{ stopCookTimer(); _cook.i=i; _cook.left=0; draw(); };
+  const go=i=>{ stopCookTimer(); Object.assign(_cook,{i,left:0,endAt:null,over:null,lv:0}); draw(); };
   sh.onchange=e=>{
     const c=_cook, p=e.target.closest&&e.target.closest("[data-prep]"); if(!c||!p) return;
     c.prep[+p.dataset.prep]=p.checked;
@@ -2721,22 +2764,23 @@ function startCookMode(styleId,dish,serv,onBack){
     if(!b){ if(e.target===sh){ endCookMode(); closeDishSheet(); } return; }
     const k=b.dataset.ck;
     if(k==="prepdone"){ if(prepLines.every((_,j)=>c.prep[j])) go(0); }
-    else if(k==="next"){ if(c.i<steps.length-1) go(c.i+1); else { stopCookTimer(); c.done=true; draw(); } }
+    else if(k==="next"){ if(c.i<steps.length-1) go(c.i+1); else { stopCookTimer(); Object.assign(c,{done:true,endAt:null,over:null,lv:0,left:0}); draw(); } }
     else if(k==="prev") go(c.i-1); // 1단계에서 누르면 준비 체크로(체크한 것은 그대로)
     else if(k==="back"){ c.done=false; draw(); }
     else if(k==="timer"){
-      if(c.tid){ stopCookTimer(); draw(); return; }
-      if(!(c.left>0)) c.left=stepTimerSec(steps[c.i]);
-      c.tid=setInterval(()=>{ if(!_cook) return; _cook.left--; if(_cook.left<=0){ stopCookTimer(); _cook.left=0; cookBeep(); toast("⏰ 시간 됐어요! 상태를 보고 다음 단계로"); } draw(); },1000);
-      draw();
+      if(c.endAt){ c.left=Math.max(1,Math.ceil((c.endAt-Date.now())/1000)); c.endAt=null; stopCookTimer(); draw(); return; }
+      runTimer((c.left>0?c.left:stepTimerSec(steps[c.i]))*1000); draw();
+    }
+    else if(k==="more30"){ runTimer(30000); draw();
     }
     else if(k==="good"){ endCookMode(); closeDishSheet(); toast("잘 만들었어요! 😋"); }
     else if(k==="close"){ endCookMode(); closeDishSheet(); }
     else if(k==="exit"){ endCookMode(); onBack&&onBack(); }
   };
+  _cook.redraw=tick;
   cookWake(true); draw();
 }
-document.addEventListener("visibilitychange",()=>{ if(_cook&&document.visibilityState==="visible"){ _cook.lock=null; cookWake(true); } });
+document.addEventListener("visibilitychange",()=>{ if(_cook&&document.visibilityState==="visible"){ _cook.lock=null; cookWake(true); if(_cook.redraw) _cook.redraw(); } });
 </script>
 <script>if('serviceWorker' in navigator&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
 </body>

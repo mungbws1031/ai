@@ -122,7 +122,16 @@
     - `.cook-over`는 0개
   - `일시정지·이어서는 그대로`
     - 시작 → `runFor(5000)` → 클릭(멈춤) → `runFor(60000)` → 글에 `이어서 (6:55)`
-- [ ] **Step 2: Run** `node --test cook/tests/senses.test.js`. Expected: 새 4개 FAIL.
+  - `시간을 넘기면 경고가 올라간다 (설계 '추가: 단계별 경고')`
+    - 된장찌개 3단계(7분 끓여요): 시작 → `runFor(7분+61초)` → `.cook-warn` 글에 `⚠️`와 `국물이 졸고 있어요`
+    - `runFor(2분)` → `‼️`와 `국물이 많이 줄었어요`, `.cook-warn.lv2`
+  - `overWarn(text, sec, overSec)` 값
+    - 면: `("소면을 끓는 물에 3분 삶고",180,40)`→ lv 1(max(60,36)=60이 아니라 40<60이라 lv0)
+      → 정정: `(…,180,61)`→`{lv:1,kind:"noodle"}`
+    - 조림: `("약불에서 12분 졸여요",720,200)`→`{lv:1,kind:"braise"}`
+    - 굽기: `("중불에 양면을 노릇하게 4분 구워요",240,181)`→`{lv:2,kind:"grill"}`
+    - lv0: `("중불에서 4분 볶아요",240,10)`→`{lv:0,kind:"stirfry"}`
+- [ ] **Step 2: Run** `node --test cook/tests/senses.test.js`. Expected: 새 테스트 FAIL.
 - [ ] **Step 3: Implement**
   - 1초 `setInterval`은 다시 그리는 용도로만 쓴다. 남은 초는 `Math.ceil((endAt-Date.now())/1000)`로 계산한다.
   - 0 이하가 되면:

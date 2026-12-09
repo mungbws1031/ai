@@ -67,4 +67,63 @@ test("만드는 법 시트에 불 감각표와 인덕션 안내가 있다", () =
   for (const w of ["🔥 강불", "🍳 중불", "🕯️ 약불", "인덕션", "30초"]) assert.ok(t.includes(w), w + "\n" + t);
 }));
 
+/* ── Task 2: 타이머 ── */
+const timerText = page => page.innerText("#dishSheet .cook-timer");
+test("타이머는 끝나는 시각 기준: 화면이 꺼졌다 켜져도 남은 시간이 맞다", () => withClock(async page => {
+  await openCook(page, "된장찌개");
+  await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]');
+  const t0 = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(t0 + 60000);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  assert.ok((await timerText(page)).includes("6:00"), await timerText(page));
+}));
+
+test("끝나면 시간 다 됐어요 + 지난 시간 + 30초 더", () => withClock(async page => {
+  await openCook(page, "된장찌개");
+  await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]');
+  await page.clock.runFor(7 * 60 * 1000 + 12000);
+  const t = await page.innerText("#dishSheet");
+  assert.ok(t.includes("시간 다 됐어요") && t.includes("+0:12"), t);
+  assert.strictEqual(await page.locator('#dishSheet [data-ck="more30"]').count(), 1);
+  assert.strictEqual(await page.locator("#dishSheet .cookmode.cook-over").count(), 1);
+  await page.click('#dishSheet [data-ck="more30"]');
+  await page.clock.runFor(1000);
+  assert.ok((await timerText(page)).includes("0:29"), await timerText(page));
+  assert.strictEqual(await page.locator("#dishSheet .cook-over").count(), 0);
+}));
+
+test("일시정지·이어서는 그대로", () => withClock(async page => {
+  await openCook(page, "된장찌개");
+  await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]');
+  await page.clock.runFor(5000);
+  await page.click('#dishSheet [data-ck="timer"]');
+  await page.clock.runFor(60000);
+  assert.ok((await timerText(page)).includes("이어서 (6:55)"), await timerText(page));
+}));
+
+test("overWarn: 문장 종류와 넘긴 정도로 경고 단계", () => withApp(async page => {
+  const r = await page.evaluate(() => [
+    overWarn("소면을 끓는 물에 3분 삶고", 180, 61),
+    overWarn("약불에서 12분 졸여요", 720, 200),
+    overWarn("중불에 양면을 노릇하게 4분 구워요", 240, 181),
+    overWarn("중불에서 4분 볶아요", 240, 10)
+  ].map(w => [w.lv, w.kind]));
+  assert.deepStrictEqual(r, [[1, "noodle"], [1, "braise"], [2, "grill"], [0, "stirfry"]]);
+}));
+
+test("시간을 넘기면 경고가 올라간다", () => withClock(async page => {
+  await openCook(page, "된장찌개");
+  await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]');
+  await page.clock.runFor(7 * 60 * 1000 + 90000);
+  let t = await page.innerText("#dishSheet .cook-warn");
+  assert.ok(t.includes("⚠️") && t.includes("국물이 졸고 있어요"), t);
+  await page.clock.runFor(150000);
+  t = await page.innerText("#dishSheet .cook-warn.lv2");
+  assert.ok(t.includes("‼️") && t.includes("국물이 많이 줄었어요"), t);
+}));
+
 module.exports = { withApp, withClock, openCook, toStep };

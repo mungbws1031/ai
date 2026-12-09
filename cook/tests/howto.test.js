@@ -102,7 +102,7 @@ test("요리 모드: 한 단계씩 넘기고, 타이머가 끝나면 알리고, 
   assert.ok((await page.innerText("#dishSheet .cook-prog")).includes("3 / 5"));
   await page.click('#dishSheet [data-ck="timer"]');
   assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("남음"));
-  await page.evaluate(() => { _cook.left = 1; });
+  await page.evaluate(() => { _cook.endAt = Date.now() + 1000; });
   await page.waitForFunction(() => document.getElementById("toastMsg").textContent.includes("시간 됐어요"));
   // 이전으로 갔다가 끝까지
   await page.click('#dishSheet [data-ck="prev"]');
