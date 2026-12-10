@@ -123,8 +123,22 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 9px 16px; border-radius: 8px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100% - 32px); }
 .toast.show { opacity: 1; }
 .confirm { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+/* 탭 · 접기 */
+[hidden] { display: none !important; }
+.tabs { max-width: 1360px; margin: 0 auto 16px; display: flex; gap: 4px; border-bottom: 1px solid var(--rule); overflow-x: auto; }
+.tabs button { border: 0; background: none; padding: 9px 14px; font-size: 15px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--nib); font-weight: 500; }
+.tabpage { max-width: 1360px; margin: 0 auto; }
+details.more > summary, details.varpick > summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
+details.varpick > summary { color: var(--ink); font-weight: 500; font-size: 14px; }
+details.more[open] > summary { margin-bottom: 8px; }
+.actions .settings { display: grid; gap: 10px; margin-bottom: 4px; }
+#presets { padding: 7px 9px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); width: 100%; }
+.hangul { display: grid; gap: 8px; }
+@media (min-width: 900px) { .hangul .varslots, .hangul .varpick, .hangul .hgsel { max-width: 760px; } }
+
 /* 손글씨 타자 */
-.typer { max-width: 1360px; margin: 18px auto 0; display: grid; gap: 10px; }
+.typer { display: grid; gap: 10px; }
 .typebar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; color: var(--muted); }
 .typebar label { display: flex; align-items: center; gap: 6px; }
 .typebar select { padding: 5px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
@@ -158,7 +172,7 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
 .autonote { width: min(100%, 560px); margin: 0; color: var(--nib); }
 
 /* 템플릿 스캔 */
-.scan { max-width: 1360px; margin: 18px auto 0; }
+.scan { }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; counter-reset: st; }
 @media (max-width: 760px) { .steps { grid-template-columns: minmax(0, 1fr); } }
 .steps li { counter-increment: st; border: 1px dashed var(--rule); border-radius: 8px; padding: 12px 12px 12px 46px; position: relative; display: grid; gap: 6px; align-content: start; justify-items: start; }
@@ -186,33 +200,38 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
 <header class="top">
   <div class="brand">
     <h1>손글씨 폰트 공방</h1>
-    <p>한 글자씩 써 넣으면 내 글씨로 된 TrueType 폰트(.ttf)가 만들어집니다.</p>
+    <p>글자를 쓰면 내 글씨 폰트(.ttf)가 됩니다.</p>
   </div>
   <div class="fontname">
     <label for="fontName">폰트 이름</label>
     <input id="fontName" value="My Handwriting" maxlength="40" autocomplete="off">
+    <button class="btn primary" id="downloadBtn" type="button">TTF 내려받기</button>
   </div>
 </header>
+<nav class="tabs" role="tablist" aria-label="화면">
+  <button type="button" role="tab" data-tab="write">글씨 쓰기</button>
+  <button type="button" role="tab" data-tab="hangul">한글 조합</button>
+  <button type="button" role="tab" data-tab="scan">종이 스캔</button>
+  <button type="button" role="tab" data-tab="type">타자 치기</button>
+</nav>
 
-<main class="workspace">
+<main class="workspace" data-panel="write">
   <!-- 글자 목록 -->
   <section class="panel" aria-labelledby="h-chars">
     <h2 id="h-chars">글자 목록 <b id="countLabel">0 / 0</b></h2>
     <div class="progress"><i id="progressBar"></i></div>
     <div class="grid" id="grid" role="listbox" aria-label="쓸 글자"></div>
     <div class="charset">
-      <div class="chips" id="presets"></div>
+      <select id="presets" aria-label="글자 묶음 추가"><option value="">+ 글자 묶음 추가…</option></select>
       <div class="addrow">
-        <input id="addInput" placeholder="문장을 넣으면 글자를 추가해요" aria-label="추가할 글자">
+        <input id="addInput" placeholder="문장을 넣어 글자 추가" aria-label="추가할 글자">
         <button class="btn" id="addBtn" type="button">추가</button>
       </div>
-      <p class="hint">한글은 완성형이라 쓸 글자만 골라 넣으세요. 이름, 자주 쓰는 문장부터 시작하면 좋아요.</p>
     </div>
   </section>
 
   <!-- 필기 칸 -->
-  <section class="panel padwrap" aria-labelledby="h-pad">
-    <h2 id="h-pad" style="width:100%;margin:0">필기 칸</h2>
+  <section class="panel padwrap" aria-label="필기 칸">
     <div class="padhead">
       <div class="cur"><strong id="curChar">A</strong><code id="curCode">U+0041</code></div>
       <div class="nav">
@@ -225,20 +244,19 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
     <p class="hint autonote" id="autoNote" hidden>파란 글씨는 내가 그린 자모로 자동 조합한 모양이에요. 이 칸에 직접 쓰면 직접 쓴 글씨가 우선합니다.</p>
     <div class="tools">
       <label>펜 굵기 <input type="range" id="penWidth" min="16" max="160" value="62"><output id="penOut">62</output></label>
-      <label>떨림 보정 <input type="range" id="smooth" min="0" max="4" value="2"><output id="smoothOut">2</output></label>
-      <label><input type="checkbox" id="ghostToggle" checked> 밑글씨</label>
       <span style="margin-left:auto;display:flex;gap:6px">
         <button class="btn" id="undoBtn" type="button" title="되돌리기 (Ctrl+Z)">되돌리기</button>
         <button class="btn" id="clearBtn" type="button">지우기</button>
       </span>
     </div>
-    <div class="legend">
-      <span><i style="color:var(--rule)"></i>대문자 높이 700</span>
-      <span><i style="color:var(--nib)"></i>x높이 500</span>
-      <span><i style="color:var(--baseline)"></i>기준선 0</span>
-      <span>단위: 1000 / em</span>
-    </div>
-    <p class="hint" style="width:min(100%,560px)">애플펜슬·S펜으로 쓰면 필압이 굵기에 반영됩니다. 빨간 기준선에 글자 바닥을 맞추세요.</p>
+    <details class="more" style="width:min(100%,560px)">
+      <summary>펜 설정</summary>
+      <div class="tools">
+        <label>떨림 보정 <input type="range" id="smooth" min="0" max="4" value="2"><output id="smoothOut">2</output></label>
+        <label><input type="checkbox" id="ghostToggle" checked> 밑글씨</label>
+      </div>
+      <p class="hint">빨간 선이 기준선이에요. 애플펜슬·S펜은 필압이 굵기에 반영됩니다.</p>
+    </details>
   </section>
 
   <!-- 미리보기 + 내보내기 -->
@@ -249,40 +267,9 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
       <div id="preview" contenteditable="true" spellcheck="false" aria-label="미리보기 문장 (직접 고칠 수 있어요)">Hello World 안녕하세요</div>
       <p class="missing" id="missing"></p>
     </section>
-    <section class="panel hangul" aria-labelledby="h-hg">
-      <h2 id="h-hg">한글 자동 조합</h2>
-      <div class="progress"><i id="hgBar"></i></div>
-      <p class="hint" id="hgStatus" style="color:var(--ink)"></p>
-      <p class="hint" id="hgLead">기본 자모 24자만 그리면 나머지 한글 음절을 자동으로 만들어요. 아직 안 그린 자모:</p>
-      <div class="chips" id="hgMissing" style="margin-top:8px"></div>
-      <div class="varpick">
-        <p class="hint" style="color:var(--ink);font-weight:500">음절을 써서 한 번에 만들기</p>
-        <p class="hint">자모를 따로 그리는 대신, 모든 초성·모음·받침이 들어간 커버 세트 음절(가 고 간 곤 과 … 악 옥 왁)을 쓰고 '자모 뽑기'를 누르면, 획을 자리별로 나눠 기본 자모와 자리별 모양을 자동으로 채웁니다. 직접 그린 자리는 그대로 둡니다.</p>
-        <p class="hint" id="coverInfo"></p>
-        <div class="addrow">
-          <button class="btn" id="coverAdd" type="button">커버 세트 목록에 추가</button>
-          <button class="btn primary" id="coverRun" type="button">쓴 음절에서 자모 뽑기</button>
-        </div>
-      </div>
-      <div class="varpick">
-        <p class="hint" style="color:var(--ink);font-weight:500">자리별 모양 그리기</p>
-        <p class="hint">같은 자모라도 '가'의 ㄱ, '거'의 ㄱ, '고'의 ㄱ, 받침 ㄱ은 모양이 달라요. 자모를 고르고 자리를 누르면 그 자리 모양을 따로 그릴 수 있어요. 초성은 모음+받침별 → 받침별 → 모음별 → 배치별 → 기본 모양 순서로, 그린 것 중 가장 자세한 것을 씁니다.</p>
-        <div class="addrow">
-          <select id="varJamo" aria-label="자모 고르기"></select>
-          <button class="btn" id="varAll" type="button">배치별 자리 모두 추가</button>
-        </div>
-        <div class="varslots" id="varSlots"></div>
-      </div>
-      <label class="hgsel" for="hangulAuto">만들 범위
-        <select id="hangulAuto">
-          <option value="all">전체 11,172자</option>
-          <option value="ks">자주 쓰는 2,350자 (KS X 1001)</option>
-          <option value="off">끄기 (직접 쓴 글자만)</option>
-        </select>
-      </label>
-    </section>
-    <section class="panel settings">
-      <h2>폰트 설정</h2>
+    <details class="panel more actions">
+      <summary>설정 · 저장</summary>
+      <div class="settings">
       <label for="spacing">글자 양옆 여백 <output id="spacingOut">60</output><input type="range" id="spacing" min="0" max="200" value="60"></label>
       <label for="spaceWidth">띄어쓰기 폭 <output id="spaceOut">300</output><input type="range" id="spaceWidth" min="100" max="700" value="300"></label>
       <label for="widthMode">글자 폭
@@ -292,10 +279,7 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
           <option value="mono">모두 정사각 1000 (그린 위치 그대로)</option>
         </select>
       </label>
-    </section>
-    <section class="panel actions">
-      <h2>내보내기</h2>
-      <button class="btn primary" id="downloadBtn" type="button">TTF 폰트 내려받기</button>
+      </div>
       <div class="row">
         <button class="btn" id="exportBtn" type="button">작업 저장(.json)</button>
         <button class="btn" id="importBtn" type="button">작업 불러오기</button>
@@ -304,11 +288,43 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
       <div class="row" id="resetRow">
         <button class="btn ghost" id="resetBtn" type="button">전체 새로 시작</button>
       </div>
-      <p class="hint">작업은 이 브라우저에 자동 저장됩니다. 받은 .ttf는 더블클릭해 설치하면 워드·한글·포토샵에서 쓸 수 있어요.</p>
-    </section>
+      <p class="hint">작업은 이 브라우저에 자동 저장돼요. 받은 .ttf는 더블클릭해 설치하면 어디서나 쓸 수 있어요.</p>
+    </details>
   </aside>
 </main>
-<section class="panel typer" aria-labelledby="h-type">
+    <section class="panel hangul tabpage" data-panel="hangul" aria-labelledby="h-hg" hidden>
+      <h2 id="h-hg">한글 자동 조합</h2>
+      <div class="progress"><i id="hgBar"></i></div>
+      <p class="hint" id="hgStatus" style="color:var(--ink)"></p>
+      <p class="hint" id="hgLead">기본 자모 24자만 그리면 나머지 한글 음절을 자동으로 만들어요. 아직 안 그린 자모:</p>
+      <div class="chips" id="hgMissing" style="margin-top:8px"></div>
+      <details class="varpick" open>
+        <summary>음절을 써서 한 번에 만들기</summary>
+        <p class="hint">모든 자모가 들어간 122음절을 쓰고 '자모 뽑기'를 누르면 나머지가 자동으로 채워져요.</p>
+        <p class="hint" id="coverInfo"></p>
+        <div class="addrow">
+          <button class="btn" id="coverAdd" type="button">커버 세트 목록에 추가</button>
+          <button class="btn primary" id="coverRun" type="button">자모 뽑기</button>
+        </div>
+      </details>
+      <details class="varpick">
+        <summary>자리별 모양 다듬기 (고급)</summary>
+        <p class="hint">'가'의 ㄱ과 '고'의 ㄱ처럼 자리마다 다른 모양을 그릴 수 있어요. 그린 것 중 가장 자세한 자리 모양을 씁니다.</p>
+        <div class="addrow">
+          <select id="varJamo" aria-label="자모 고르기"></select>
+          <button class="btn" id="varAll" type="button">배치별 자리 모두 추가</button>
+        </div>
+        <div class="varslots" id="varSlots"></div>
+      </details>
+      <label class="hgsel" for="hangulAuto">만들 범위
+        <select id="hangulAuto">
+          <option value="all">전체 11,172자</option>
+          <option value="ks">자주 쓰는 2,350자 (KS X 1001)</option>
+          <option value="off">끄기 (직접 쓴 글자만)</option>
+        </select>
+      </label>
+    </section>
+<section class="panel typer tabpage" data-panel="type" aria-labelledby="h-type" hidden>
   <h2 id="h-type">내 손글씨로 타자 치기 <b id="typeFontName">지금 만드는 폰트</b></h2>
   <div class="typebar">
     <label for="typeSource">글꼴
@@ -328,7 +344,7 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
 키보드로 치면 내 손글씨로 나와요.</textarea>
   <p class="hint">한글 자판 그대로 치면 됩니다. 아직 안 쓴 글자는 기본 글꼴로 보여요. 만든 .ttf를 불러와서 써도 됩니다.</p>
 </section>
-<section class="panel scan" aria-labelledby="h-scan">
+<section class="panel scan tabpage" data-panel="scan" aria-labelledby="h-scan" hidden>
   <h2 id="h-scan">종이에 써서 스캔하기 <b id="tplInfo">—</b></h2>
   <ol class="steps">
     <li><strong>템플릿 인쇄</strong>
@@ -1221,7 +1237,7 @@ function updateCoverInfo() {
 function openVariant(keys) {
   let first = -1;
   for (const k of keys) { if (!state.chars.includes(k)) state.chars.push(k); if (first < 0) first = state.chars.indexOf(k); }
-  buildGrid(); save(); select(first); renderVarSlots();
+  buildGrid(); save(); showTab("write"); select(first); renderVarSlots();
   $("pad").scrollIntoView({ block: "center", behavior: "smooth" });
 }
 function updateHangulInfo() {
@@ -1236,7 +1252,7 @@ function updateHangulInfo() {
   for (const j of missing) {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = j;
     b.title = `${j} 쓰러 가기`;
-    b.addEventListener("click", () => { if (!state.chars.includes(j)) { state.chars.push(j); buildGrid(); save(); } select(state.chars.indexOf(j)); $("pad").scrollIntoView({ block: "center", behavior: "smooth" }); });
+    b.addEventListener("click", () => { if (!state.chars.includes(j)) { state.chars.push(j); buildGrid(); save(); } showTab("write"); select(state.chars.indexOf(j)); $("pad").scrollIntoView({ block: "center", behavior: "smooth" }); });
     box.appendChild(b);
   }
   $("hgLead").textContent = missing.length ? "기본 자모 24자만 그리면 나머지 한글 음절을 자동으로 만들어요. 아직 안 그린 자모:"
@@ -1250,6 +1266,19 @@ function applyTypeFont() {
   const fam = typeFamily(), a = $("typeArea");
   if (fam) a.style.fontFamily = `"${fam}", ${css("--f-body")}`;
   $("typeFontName").textContent = $("typeSource").value === "file" && fileFamily ? fileFontName : "지금 만드는 폰트";
+}
+const TABS = ["write", "hangul", "scan", "type"];
+function showTab(name) {
+  if (!TABS.includes(name)) name = "write";
+  document.querySelectorAll("[data-panel]").forEach(el => { el.hidden = el.dataset.panel !== name; });
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  if (name === "write") requestAnimationFrame(() => { renderPad(); state.chars.forEach((_, i) => renderTile(i)); });
+  if (location.hash.slice(1) !== name) { try { history.replaceState(null, "", "#" + name); } catch (e) {} }
+}
+function initTabs() {
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+  window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+  showTab(location.hash.slice(1) || "write");
 }
 function initTyper() {
   const a = $("typeArea");
@@ -1402,10 +1431,9 @@ function init() {
   $("ghostToggle").addEventListener("change", e => { state.ghost = e.target.checked; save(); renderPad(); });
 
   const pr = $("presets");
-  for (const [label, chars] of PRESETS) {
-    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = "+ " + label;
-    b.addEventListener("click", () => addChars(chars)); pr.appendChild(b);
-  }
+  PRESETS.forEach(([label], i) => { const o = document.createElement("option"); o.value = i; o.textContent = label; pr.appendChild(o); });
+  pr.addEventListener("change", () => { if (pr.value !== "") addChars(PRESETS[+pr.value][1]); pr.value = ""; });
+  initTabs();
   const doAdd = () => { const v = $("addInput").value; if (v.trim()) { addChars(v); $("addInput").value = ""; } };
   $("addBtn").addEventListener("click", doAdd);
   $("addInput").addEventListener("keydown", e => { if (e.key === "Enter") doAdd(); });
