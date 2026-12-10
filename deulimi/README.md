@@ -1,0 +1,31 @@
+# 들리미
+
+청각장애 사용자의 갤럭시 폰을 위한 소리 인지 보조 안드로이드 앱 (Kotlin, Jetpack Compose).
+외부 서버·분석 도구 없이 기기 안에서만 동작한다.
+
+## 스택
+
+- 패키지/applicationId `kr.deulimi` (`kr.deulimi.core`, `kr.deulimi.app`)
+- minSdk 33, compileSdk/targetSdk 35
+- Kotlin 2.0.21, AGP 8.7.3, Gradle 8.14 (wrapper), JDK 21
+- Compose BOM 2024.12.01 (Material3), DataStore Preferences 1.1.1, kotlinx-serialization-json 1.7.3
+- 테스트: JUnit 4.13.2
+
+## 모듈 구조
+
+- `:core` — 순수 Kotlin JVM 라이브러리 (`kr.deulimi.core`). 안드로이드 SDK 없이 테스트 가능.
+- `:app` — 안드로이드 앱 (`kr.deulimi.app`), `:core`에 의존.
+  `settings.gradle.kts`는 `ANDROID_HOME` 환경변수나 `local.properties`가 있을 때만 `:app`을 포함한다.
+
+## 로컬 테스트 (:core)
+
+```
+cd deulimi
+./gradlew :core:test
+```
+
+## CI APK
+
+`.github/workflows/deulimi-android.yml` 이 `deulimi/**` 변경 시 `:core:test`, `:app:testDebugUnitTest`,
+`:app:assembleDebug` 를 실행하고 `deulimi-debug-apk` 아티팩트(`app-debug.apk`)를 올린다.
+APK는 저장소에 커밋된 디버그 키(`app/debug.keystore`, 비밀번호 `android`)로 서명된다.
