@@ -73,7 +73,7 @@ class CaptionOverlay(
         setOnClickListener { onClick() }
     }
 
-    private val expanded = LinearLayout(ctx).apply {
+    private val expanded: LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -95,7 +95,7 @@ class CaptionOverlay(
         addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    private val mini = TextView(ctx).apply {
+    private val mini: TextView = TextView(ctx).apply {
         text = "●"
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
         setTextColor(WHITE)
@@ -105,7 +105,7 @@ class CaptionOverlay(
         setOnTouchListener(dragListener { setMinimized(false) })
     }
 
-    private val root = FrameLayout(ctx).apply {
+    private val root: FrameLayout = FrameLayout(ctx).apply {
         addView(expanded, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(mini, FrameLayout.LayoutParams(dp(64), dp(64)))
         applyBackground(this)
@@ -115,7 +115,7 @@ class CaptionOverlay(
         scroll.setOnTouchListener(dragListener(null))
     }
 
-    private val params = WindowManager.LayoutParams(
+    private val params: WindowManager.LayoutParams = WindowManager.LayoutParams(
         0,
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -191,7 +191,7 @@ class CaptionOverlay(
     }
 
     /** 끌어서 창을 옮긴다. 거의 움직이지 않고 뗐으면 [onTap]. */
-    private fun dragListener(onTap: (() -> Unit)?) = object : View.OnTouchListener {
+    private fun dragListener(onTap: (() -> Unit)?): View.OnTouchListener = object : View.OnTouchListener {
         private var downX = 0f
         private var downY = 0f
         private var startX = 0
