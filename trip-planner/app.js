@@ -311,9 +311,12 @@
     if (tab === 'memo') body = viewMemo(trip);
     return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>${esc(c.name)}</h1></header>
       ${board(trip, false)}
-      <details class="date-edit"><summary>📅 출발일 바꾸기</summary>
-        <label>출발일<input type="date" data-act="trip-start" data-trip="${trip.id}" value="${trip.start}" min="${E.today()}"></label>
-        <p class="note">바꾸면 할 일 날짜·D-day 알림·일정 날짜가 새 출발일에 맞춰 다시 계산돼요. 이미 체크한 할 일은 그대로 남아요. ${trip.nights}박 ${trip.nights + 1}일 → 돌아오는 날 ${esc(E.label(E.addDays(trip.start, trip.nights)))}</p></details>
+      <details class="date-edit"${dateOpen === trip.id ? ' open' : ''}><summary>📅 출발일·귀국일 바꾸기</summary>
+        <div class="row">
+          <label>출발일<input type="date" data-act="trip-start" data-trip="${trip.id}" value="${trip.start}" min="${E.today()}"></label>
+          <label>귀국일<input type="date" data-act="trip-end" data-trip="${trip.id}" value="${E.addDays(trip.start, trip.nights)}" min="${E.addDays(trip.start, 1)}" max="${E.addDays(trip.start, 30)}"></label>
+        </div>
+        <p class="note">지금 ${trip.nights}박 ${trip.nights + 1}일이에요. 출발일만 바꾸면 기간은 그대로 두고 귀국일이 함께 옮겨가요. 귀국일을 바꾸면 일정 일수·숙박비·준비물 양이 다시 계산돼요. 이미 체크한 할 일은 그대로 남아요.</p></details>
       <nav class="tabs" aria-label="여행 메뉴">${TABS.map(([k, v]) => `<a href="#/trip/${id}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
       <main class="trip-body">${body}</main>`;
   }
@@ -463,6 +466,7 @@
   }
 
   /* ── 라우팅 ── */
+  let dateOpen = ''; // 날짜 바꾸기 패널을 다시 그린 뒤에도 열어 두기
   let flipOnce = true; // 보드 플립은 화면이 바뀔 때 한 번만
   function render() {
     const h = location.hash.replace(/^#\/?/, '').split('/');
@@ -546,9 +550,16 @@
       const t = tripOf(el.dataset.trip), v = el.value;
       if (!v || v === t.start) return;
       if (v < E.today()) { toast('지난 날짜는 고를 수 없어요.'); el.value = t.start; return; }
-      t.start = v; delete t.weather; delete t.weatherAt; save(); flipOnce = true; render(); maybeWeather(t);
+      t.start = v; delete t.weather; delete t.weatherAt; dateOpen = t.id; save(); flipOnce = true; render(); maybeWeather(t);
       const late = taskList(t).filter((x) => !x.done && x.date < E.today()).length;
       toast(`${E.label(v)} 출발로 바꿨어요.${late ? ` 날짜가 지난 할 일 ${late}개는 맨 위에 모아 둘게요.` : ''}`);
+    }
+    if (a === 'trip-end') {
+      const t = tripOf(el.dataset.trip), n = E.diff(t.start, el.value);
+      if (!el.value || n === t.nights) return;
+      if (n < 1 || n > 30) { toast(n < 1 ? '귀국일은 출발 다음 날부터 고를 수 있어요.' : '최대 30박까지 잡을 수 있어요.'); el.value = E.addDays(t.start, t.nights); return; }
+      const before = t.nights; t.nights = n; dateOpen = t.id; save(); flipOnce = true; render();
+      toast(`${E.label(el.value)} 귀국 · ${n}박 ${n + 1}일로 바꿨어요.${n > before && n + 1 > E.course(t.courseId).days.length ? ' 늘어난 날은 자유 일정으로 넣었어요.' : ''}`);
     }
     if (a === 'owner') setTask(el.dataset.trip, el.dataset.task, { owner: el.value });
     if (a === 'pack') { const t = tripOf(el.dataset.trip); t.packed = t.packed || {}; t.packed[el.dataset.item] = el.checked; save(); render(); }
