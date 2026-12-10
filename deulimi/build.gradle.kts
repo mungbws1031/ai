@@ -1,5 +1,2 @@
-// 안드로이드 플러그인은 :app 모듈에서만 해석한다(SDK 없는 환경에서도 :core를 빌드할 수 있도록).
-plugins {
-    alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.kotlin.serialization) apply false
-}
+// 플러그인은 각 모듈에서 직접 적용한다. 안드로이드 플러그인은 :app에서만 해석되므로
+// Android SDK가 없는 환경에서도 :core를 빌드할 수 있다.
