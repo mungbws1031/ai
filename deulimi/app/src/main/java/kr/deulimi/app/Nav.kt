@@ -1,16 +1,10 @@
 package kr.deulimi.app
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +17,7 @@ import kr.deulimi.app.ui.CaptionsScreen
 import kr.deulimi.app.ui.CardsScreen
 import kr.deulimi.app.ui.HomeScreen
 import kr.deulimi.app.ui.OnboardingScreen
+import kr.deulimi.app.ui.SamsungGuideScreen
 import kr.deulimi.app.ui.VibrationScreen
 
 object Routes {
@@ -67,14 +62,6 @@ fun AppNav(settings: SettingsRepo, openOnboarding: Boolean = false, focusKey: St
         }
         composable(Routes.CARDS) { CardsScreen(settings) }
         composable(Routes.VIBRATION) { VibrationScreen(settings) }
-        // 아래 화면은 이후 작업에서 교체된다.
-        composable(Routes.SAMSUNG) { Placeholder() }
-    }
-}
-
-@Composable
-private fun Placeholder() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("준비 중", fontSize = 28.sp)
+        composable(Routes.SAMSUNG) { SamsungGuideScreen() }
     }
 }
