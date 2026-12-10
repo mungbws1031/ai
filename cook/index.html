@@ -2042,7 +2042,7 @@ function fridgeNotify(force){
   if(!arr.length){ if(force) alert("곧 만료될 재료가 없어요 👍"); return; }
   const msg=arr.map(x=>{ const d=frDday(frUseby(x)); return x.name+" ("+(d<0?"만료":d===0?"오늘":"D-"+d)+")"; }).join(", ");
   const LN=nativePlugin("LocalNotifications");
-  if(LN&&_notifPerm===true){ try{ LN.schedule({notifications:[{id:FRIDGE_NOTIF_ID,title:"🧊 냉장고 — 곧 써야 해요",body:msg}]}); }catch(e){} }
+  if(LN&&_notifPerm===true){ try{ LN.schedule({notifications:[{id:FRIDGE_NOTIF_ID,title:"🧊 냉장고 — 곧 써야 해요",body:msg,isExactNotification:false}]}); }catch(e){} }
   else if("Notification" in window && Notification.permission==="granted") new Notification("🧊 냉장고 — 곧 써야 해요", {body:msg, icon:"./icon-192.png"});
   else if(force) alert("⚠️ 곧 써야 할 재료\n\n"+msg);
 }
@@ -2358,13 +2358,15 @@ function ensureNotifPermission(){
   })();
   return _notifAsk;
 }
-/* 요리 타이머 알림: 언제나 '지금 끝나는 시각' 하나만 예약돼 있게, 새로 걸기 전에 항상 지운다 */
+/* 정확한 알람(isExactNotification)은 쓰지 않는다: 켜 두면 안드로이드 12+에서 예약할 때마다 시스템 설정 화면이 튀어나오고,
+   플레이 심사 부담도 생긴다. 대신 몇 분 늦게 올 수 있어 화면 안 타이머가 기본이다
+   요리 타이머 알림: 언제나 '지금 끝나는 시각' 하나만 예약돼 있게, 새로 걸기 전에 항상 지운다 */
 async function timerAlertSchedule(endAt,title,body){
   const LN=nativePlugin("LocalNotifications"); if(!LN) return;
   const my=++_timerSeq;
   try{ await LN.cancel({notifications:[{id:TIMER_NOTIF_ID}]}); }catch(e){}
   if(!(await ensureNotifPermission())||my!==_timerSeq) return;
-  try{ await LN.schedule({notifications:[{id:TIMER_NOTIF_ID,title,body,schedule:{at:new Date(endAt),allowWhileIdle:true}}]}); }catch(e){}
+  try{ await LN.schedule({notifications:[{id:TIMER_NOTIF_ID,title,body,isExactNotification:false,schedule:{at:new Date(endAt),allowWhileIdle:true}}]}); }catch(e){}
 }
 async function timerAlertCancel(){
   const LN=nativePlugin("LocalNotifications"); if(!LN) return;

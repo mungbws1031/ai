@@ -167,4 +167,22 @@ test("KeepAwake 없음: 요리 모드 진입·종료 오류 없음", () => withN
   await page.click('#dishSheet [data-ck="exit"]');
 }, { plugins: ["LocalNotifications"] }));
 
+/* ── 검토: 정확한 알람(설정 화면 튀어나옴) 쓰지 않기 ── */
+test("검토: 타이머·냉장고 알림은 정확한 알람을 요구하지 않는다(isExactNotification:false)", () => withNative(async page => {
+  await openCook(page, DISH); await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  await page.click('#dishSheet [data-ck="exit"]');
+  await page.evaluate(() => { closeDishSheet && closeDishSheet(); saveFridge([{ name: "두부", bought: frAddDays(frToday(), -2), days: 3 }]); showView("fridge"); });
+  await page.click("#frNotif"); await tick(page); await tick(page);
+  const s = (await notif(page)).filter(c => c.fn === "schedule").map(c => c.arg.notifications[0]);
+  assert.deepStrictEqual(s.map(n => [n.id, n.isExactNotification]), [[7001, false], [7002, false]]);
+}));
+
+test("검토: 앱 매니페스트에서 정확한 알람 권한을 뺀다", () => {
+  const fs = require("fs"), path = require("path");
+  const m = fs.readFileSync(path.join(__dirname, "..", "app/android/app/src/main/AndroidManifest.xml"), "utf8");
+  assert.match(m, /<uses-permission android:name="android\.permission\.SCHEDULE_EXACT_ALARM" tools:node="remove" \/>/);
+  assert.match(m, /xmlns:tools="http:\/\/schemas\.android\.com\/tools"/);
+});
+
 module.exports = { withNative, openCook, toStep, calls };
