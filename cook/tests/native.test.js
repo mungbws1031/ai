@@ -1,0 +1,147 @@
+const { test } = require("node:test");
+const assert = require("node:assert");
+const { APP_URL, loadPlaywright, toFind } = require("./helpers");
+
+/* 앱(Capacitor) 흉내: 가짜 플러그인이 받은 호출을 window.__calls 에 쌓는다 */
+async function withNative(fn, { perm = "granted", plugins = ["LocalNotifications", "KeepAwake"], native = true } = {}) {
+  const pw = loadPlaywright();
+  const browser = await pw.chromium.launch();
+  try {
+    const ctx = await browser.newContext(pw.devices["Pixel 7"]);
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(4000);
+    const errors = [], dialogs = [];
+    page.on("pageerror", e => errors.push(String(e)));
+    page.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });
+    page.__dialogs = dialogs;
+    if (native) await page.addInitScript(({ perm, plugins }) => {
+      window.__calls = [];
+      const fake = name => new Proxy({}, { get: (_, fn) => async arg => {
+        window.__calls.push({ p: name, fn, arg: arg === undefined ? null : JSON.parse(JSON.stringify(arg)) });
+        if (fn === "checkPermissions") return { display: perm };
+        if (fn === "requestPermissions") return { display: perm === "prompt" ? "granted" : perm };
+        return {};
+      } });
+      const P = {}; for (const n of plugins) P[n] = fake(n);
+      window.Capacitor = { isNativePlatform: () => true, Plugins: P };
+    }, { perm, plugins });
+    await page.clock.install({ time: new Date("2026-12-10T09:00:00") });
+    await page.goto(APP_URL);
+    await fn(page);
+    assert.deepStrictEqual(errors, []);
+  } finally { await browser.close(); }
+}
+async function openCook(page, name) {
+  await toFind(page);
+  await page.fill("#dishSearch", name);
+  await page.click(`#dishResults [data-dish="${name}"]`);
+  await page.click("#dishSheet .dish-cook");
+  for (const c of await page.locator("#dishSheet .cook-prep input").all()) await c.check();
+  await page.click('#dishSheet [data-ck="prepdone"]');
+}
+async function toStep(page, n) { for (let i = 1; i < n; i++) await page.click('#dishSheet [data-ck="next"]'); }
+const calls = (page, p) => page.evaluate(p => window.__calls.filter(c => !p || c.p === p), p);
+const notif = page => calls(page, "LocalNotifications");
+const tick = page => page.evaluate(() => new Promise(r => setTimeout(r, 0)));
+const DISH = "돼지고기 숙주볶음";
+/* 시계가 실제로 흐르므로 클릭까지 걸린 시간(2초 이내)은 허용 */
+const near = (at, want) => { const t = new Date(at).getTime(); assert.ok(t >= want && t <= want + 2000, `${t} vs ${want}`); };
+
+/* ── Task 1: 휴대폰 알림 ── */
+test("타이머를 켜면 끝 시각에 알림을 예약한다", () => withNative(async page => {
+  await openCook(page, DISH); await toStep(page, 3);
+  const t0 = await page.evaluate(() => Date.now());
+  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  const s = (await notif(page)).filter(c => c.fn === "schedule");
+  assert.strictEqual(s.length, 1, JSON.stringify(s));
+  const n = s[0].arg.notifications[0];
+  assert.strictEqual(n.id, 7001);
+  near(n.schedule.at, t0 + 180000);
+  assert.strictEqual(n.title, "⏰ 시간 됐어요!");
+  assert.strictEqual(n.body, "돼지고기 숙주볶음 3단계 — 상태를 보고 다음 단계로");
+  assert.strictEqual(n.schedule.allowWhileIdle, true);
+}));
+
+test("예약은 하나만: 새로 걸기 전엔 늘 취소, 멈춤·다음 단계는 취소만", () => withNative(async page => {
+  await openCook(page, DISH); await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  await page.clock.runFor(10000);
+  let mark = (await notif(page)).length;
+  await page.click('#dishSheet [data-ck="timer"]'); await tick(page); // 멈춤
+  let after = (await notif(page)).slice(mark);
+  assert.ok(after.length && after.every(c => c.fn === "cancel"), JSON.stringify(after));
+  const t1 = await page.evaluate(() => Date.now());
+  mark = (await notif(page)).length;
+  await page.click('#dishSheet [data-ck="timer"]'); await tick(page); // 이어서
+  after = (await notif(page)).slice(mark);
+  const sc = after.filter(c => c.fn === "schedule");
+  assert.strictEqual(sc.length, 1);
+  near(sc[0].arg.notifications[0].schedule.at, t1 + 170000);
+  mark = (await notif(page)).length;
+  await page.click('#dishSheet [data-ck="next"]'); await tick(page);
+  after = (await notif(page)).slice(mark);
+  assert.ok(after.length && after.every(c => c.fn === "cancel"), JSON.stringify(after));
+  const all = await notif(page);
+  all.forEach((c, k) => { if (c.fn === "schedule") {
+    const prev = all.slice(0, k).filter(x => x.fn === "schedule" || x.fn === "cancel").pop();
+    assert.ok(prev && prev.fn === "cancel" && prev.arg.notifications[0].id === 7001, "schedule 앞에 cancel");
+  } });
+}));
+
+test("나가면 취소: 요리 모드를 나가거나 맛보기로 넘어가면 남은 알림을 지운다", () => withNative(async page => {
+  await openCook(page, DISH); await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  await page.click('#dishSheet [data-ck="exit"]'); await tick(page);
+  let all = (await notif(page)).filter(c => c.fn !== "checkPermissions");
+  assert.strictEqual(all[all.length - 1].fn, "cancel");
+  await page.click("#dishSheet .dish-cook");
+  for (const c of await page.locator("#dishSheet .cook-prep input").all()) await c.check();
+  await page.click('#dishSheet [data-ck="prepdone"]');
+  await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  await toStep(page, 3); await page.click('#dishSheet [data-ck="next"]'); await tick(page); // 맛보기
+  assert.ok(await page.locator("#dishSheet .cook-taste").count());
+  all = (await notif(page)).filter(c => c.fn !== "checkPermissions");
+  assert.strictEqual(all[all.length - 1].fn, "cancel");
+}));
+
+test("권한 거부: 예약하지 않고 화면 타이머는 돌며, 안내는 한 번만", () => withNative(async page => {
+  await openCook(page, DISH); await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("남음"));
+  assert.strictEqual((await notif(page)).filter(c => c.fn === "schedule").length, 0);
+  assert.strictEqual(await page.innerText("#toastMsg"), "알림이 꺼져 있어요. 타이머는 화면을 켜 두면 울려요");
+  const n0 = (await notif(page)).filter(c => /Permissions/.test(c.fn)).length;
+  await page.click('#dishSheet [data-ck="timer"]'); await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  assert.strictEqual((await notif(page)).filter(c => /Permissions/.test(c.fn)).length, n0);
+}, { perm: "denied" }));
+
+test("플러그인 없음: 앱이어도 오류 없이 화면 타이머로", () => withNative(async page => {
+  await openCook(page, DISH); await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]');
+  assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("남음"));
+  await page.click('#dishSheet [data-ck="timer"]');
+  await page.click('#dishSheet [data-ck="next"]');
+  await page.click('#dishSheet [data-ck="exit"]');
+}, { plugins: [] }));
+
+test("웹에서는 예약하지 않는다(회귀)", () => withNative(async page => {
+  await openCook(page, DISH); await toStep(page, 3);
+  await page.click('#dishSheet [data-ck="timer"]');
+  assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("남음"));
+  await page.click('#dishSheet [data-ck="exit"]');
+}, { native: false }));
+
+test("냉장고 알림도 휴대폰 알림으로", () => withNative(async page => {
+  await page.evaluate(() => { saveFridge([{ name: "두부", bought: frAddDays(frToday(), -2), days: 3 }]); showView("fridge"); });
+  await page.click("#frNotif"); await tick(page); await tick(page);
+  const s = (await notif(page)).filter(c => c.fn === "schedule");
+  assert.strictEqual(s.length, 1, JSON.stringify(await notif(page)));
+  const n = s[0].arg.notifications[0];
+  assert.strictEqual(n.id, 7002);
+  assert.strictEqual(n.title, "🧊 냉장고 — 곧 써야 해요");
+  assert.ok(n.body.includes("두부 (D-1)"), n.body);
+  assert.deepStrictEqual(page.__dialogs, []);
+}));
+
+module.exports = { withNative, openCook, toStep, calls };

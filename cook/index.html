@@ -2043,10 +2043,13 @@ function fridgeNotify(force){
   const arr=loadFridge().filter(x=>frDday(frUseby(x))<=2);
   if(!arr.length){ if(force) alert("곧 만료될 재료가 없어요 👍"); return; }
   const msg=arr.map(x=>{ const d=frDday(frUseby(x)); return x.name+" ("+(d<0?"만료":d===0?"오늘":"D-"+d)+")"; }).join(", ");
-  if("Notification" in window && Notification.permission==="granted") new Notification("🧊 냉장고 — 곧 써야 해요", {body:msg, icon:"./icon-192.png"});
+  const LN=nativePlugin("LocalNotifications");
+  if(LN&&_notifPerm===true){ try{ LN.schedule({notifications:[{id:FRIDGE_NOTIF_ID,title:"🧊 냉장고 — 곧 써야 해요",body:msg}]}); }catch(e){} }
+  else if("Notification" in window && Notification.permission==="granted") new Notification("🧊 냉장고 — 곧 써야 해요", {body:msg, icon:"./icon-192.png"});
   else if(force) alert("⚠️ 곧 써야 할 재료\n\n"+msg);
 }
 function enableFridgeNotif(){
+  if(nativePlugin("LocalNotifications")){ ensureNotifPermission().then(ok=>{ if(ok) fridgeNotify(true); else alert("알림이 꺼져 있어요. 냉장고 화면을 열면 상단에 임박/만료 경고가 표시됩니다."); }); return; }
   if(!("Notification" in window)){ alert("이 브라우저는 알림을 지원하지 않아요. 대신 냉장고 화면 상단에 경고가 떠요."); return; }
   Notification.requestPermission().then(p=>{ if(p==="granted") fridgeNotify(true); else alert("알림이 꺼져 있어요. 냉장고 화면을 열면 상단에 임박/만료 경고가 표시됩니다."); });
 }
@@ -2341,6 +2344,35 @@ const SHOP_CONFIG={
 };
 function buyUrl(name){ return SHOP_CONFIG.searchUrl(name); }
 function isNative(){ return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()); }
+/* 앱 기능(Capacitor 플러그인): 앱이고 플러그인이 있을 때만. 없으면(웹·옛 앱) null → 지금 방식 그대로 */
+function nativePlugin(name){ try{ return isNative()&&window.Capacitor.Plugins&&window.Capacitor.Plugins[name]||null; }catch(e){ return null; } }
+const TIMER_NOTIF_ID=7001, FRIDGE_NOTIF_ID=7002;
+let _notifPerm=null, _notifAsk=null, _timerSeq=0;
+/* 알림 권한: 앱 실행 중 한 번만 묻고 결과를 기억한다. 거부면 안내 토스트도 한 번만 */
+function ensureNotifPermission(){
+  const LN=nativePlugin("LocalNotifications"); if(!LN) return Promise.resolve(false);
+  if(_notifPerm!==null) return Promise.resolve(_notifPerm);
+  if(!_notifAsk) _notifAsk=(async()=>{
+    let ok=false;
+    try{ let r=await LN.checkPermissions(); if(r&&/^prompt/.test(r.display)) r=await LN.requestPermissions(); ok=!!(r&&r.display==="granted"); }catch(e){ ok=false; }
+    _notifPerm=ok; if(!ok) toast("알림이 꺼져 있어요. 타이머는 화면을 켜 두면 울려요");
+    return ok;
+  })();
+  return _notifAsk;
+}
+/* 요리 타이머 알림: 언제나 '지금 끝나는 시각' 하나만 예약돼 있게, 새로 걸기 전에 항상 지운다 */
+async function timerAlertSchedule(endAt,title,body){
+  const LN=nativePlugin("LocalNotifications"); if(!LN) return;
+  const my=++_timerSeq;
+  try{ await LN.cancel({notifications:[{id:TIMER_NOTIF_ID}]}); }catch(e){}
+  if(!(await ensureNotifPermission())||my!==_timerSeq) return;
+  try{ await LN.schedule({notifications:[{id:TIMER_NOTIF_ID,title,body,schedule:{at:new Date(endAt),allowWhileIdle:true}}]}); }catch(e){}
+}
+async function timerAlertCancel(){
+  const LN=nativePlugin("LocalNotifications"); if(!LN) return;
+  _timerSeq++;
+  try{ await LN.cancel({notifications:[{id:TIMER_NOTIF_ID}]}); }catch(e){}
+}
 function openExternal(url){ if(isNative()) window.open(url,"_system"); else window.open(url,"_blank","noopener"); }
 function cartShareText(){
   const {buy,home}=cartView();
@@ -2390,7 +2422,7 @@ $("cartHome").addEventListener("click",e=>{
 $("cartCook").addEventListener("click",e=>{ const b=e.target.closest("button[data-cook]"); if(b) openHowTo(b.dataset.cook); });
 $("cartClear").onclick=()=>{ if(!confirm("장바구니를 모두 비울까요?")) return; clearCart(); renderCart(); };
 $("cartShare").onclick=shareCart;
-if(isNative()&&$("frNotif")) $("frNotif").style.display="none";
+if(isNative()&&!nativePlugin("LocalNotifications")&&$("frNotif")) $("frNotif").style.display="none";
 updateCartBadge();
 _dishesReady=true; showStyleDesc();
 (function(){ /* 첫 진입: 새로고침·뒤로가기로 돌아오면 저장된 화면 복원 */
@@ -2770,7 +2802,7 @@ function kidAltDishes(name){
   const easy=shuffle(rest.filter(d=>lv(d)<=1)), more=shuffle(rest.filter(d=>lv(d)>1));
   return liked.concat(easy,more).slice(0,3);
 }
-function endCookMode(){ stopCookTimer(); if(_cook&&_cook.mvTid) clearInterval(_cook.mvTid); cookWake(false); _cook=null; }
+function endCookMode(){ stopCookTimer(); timerAlertCancel(); if(_cook&&_cook.mvTid) clearInterval(_cook.mvTid); cookWake(false); _cook=null; }
 function startCookMode(styleId,dish,serv,onBack){
   const steps=dishSteps(dish).steps; if(!steps.length) return;
   endCookMode();
@@ -2821,7 +2853,8 @@ function startCookMode(styleId,dish,serv,onBack){
     draw();
   };
   const viewKey=()=>{ const c=_cook; return [c.i,c.done,!!c.endAt,!!c.over,c.lv].join("|"); };
-  const runTimer=ms=>{ const c=_cook; stopCookTimer(); c.endAt=Date.now()+ms; c.over=null; c.lv=0; c.tid=setInterval(tick,1000); };
+  const runTimer=ms=>{ const c=_cook; stopCookTimer(); c.endAt=Date.now()+ms; c.over=null; c.lv=0; c.tid=setInterval(tick,1000);
+    timerAlertSchedule(c.endAt,"⏰ 시간 됐어요!",`${dish.name} ${c.i+1}단계 — 상태를 보고 다음 단계로`); };
   const fireHtml=t=>{ const f=stepFire(t); return f?`<div class="cook-fire"><b>${FIRE[f].emoji} ${FIRE[f].label}</b> <span>냄비: ${esc(FIRE[f].pot)}</span></div>`:""; };
   const whyHtml=i=>{ const w=stepWhy(dish,i); if(!w) return "";
     const op=_cook.whyOpen&&i in _cook.whyOpen?_cook.whyOpen[i]:i===firstWhy;
@@ -2903,7 +2936,7 @@ function startCookMode(styleId,dish,serv,onBack){
       fixHtml(weight,"kid_reject")+
       `<div class="cook-kid-pick">${others.map(d=>`<button data-dish="${escAttr(d.name)}">${esc(d.emoji)} ${esc(d.name)}</button>`).join("")}</div>`;
   };
-  const go=i=>{ stopCookTimer(); stopMove(); Object.assign(_cook,{i,left:0,endAt:null,over:null,lv:0}); draw(); };
+  const go=i=>{ stopCookTimer(); timerAlertCancel(); stopMove(); Object.assign(_cook,{i,left:0,endAt:null,over:null,lv:0}); draw(); };
   sh.onchange=e=>{
     const c=_cook, p=e.target.closest&&e.target.closest("[data-prep]"); if(!c||!p) return;
     c.prep[+p.dataset.prep]=p.checked;
@@ -2928,11 +2961,11 @@ function startCookMode(styleId,dish,serv,onBack){
     if(!b){ if(e.target===sh){ endCookMode(); closeDishSheet(); } return; }
     const k=b.dataset.ck;
     if(k==="prepdone"){ if(prepLines.every((_,j)=>c.prep[j])) go(0); }
-    else if(k==="next"){ if(c.i<steps.length-1) go(c.i+1); else { stopCookTimer(); stopMove(); Object.assign(c,{done:true,endAt:null,over:null,lv:0,left:0}); draw(); } }
+    else if(k==="next"){ if(c.i<steps.length-1) go(c.i+1); else { stopCookTimer(); timerAlertCancel(); stopMove(); Object.assign(c,{done:true,endAt:null,over:null,lv:0,left:0}); draw(); } }
     else if(k==="prev") go(c.i-1); // 1단계에서 누르면 준비 체크로(체크한 것은 그대로)
     else if(k==="back"){ c.done=false; draw(); }
     else if(k==="timer"){
-      if(c.endAt){ c.left=Math.max(1,Math.ceil((c.endAt-Date.now())/1000)); c.endAt=null; stopCookTimer(); draw(); return; }
+      if(c.endAt){ c.left=Math.max(1,Math.ceil((c.endAt-Date.now())/1000)); c.endAt=null; stopCookTimer(); timerAlertCancel(); draw(); return; }
       runTimer((c.left>0?c.left:stepTimerSec(steps[c.i]))*1000); draw();
     }
     else if(k==="move"){ const st=c.mv&&moveState(); if(st&&!st.fin) stopMove(); else startMove(); draw(); }
