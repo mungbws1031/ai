@@ -33,11 +33,13 @@ class Torch(context: Context) {
         handler.post(tick)
     }
 
-    /** 항상 끈다. */
-    fun stop() {
+    /** 우리가 켠 경우(또는 [restoreOff]가 true일 때)만 끈다. 사용자가 켠 손전등은 건드리지 않는다. */
+    fun stop(restoreOff: Boolean = false) {
+        val owned = running || restoreOff
         running = false
         handler.removeCallbacks(tick)
         on = false
+        if (!owned) return
         if (cameraId == null) cameraId = findFlashCamera()
         set(false)
     }

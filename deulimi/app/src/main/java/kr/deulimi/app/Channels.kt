@@ -46,16 +46,16 @@ object Channels {
     fun id(context: Context, base: String): String = channelId(base, currentVersion(context))
 
     /**
-     * 채널을 (없으면) 만들고, 옛 버전 채널은 지운다.
+     * [version]은 한 번 읽은 값을 넘겨 쓴다. 채널을 (없으면) 만들고, 옛 버전 채널은 지운다.
      * 전화 채널은 진동을 끄고(진동은 알림 컨트롤러가 알람 속성으로 직접 울린다) 방해금지를 무시한다.
      */
-    fun ensure(context: Context, patterns: Map<Situation, String>) {
+    fun ensure(context: Context, patterns: Map<Situation, String>, version: Int = currentVersion(context)) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        val version = currentVersion(context)
         for ((base, situation) in situations) {
             val id = channelId(base, version)
             val isCall = base == CALL || base == FAVORITE_CALL
-            if (nm.getNotificationChannel(id) == null) {
+            // 전화 채널은 매번 다시 만든다: 방해금지 무시는 알림 정책 접근이 있을 때 만들거나 갱신해야 적용된다.
+            if (isCall || nm.getNotificationChannel(id) == null) {
                 val ch = NotificationChannel(id, names.getValue(base), NotificationManager.IMPORTANCE_HIGH)
                 ch.setSound(null, null)
                 ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC

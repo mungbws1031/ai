@@ -34,20 +34,27 @@ class PhoneStateReceiver : BroadcastReceiver() {
         val pending = goAsync()
         // 한 줄로 차례대로 처리해야 울림→끊김 순서가 뒤집히지 않는다.
         worker.execute {
+            var keep = false
             try {
-                handle(app, state, number)
+                keep = handle(app, state, number, pending)
             } finally {
-                pending.finish()
+                if (!keep) pending.finish()
             }
         }
     }
 
-    private fun handle(app: Context, state: CallState, number: String?) {
+    /** @return true면 [pending]을 컨트롤러가 쥐고 있다(전화가 끝나거나 50초가 지나면 컨트롤러가 끝낸다). */
+    private fun handle(app: Context, state: CallState, number: String?, pending: PendingResult): Boolean {
+        var held = false
         val contact = if (state == CallState.RINGING) lookup(app, number) else null
         val label = CallerLabel.of(contact?.first, number)
         runCatching {
             if (state == CallState.RINGING) {
-                CallAlertController.start(app, label, contact?.second ?: false)
+                // 포그라운드 서비스를 못 띄우면 수신기를 붙들고 있어 프로세스를 살려 둔다.
+                if (!CallAlertController.start(app, label, contact?.second ?: false)) {
+                    CallAlertController.hold(pending)
+                    held = true
+                }
             } else {
                 CallAlertController.stop(app)
             }
@@ -56,6 +63,7 @@ class PhoneStateReceiver : BroadcastReceiver() {
             val missed = runBlocking { MissedCallStore.onState(app, state, label, System.currentTimeMillis()) }
             if (state == CallState.IDLE) MissedCallStore.updateNotification(app, missed)
         }
+        return held
     }
 
     /** (이름, 즐겨찾기 여부). 권한이 없거나 못 찾으면 null. */

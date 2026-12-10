@@ -1,84 +1,89 @@
 package kr.deulimi.app.call
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.hardware.input.InputManager
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import kr.deulimi.core.FlashTiming
 
 /**
  * 화면 가장자리 24dp 테두리를 밝은 노랑(#FFD600)과 투명으로 번갈아 보여 준다.
- * 터치를 통과시키고 포커스를 가져가지 않아 전화 화면을 가리지 않는다. 메인 스레드에서 쓴다.
+ * 위·아래·왼쪽·오른쪽 띠 창 네 개로 나누어 화면 가운데는 어떤 창도 덮지 않고, 창 투명도는
+ * 시스템이 터치를 막지 않는 최대치(maximumObscuringOpacityForTouch) 이하로 둔다.
+ * 그래서 삼성 전화 화면의 받기·거절 버튼이 그대로 눌린다. 메인 스레드에서 쓴다.
  * "다른 앱 위에 표시" 권한이 없으면 아무것도 하지 않는다.
  */
 class EdgeFlashOverlay(context: Context) {
     private val appContext = context.applicationContext
     private val windowManager = appContext.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
-    private var view: FrameView? = null
+    private val views = mutableListOf<View>()
     private var lit = false
 
     private val tick = object : Runnable {
         override fun run() {
-            val v = view ?: return
+            if (views.isEmpty()) return
             lit = !lit
-            v.lit = lit
-            v.invalidate()
+            views.forEach { it.setBackgroundColor(if (lit) YELLOW else Color.TRANSPARENT) }
             handler.postDelayed(this, if (lit) FlashTiming.ON_MS else FlashTiming.OFF_MS)
         }
     }
 
     fun show() {
-        if (view != null) return
+        if (views.isNotEmpty()) return
         if (!Settings.canDrawOverlays(appContext)) return
-        val v = FrameView(appContext)
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
+        val max = appContext.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
+        val alpha = minOf(0.8f, max)
+        val px = (24f * appContext.resources.displayMetrics.density).toInt()
+        val full = WindowManager.LayoutParams.MATCH_PARENT
+        // (가로, 세로, 붙는 쪽)
+        val strips = listOf(
+            Triple(full, px, Gravity.TOP),
+            Triple(full, px, Gravity.BOTTOM),
+            Triple(px, full, Gravity.START),
+            Triple(px, full, Gravity.END),
         )
-        try {
-            windowManager.addView(v, lp)
-        } catch (_: RuntimeException) {
-            return
+        for ((w, h, gravity) in strips) {
+            val v = View(appContext)
+            v.setBackgroundColor(Color.TRANSPARENT)
+            val lp = WindowManager.LayoutParams(
+                w, h,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            )
+            lp.gravity = gravity
+            lp.alpha = alpha
+            try {
+                windowManager.addView(v, lp)
+                views.add(v)
+            } catch (_: RuntimeException) {
+            }
         }
-        view = v
         lit = false
-        handler.post(tick)
+        if (views.isNotEmpty()) handler.post(tick)
     }
 
     fun hide() {
         handler.removeCallbacks(tick)
-        val v = view ?: return
-        view = null
-        try {
-            windowManager.removeView(v)
-        } catch (_: RuntimeException) {
+        views.forEach { v ->
+            try {
+                windowManager.removeView(v)
+            } catch (_: RuntimeException) {
+            }
         }
+        views.clear()
     }
 
-    private class FrameView(context: Context) : View(context) {
-        var lit = false
-        private val thickness = 24f * context.resources.displayMetrics.density
-        private val paint = Paint().apply {
-            style = Paint.Style.STROKE
-            color = Color.parseColor("#FFD600")
-            strokeWidth = thickness * 2 // 화면 가장자리에 걸쳐 그리면 안쪽 절반만 보인다.
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            if (!lit) return
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
-        }
+    private companion object {
+        val YELLOW = Color.parseColor("#FFD600")
     }
 }

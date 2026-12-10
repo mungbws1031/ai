@@ -29,6 +29,11 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name="kr.deulimi.app.call.CallAlertService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
         <receiver
             android:name="kr.deulimi.app.call.PhoneStateReceiver"
             android:exported="true">
