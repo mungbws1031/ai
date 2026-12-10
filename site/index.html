@@ -97,6 +97,20 @@
   .legend{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-bottom:8px; }
   .legend i{ display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:4px; }
 
+  /* 좌석 선택 팝업(모달) */
+  .modal-backdrop{ position:fixed; inset:0; background:rgba(5,7,15,.72); backdrop-filter:blur(2px);
+                   display:flex; align-items:center; justify-content:center; padding:16px; z-index:50;
+                   animation:fadein .15s ease; }
+  @keyframes fadein{ from{ opacity:0; } to{ opacity:1; } }
+  .modal-card{ background:#232a45; border:1px solid rgba(255,255,255,.16); border-radius:14px; padding:14px 16px 16px;
+               width:100%; max-width:560px; max-height:86vh; overflow:auto;
+               box-shadow:0 24px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.4); animation:popin .18s ease; }
+  @keyframes popin{ from{ transform:scale(.94); opacity:.4; } to{ transform:scale(1); opacity:1; } }
+  .modal-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:12px; }
+  .modal-head .x{ flex:none; width:30px; height:30px; padding:0; line-height:1; font-size:16px; border-radius:8px; }
+  .modal-foot{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:4px; }
+  .modal-foot #modalPick{ font-size:13px; color:var(--muted); }
+
   .stat{ display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
   .stat b{ font-family:ui-monospace,monospace; text-align:right; }
   .grade{ font-size:40px; font-weight:800; text-align:center; margin:6px 0; }
@@ -213,11 +227,19 @@
       </div>
     </div>
 
-    <!-- 3b. 구역 상세 좌석 -->
-    <div id="sectionDetail" class="hidden">
-      <button class="ghost" onclick="backToOverview()" style="margin-bottom:10px">◀ 구역 선택으로</button>
-      <div class="meta" id="secTitle" style="margin-bottom:8px"></div>
-      <div id="seatGrid" class="seatmap"></div>
+    <!-- 3b. 구역 상세 좌석 (팝업/모달) -->
+    <div id="sectionDetail" class="hidden modal-backdrop" onclick="if(event.target===this)closeSection()">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-head">
+          <div class="meta" id="secTitle"></div>
+          <button class="ghost x" onclick="closeSection()" aria-label="닫기">✕</button>
+        </div>
+        <div id="seatGrid" class="seatmap"></div>
+        <div class="modal-foot">
+          <span id="modalPick"></span>
+          <button class="ghost" onclick="closeSection()">◀ 구역 선택으로</button>
+        </div>
+      </div>
     </div>
 
     <div class="meta center" id="seatHint"></div>
@@ -259,6 +281,8 @@ const GRADES = {
   A:  { name:"A석",   price:110000, color:"#4aa3df" },
   B:  { name:"B석",   price:88000,  color:"#8a94a6" },
 };
+// 공연장별 등급 재정의(이름/가격/색)가 있으면 우선 적용
+function GR(k){ const g=(typeof T!=="undefined")&&T.venue&&T.venue.grades; return (g&&g[k])||GRADES[k]; }
 const GRADE_RANK = { VIP:0, R:1, S:2, A:3, B:4 };
 
 //// 공연장 좌석도 (실제 구조 참고 · 근사 배치, 좌석수 확대) ////
@@ -267,14 +291,12 @@ function S(id,label,grade,r,c){ return {id,label,grade,rows:r,cols:c}; }
 function nseats(tier,grade,r,c,from,to){ const a=[]; for(let n=from;n<=to;n++) a.push(S(tier+n, `${tier} ${n}`, grade, r, c)); return a; }
 
 const VENUES = {
-  hwajung: { name:"고려대 화정체육관", note:"공식 좌석배치도(콘서트) 기준 · FLOOR+2층 · 4,350석",
-    geo:{ left:["I","J","K","L"], right:["F","E","D","C"], floor:["F1","F2","F3","F4"], front:["M","N","A","B"], console:"CONSOLE" }, zones:[
+  hwajung: { name:"고려대 화정체육관", note:"콘서트 좌석배치도 · FLOOR+2층 · 전석 110,000 / 시야제한석 99,000",
+    grades:{ VIP:{ name:"VIP석", price:110000, color:"#74c7ec" }, A:{ name:"일반석", price:110000, color:"#1f9d57" }, B:{ name:"시야제한석", price:99000, color:"#e58aad" } },
+    geo:{ left:["J","K","L"], right:["E","D","C"], floor:["F1","F2","F3","F4"], front:["M","N","A","B"], console:"CONSOLE" }, zones:[
     { band:"FLOOR (무대 앞)", secs:[ S("F1","F1","VIP",10,20), S("F2","F2","VIP",10,20), S("F3","F3","VIP",10,20), S("F4","F4","VIP",14,14) ] },
-    { band:"2층 측면 상 (무대쪽)", secs:[ S("I","I","R",12,29), S("F","F","R",14,25) ] },
-    { band:"2층 측면 중상", secs:[ S("J","J","S",13,20), S("E","E","S",13,20) ] },
-    { band:"2층 측면 중하", secs:[ S("K","K","S",17,22), S("D","D","S",15,18) ] },
-    { band:"2층 코너 (하)", secs:[ S("L","L","A",14,21), S("C","C","A",15,20) ] },
-    { band:"2층 무대 정면", secs:[ S("M","M","A",10,29), S("N","N","A",13,20), S("A","A","A",13,20), S("B","B","A",16,18) ] },
+    { band:"2층 일반석", secs:[ S("K","K","A",17,22), S("L","L","A",14,21), S("D","D","A",15,18), S("M","M","A",10,29), S("N","N","A",13,20), S("A","A","A",13,20), S("B","B","A",16,18) ] },
+    { band:"2층 시야제한석", secs:[ S("J","J","B",13,20), S("E","E","B",13,20), S("C","C","B",15,20) ] },
   ]},
   jamsil: { name:"잠실실내체육관", note:"체조경기장형 · 플로어+1·2·3층", zones:[
     { band:"플로어", secs:[ S("FA","플로어 A","VIP",12,16), S("FB","플로어 B","VIP",12,16), S("FC","플로어 C","R",12,16) ] },
@@ -400,17 +422,11 @@ function startCountdown(){
   T.capTries = 0;
   T.refreshes = 0;
   T.earlyRefresh = 0;
-  // 랜덤(약 50%): 정시에 버튼이 자동 활성화되지 않고 직접 새로고침해야 입장
-  T.mustRefresh = Math.random() < 0.5;
-  if(T.mustRefresh){
-    $("openBtn").disabled = false;
-    $("openBtn").textContent = "🔄 새로고침";
-    $("openHint").innerHTML = "⚠️ 이 공연은 버튼이 자동으로 안 열려요! <b>정시(00:00)에 직접 🔄 새로고침</b>해야 입장됩니다. (너무 일찍 누르면 헛수고)";
-  } else {
-    $("openBtn").disabled = true;
-    $("openBtn").textContent = "예매하기";
-    $("openHint").innerHTML = "정시에 '예매하기'가 활성화돼요. 너무 일찍 누르면 실패로 기록됩니다.";
-  }
+  // 항상 정시(00:00)에 '예매하기' 버튼이 활성화되는 방식 (새로고침 모드 없음)
+  T.mustRefresh = false;
+  $("openBtn").disabled = true;
+  $("openBtn").textContent = "예매하기";
+  $("openHint").innerHTML = "정시에 '예매하기'가 활성화돼요. 너무 일찍 누르면 실패로 기록됩니다.";
   show("s_count");
   tick();
 }
@@ -531,7 +547,7 @@ function buildVenue(){
   const realElapsed = Math.max(0.3, (performance.now() - (T.openEnabledAt||performance.now()))/1000);
   const elapsed = (realElapsed + misses*PENALTY) * (T.diff.preStart||1);
   T.misses = misses; T.lateSec = misses*PENALTY;
-  const tauBase=[3.0, 6, 10, 16, 26];     // VIP,R,S,A,B 등급별 매진 시간상수(초)
+  const tauBase=[3.0, 6, 10, 16, 48];     // VIP,R,S,A,B 등급별 매진 시간상수(초) — 시야제한석(B)은 훨씬 늦게
   const mul=T.diff.tauMul||1;
   T.allSecs.forEach(s=>{
     const rt=T.secMap[s.id];
@@ -552,7 +568,7 @@ function buildVenue(){
     ln.innerHTML = `✅ 보안문자 한 번에 통과! 남은 좋은 자리를 빠르게 잡으세요.`;
   }
   $("seatNeed").textContent = `${T.need}석 선택`;
-  $("gradeLegend").innerHTML = Object.values(GRADES).map(g=>
+  $("gradeLegend").innerHTML = Object.values(T.venue.grades||GRADES).map(g=>
     `<span><i style="background:${g.color}"></i>${g.name} ${g.price.toLocaleString()}원</span>`).join("");
   T.ticketingMode=false; $("ticketBanner").classList.add("hidden");
   renderOverview(); updatePicked(); updateRemain();
@@ -601,8 +617,8 @@ function popCancellation(secId){
 
 function blockHTML(s){
   const rt=T.secMap[s.id]; const left=rt.total-rt.taken.size; const sold=left<=0;
-  return `<button id="blk-${s.id}" class="block g-${s.grade}${sold?' soldout':''}" ${sold?'disabled':''} onclick="openSection('${s.id}')">
-    <b>${s.label}</b><span>${GRADES[s.grade].name}</span><em>${sold?'매진':left}</em></button>`;
+  return `<button id="blk-${s.id}" class="block g-${s.grade}${sold?' soldout':''}" style="border-color:${GR(s.grade).color}" ${sold?'disabled':''} onclick="openSection('${s.id}')">
+    <b>${s.label}</b><span>${GR(s.grade).name}</span><em>${sold?'매진':left}</em></button>`;
 }
 function renderOverview(){
   T.openSec=null;
@@ -642,23 +658,30 @@ function refreshBlocks(){
 function openSection(secId){
   const s=T.secById[secId], rt=T.secMap[secId];
   T.openSec=secId;
-  $("overview").classList.add("hidden");
-  $("sectionDetail").classList.remove("hidden");
-  $("secTitle").innerHTML = `<b>${T.venue.name}</b> · ${s.label} <span style="color:${GRADES[s.grade].color}">${GRADES[s.grade].name} ${GRADES[s.grade].price.toLocaleString()}원</span> · ${s.rows}열 ${s.cols}석`;
+  $("sectionDetail").classList.remove("hidden");   // 개요는 뒤에 남겨두고 모달만 띄움
+  $("secTitle").innerHTML = `<b>${T.venue.name}</b> · ${s.label} <span style="color:${GR(s.grade).color}">${GR(s.grade).name} ${GR(s.grade).price.toLocaleString()}원</span> · ${s.rows}열 ${s.cols}석`;
   const grid=$("seatGrid"); grid.style.gridTemplateColumns=`repeat(${s.cols},18px)`; grid.innerHTML="";
   const frag=document.createDocumentFragment();
   for(let i=0;i<rt.total;i++){
     const d=document.createElement("div");
     const pid=secId+"#"+i;
     d.className="seat g-"+s.grade+(rt.taken.has(i)?" taken":"")+(T.picked.has(pid)?" sel":"");
+    d.style.background=GR(s.grade).color;
     d.dataset.sec=secId; d.dataset.i=i;
     d.title=`${s.label} ${rowLetter(Math.floor(i/s.cols))}열 ${i%s.cols+1}번`;
     d.onclick=()=>pickSeat(secId,i,d);
     frag.appendChild(d);
   }
   grid.appendChild(frag);
+  updatePicked();
 }
-function backToOverview(){ renderOverview(); }
+function closeSection(){
+  $("sectionDetail").classList.add("hidden");
+  T.openSec=null;
+  refreshBlocks();          // 뒤 개요의 잔여석 수 동기화
+  updatePicked();
+}
+function backToOverview(){ closeSection(); }
 
 function countPickedIn(secId){ let n=0; T.picked.forEach(p=>{ if(p.split("#")[0]===secId) n++; }); return n; }
 function freeInSec(secId){ const rt=T.secMap[secId]; return rt.total - rt.taken.size - countPickedIn(secId); }
@@ -684,10 +707,14 @@ function rivalGrab(){
   let avail=T.allSecs.filter(s=> freeInSec(s.id)>0);
   if(!avail.length){ clearInterval(T.seatTimer); updateRemain(); return; }
   avail.sort((a,b)=> GRADE_RANK[a.grade]-GRADE_RANK[b.grade]);
+  const worstRank=Math.max(...T.allSecs.map(s=>GRADE_RANK[s.grade])); // 시야제한석 등 최하 등급
   for(let k=0;k<T.diff.batch;k++){
     const a2=avail.filter(s=> freeInSec(s.id)>0);
     if(!a2.length) break;
-    const s=a2[Math.floor(Math.pow(Math.random(),2.2)*a2.length)]; // 상위 등급에 치우침
+    // 상위 등급이 남아 있는 동안엔 시야제한석(최하 등급)은 거의 건드리지 않음(가끔 10%만 포함)
+    const better=a2.filter(s=> GRADE_RANK[s.grade]<worstRank);
+    const pool=(better.length && Math.random()>0.1) ? better : a2;
+    const s=pool[Math.floor(Math.pow(Math.random(),2.2)*pool.length)]; // 상위 등급에 치우침
     const i=randomFreeSeat(s.id); if(i<0) continue;
     T.secMap[s.id].taken.add(i);
     if(T.openSec===s.id){ const cell=cellEl(s.id,i);
@@ -721,7 +748,7 @@ function pickSeat(secId,i,d){
   if(T.picked.has(pid)){ T.picked.delete(pid); d.classList.remove("sel"); updatePicked(); return; }
   if(T.picked.size>=T.need){ toast(`${T.need}석까지만 선택할 수 있어요`, true); return; }
   // 실전 재현: 누르는 순간 선점당할 수 있음. 상위 등급일수록 확률↑.
-  const boost={ VIP:1.7, R:1.4, S:1.1, A:0.9, B:0.7 }[T.secById[secId].grade];
+  const boost={ VIP:1.7, R:1.4, S:1.1, A:0.9, B:0.45 }[T.secById[secId].grade];
   const chance=Math.min(0.7, T.diff.preempt*boost);
   if(Math.random()<chance){
     rt.taken.add(i); T.preempted++;
@@ -742,6 +769,10 @@ function updatePicked(){
   $("pickedList").innerHTML = T.picked.size
     ? "✔ 선택: " + [...T.picked].map(seatLabel).join(", ")
     : "구역(블록)을 눌러 좌석을 선택하세요.";
+  const mp=$("modalPick");
+  if(mp) mp.textContent = ready
+    ? `선택 완료 (${T.picked.size}/${T.need}) · 닫고 결제`
+    : `좌석 ${T.picked.size}/${T.need} 선택`;
 }
 
 function goPay(){
@@ -752,7 +783,7 @@ function goPay(){
   $("ticketBanner").classList.add("hidden");
   T.t_seatDone=performance.now();
   let total=0;
-  const labels=[...T.picked].map(pid=>{ const sp=T.secById[pid.split("#")[0]]; total+=GRADES[sp.grade].price; return seatLabel(pid); });
+  const labels=[...T.picked].map(pid=>{ const sp=T.secById[pid.split("#")[0]]; total+=GR(sp.grade).price; return seatLabel(pid); });
   $("paySummary").innerHTML=`
     <div class="stat"><span>공연장</span><b>${T.venue.name}</b></div>
     <div class="stat"><span>좌석</span><b>${labels.join("<br>")}</b></div>
