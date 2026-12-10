@@ -4,6 +4,7 @@ import android.media.AudioManager
 import android.speech.SpeechRecognizer
 import kr.deulimi.app.caption.combineCallState
 import kr.deulimi.app.caption.isCallAudioMode
+import kr.deulimi.app.caption.nextRestartDelayMs
 import kr.deulimi.app.caption.restartDelayMs
 import kr.deulimi.core.CallState
 import org.junit.Assert.assertEquals
@@ -45,5 +46,15 @@ class CaptionLogicTest {
         assertTrue(isCallAudioMode(AudioManager.MODE_RINGTONE))
         assertTrue(isCallAudioMode(AudioManager.MODE_IN_COMMUNICATION))
         assertFalse(isCallAudioMode(AudioManager.MODE_NORMAL))
+    }
+
+    @Test fun repeatedQuietErrorsBackOff() {
+        assertEquals(0L, nextRestartDelayMs(SpeechRecognizer.ERROR_NO_MATCH, 1))
+        assertEquals(0L, nextRestartDelayMs(SpeechRecognizer.ERROR_NO_MATCH, 2))
+        assertEquals(1000L, nextRestartDelayMs(SpeechRecognizer.ERROR_NO_MATCH, 3))
+        assertEquals(1000L, nextRestartDelayMs(SpeechRecognizer.ERROR_SPEECH_TIMEOUT, 5))
+        assertEquals(1500L, nextRestartDelayMs(SpeechRecognizer.ERROR_AUDIO, 4))
+        assertEquals(300L, nextRestartDelayMs(SpeechRecognizer.ERROR_CLIENT, 9))
+        assertNull(nextRestartDelayMs(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, 9))
     }
 }

@@ -3,6 +3,8 @@ package kr.deulimi.app.caption
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import kotlinx.coroutines.CoroutineScope
@@ -14,11 +16,12 @@ import kotlinx.coroutines.launch
 class CaptionTileService : TileService() {
     private var job: Job? = null
     private val scope = CoroutineScope(Dispatchers.Default)
+    private val main = Handler(Looper.getMainLooper())
 
     override fun onStartListening() {
         super.onStartListening()
         refresh(CaptionService.isRunning.value)
-        job = scope.launch { CaptionService.isRunning.collect { refresh(it) } }
+        job = scope.launch { CaptionService.isRunning.collect { on -> main.post { refresh(on) } } // 타일 갱신은 메인 스레드에서 }
     }
 
     override fun onStopListening() {

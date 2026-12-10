@@ -25,7 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kr.deulimi.app.data.SettingsRepo
 import kr.deulimi.core.CallState
@@ -83,11 +82,13 @@ class CaptionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            // 알림 눌러 끄기. 이 경로는 startForegroundService가 아니라서 startForeground 약속이 없다.
             stopSelf()
             return START_NOT_STICKY
         }
-        if (started) return START_NOT_STICKY // 이미 켜져 있다
-        started = true
+        // startForegroundService로 불렸다면 매번 startForeground를 불러야 "did not then call startForeground"
+        // 오류가 없다. 이미 켜져 있어도 다시 부르는 건 해롭지 않다. startForeground가 예외를 던지면 시스템도
+        // 그 호출을 약속으로 치지 않으므로, 그 뒤에 stopSelf 해도 안전하다 (stopSelf는 항상 시도 뒤에 한다).
         try {
             startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } catch (e: Exception) { // ForegroundServiceStartNotAllowedException, SecurityException
@@ -95,11 +96,18 @@ class CaptionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        StreamMuter.restoreLeftover(this) // 지난번에 앱이 죽어 남은 무음이 있으면 먼저 되돌린다
+        if (started) return START_NOT_STICKY
+        started = true
         running.value = true
+        // 글씨 크기를 계속 지켜본다: 첫 값으로 창을 만들고, 이후 값(자막 설정 화면에서 바꾼 것)은 켜진 창에 바로 적용.
         io.launch {
-            val sp = SettingsRepo(applicationContext).captionTextSp.first()
-            handler.post { if (!stopped) begin(sp) }
+            SettingsRepo(applicationContext).captionTextSp.collect { sp ->
+                handler.post {
+                    if (stopped) return@post
+                    val o = overlay
+                    if (o == null) begin(sp) else o.setTextSp(sp)
+                }
+            }
         }
         return START_NOT_STICKY
     }
@@ -133,10 +141,15 @@ class CaptionService : Service() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         receiverRegistered = true
+        // 인터넷 전화(MODE_IN_COMMUNICATION)도 오디오 모드 변화로 알아챈다.
+        getSystemService(AudioManager::class.java)
+            .addOnModeChangedListener(ContextCompat.getMainExecutor(this), modeListener)
         o.render(buffer.lines, buffer.partial)
         l.start()
         applyCallState() // 통화 중에 켰으면 바로 쉰다
     }
+
+    private val modeListener = AudioManager.OnModeChangedListener { applyCallState() }
 
     private var paused = false
 
@@ -178,6 +191,8 @@ class CaptionService : Service() {
         stopped = true
         handler.removeCallbacksAndMessages(null)
         if (receiverRegistered) runCatching { unregisterReceiver(phoneReceiver) }
+        runCatching { getSystemService(AudioManager::class.java).removeOnModeChangedListener(modeListener) }
+        io.cancel()
         loop?.stop()
         overlay?.hide()
         loop = null
@@ -212,6 +227,22 @@ class CaptionService : Service() {
             } catch (e: Exception) { // ForegroundServiceStartNotAllowedException, SecurityException
                 Toast.makeText(context, OPEN_APP_MSG, Toast.LENGTH_LONG).show()
                 StartResult.NOT_ALLOWED
+            }
+        }
+
+        /** 모자란 권한 항목의 키 (온보딩에서 그 줄로 안내). 다 있으면 null. */
+        fun missingPermissionKey(context: Context): String? = when {
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> "mic"
+            !Settings.canDrawOverlays(context) -> "overlay"
+            else -> null
+        }
+
+        /** 켜져 있으면 끄고, 꺼져 있으면 켠다. 권한이 모자라면 [onNeedPermission]에 모자란 항목 키를 준다. */
+        fun toggle(context: Context, onNeedPermission: (String?) -> Unit) {
+            if (running.value) {
+                stop(context)
+            } else if (start(context) == StartResult.NEED_PERMISSION) {
+                onNeedPermission(missingPermissionKey(context))
             }
         }
 

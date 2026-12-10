@@ -10,9 +10,11 @@ class TileLaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (CaptionService.start(this) == StartResult.NEED_PERMISSION) {
+            val key = CaptionService.missingPermissionKey(this)
             startActivity(
                 Intent(this, MainActivity::class.java)
                     .putExtra(MainActivity.EXTRA_OPEN_ONBOARDING, true)
+                    .putExtra(MainActivity.EXTRA_FOCUS, key)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             )
         }

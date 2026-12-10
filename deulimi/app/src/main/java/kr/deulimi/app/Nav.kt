@@ -11,9 +11,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kr.deulimi.app.data.SettingsRepo
@@ -24,6 +26,10 @@ import kr.deulimi.app.ui.OnboardingScreen
 object Routes {
     const val HOME = "home"
     const val ONBOARDING = "onboarding"
+    const val ONBOARDING_PATTERN = "onboarding?focus={focus}"
+
+    /** 모자란 권한 항목으로 바로 가는 온보딩 경로. */
+    fun onboardingFor(key: String?) = if (key == null) ONBOARDING else "onboarding?focus=$key"
     const val CAPTIONS = "captions"
     const val CARDS = "cards"
     const val VIBRATION = "vibration"
@@ -31,7 +37,7 @@ object Routes {
 }
 
 @Composable
-fun AppNav(settings: SettingsRepo, openOnboarding: Boolean = false) {
+fun AppNav(settings: SettingsRepo, openOnboarding: Boolean = false, focusKey: String? = null) {
     // null = 아직 읽는 중. 첫 실행이면 onboarding에서 시작한다.
     val doneFlow = remember(settings) { settings.onboardingDone.map<Boolean, Boolean?> { it } }
     val done by doneFlow.collectAsState(initial = null)
@@ -39,10 +45,15 @@ fun AppNav(settings: SettingsRepo, openOnboarding: Boolean = false) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
 
-    NavHost(nav, startDestination = if (ready && !openOnboarding) Routes.HOME else Routes.ONBOARDING) {
+    NavHost(nav, startDestination = if (ready && !openOnboarding) Routes.HOME else Routes.ONBOARDING_PATTERN) {
         composable(Routes.HOME) { HomeScreen(onNavigate = { nav.navigate(it) }) }
-        composable(Routes.ONBOARDING) {
-            OnboardingScreen(onDone = {
+        composable(
+            Routes.ONBOARDING_PATTERN,
+            arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        ) { entry ->
+            // 처음 열 때(타일에서 온 경우)는 인텐트가 준 항목, 아니면 경로 인자.
+            val focus = entry.arguments?.getString("focus") ?: focusKey
+            OnboardingScreen(focusKey = focus, onDone = {
                 scope.launch {
                     settings.setOnboardingDone()
                     nav.navigate(Routes.HOME) { popUpTo(0) }
@@ -50,7 +61,7 @@ fun AppNav(settings: SettingsRepo, openOnboarding: Boolean = false) {
             })
         }
         composable(Routes.CAPTIONS) {
-            CaptionsScreen(settings, onNeedPermission = { nav.navigate(Routes.ONBOARDING) })
+            CaptionsScreen(settings, onNeedPermission = { nav.navigate(Routes.onboardingFor(it)) })
         }
         // 아래 화면은 이후 작업에서 교체된다.
         for (r in listOf(Routes.CARDS, Routes.VIBRATION, Routes.SAMSUNG)) {

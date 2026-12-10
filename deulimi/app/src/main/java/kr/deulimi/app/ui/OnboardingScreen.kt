@@ -15,6 +15,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +39,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import kr.deulimi.app.Permissions
 
 @Composable
-fun OnboardingScreen(onDone: () -> Unit) {
+fun OnboardingScreen(onDone: () -> Unit, focusKey: String? = null) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
@@ -55,8 +59,18 @@ fun OnboardingScreen(onDone: () -> Unit) {
         tick++
     }
 
+    val scroll = rememberScrollState()
+    val tops = remember { mutableMapOf<String, Int>() }
+    // 모자란 항목이 있으면 그 줄이 보이게 내린다.
+    LaunchedEffect(focusKey) {
+        if (focusKey != null) {
+            delay(200)
+            tops[focusKey]?.let { scroll.animateScrollTo(it) }
+        }
+    }
+
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -72,7 +86,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
         )
         items.forEach { item ->
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth()
+                    .onGloballyPositioned { tops[item.key] = it.positionInParent().y.toInt() }
+                    .then(if (item.key == focusKey && !item.granted) Modifier.background(WarnBg) else Modifier),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(

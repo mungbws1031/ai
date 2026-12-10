@@ -1,6 +1,10 @@
 package kr.deulimi.app.caption
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
+import android.hardware.display.DisplayManager
+import android.view.Display
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -33,7 +37,13 @@ class CaptionOverlay(
     private val onSizeChange: (Int) -> Unit = {},
     private val onClose: () -> Unit = {},
 ) {
-    private val ctx = context.applicationContext
+    // 오버레이 전용 창 컨텍스트: 화면 크기·밀도·회전이 이 창 기준으로 맞는다.
+    private val ctx: Context = run {
+        val app = context.applicationContext
+        val display = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        app.createDisplayContext(display)
+            .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+    }
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private val density = ctx.resources.displayMetrics.density
     private var sp = clampCaptionSp(textSp)
@@ -67,8 +77,8 @@ class CaptionOverlay(
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
         setTextColor(WHITE)
         gravity = Gravity.CENTER
-        minWidth = dp(56)
-        minHeight = dp(56)
+        minWidth = dp(64)
+        minHeight = dp(64)
         contentDescription = label
         setOnClickListener { onClick() }
     }
@@ -80,12 +90,15 @@ class CaptionOverlay(
             gravity = Gravity.CENTER_VERTICAL
             val title = TextView(ctx).apply {
                 text = "● 듣는 중"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setTextColor(WHITE)
+                gravity = Gravity.CENTER_VERTICAL
+                maxLines = 1
                 setPadding(dp(12), 0, 0, 0)
-                setOnTouchListener(dragListener(null))
             }
-            addView(title, LinearLayout.LayoutParams(0, dp(56), 1f))
+            // 끌어서 옮기기는 상단줄에만 건다. 자막 기록은 손으로 넘겨 볼 수 있다.
+            setOnTouchListener(dragListener(null))
+            addView(title, LinearLayout.LayoutParams(0, dp(64), 1f))
             addView(button("A-") { changeSize(-4) })
             addView(button("A+") { changeSize(+4) })
             addView(button("─") { setMinimized(true) })
@@ -109,10 +122,6 @@ class CaptionOverlay(
         addView(expanded, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(mini, FrameLayout.LayoutParams(dp(64), dp(64)))
         applyBackground(this)
-    }
-
-    init {
-        scroll.setOnTouchListener(dragListener(null))
     }
 
     private val params: WindowManager.LayoutParams = WindowManager.LayoutParams(
@@ -142,6 +151,7 @@ class CaptionOverlay(
         if (shown) return
         wm.addView(root, params)
         shown = true
+        ctx.registerComponentCallbacks(configCallback)
         render(lastLines, lastPartial)
     }
 
@@ -169,7 +179,35 @@ class CaptionOverlay(
     fun hide() {
         if (!shown) return
         shown = false
+        runCatching { ctx.unregisterComponentCallbacks(configCallback) }
         runCatching { wm.removeView(root) }
+    }
+
+    /** 설정 화면 등 밖에서 글씨 크기가 바뀌었을 때. */
+    fun setTextSp(value: Int) {
+        val v = clampCaptionSp(value)
+        if (v == sp) return
+        sp = v
+        render(lastLines, lastPartial)
+    }
+
+    // 화면을 돌리면 너비를 다시 맞추고 화면 안으로 옮긴다.
+    private val configCallback = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            root.post {
+                if (!shown) return@post
+                params.width = if (minimized) dp(64) else expandedWidth()
+                clampToScreen()
+            }
+        }
+        override fun onLowMemory() {}
+    }
+
+    private fun clampToScreen() {
+        val h = if (root.height > 0) root.height else dp(64)
+        params.x = params.x.coerceIn(0, (screenW() - params.width).coerceAtLeast(0))
+        params.y = params.y.coerceIn(0, (screenH() - h).coerceAtLeast(0))
+        if (shown) runCatching { wm.updateViewLayout(root, params) }
     }
 
     private fun changeSize(delta: Int) {
@@ -188,6 +226,8 @@ class CaptionOverlay(
         params.width = if (value) dp(64) else expandedWidth()
         params.height = if (value) dp(64) else WindowManager.LayoutParams.WRAP_CONTENT
         if (shown) runCatching { wm.updateViewLayout(root, params) }
+        // 복원하면 창 전체가 화면 안에 들어오도록 크기가 정해진 뒤 위치를 맞춘다.
+        if (!value) root.post { clampToScreen() }
     }
 
     /** 끌어서 창을 옮긴다. 거의 움직이지 않고 뗐으면 [onTap]. */

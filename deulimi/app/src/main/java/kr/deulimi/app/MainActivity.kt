@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         val settings = SettingsRepo(applicationContext)
         setContent {
             DeulimiTheme {
-                Surface(Modifier.fillMaxSize().safeDrawingPadding()) { AppNav(settings, openOnboarding = intent?.getBooleanExtra(EXTRA_OPEN_ONBOARDING, false) == true) }
+                Surface(Modifier.fillMaxSize().safeDrawingPadding()) { AppNav(settings, openOnboarding = intent?.getBooleanExtra(EXTRA_OPEN_ONBOARDING, false) == true, focusKey = intent?.getStringExtra(EXTRA_FOCUS)) }
             }
         }
     }
@@ -31,10 +31,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // 방해금지 접근을 방금 켰다면 전화 채널에 바로 적용되도록 채널을 갱신한다.
         val app = applicationContext
-        // 자막이 꺼져 있는데 앱이 죽어서 남은 무음이 있으면 되돌린다.
-        if (!kr.deulimi.app.caption.CaptionService.isRunning.value) {
-            runCatching { kr.deulimi.app.caption.StreamMuter.restoreLeftover(app) }
-        }
         thread(name = "deulimi-channels") {
             val patterns = runCatching { runBlocking { SettingsRepo(app).patternFor.first() } }
                 .getOrDefault(PatternLibrary.defaults)
@@ -44,5 +40,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_ONBOARDING = "open_onboarding"
+        const val EXTRA_FOCUS = "focus"
     }
 }

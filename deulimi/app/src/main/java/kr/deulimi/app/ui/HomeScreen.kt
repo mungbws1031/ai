@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.semantics.Role
 import kr.deulimi.app.Permissions
+import kr.deulimi.app.caption.CaptionService
 import kr.deulimi.app.Routes
 
 private val MissedBg = Color(0xFFB00020)
@@ -51,6 +52,7 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
     val missedFlow = remember { MissedCallStore.missed(context) }
     val missed by missedFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val captionOn by CaptionService.isRunning.collectAsState()
 
     Column(
         Modifier.fillMaxSize().padding(16.dp),
@@ -97,8 +99,19 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                 .heightIn(min = 64.dp)
                 .padding(16.dp),
         )
+        Button(
+            onClick = { CaptionService.toggle(context) { onNavigate(Routes.onboardingFor(it)) } },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (captionOn) Color(0xFFB00020) else PrimaryColor,
+                contentColor = Color.White,
+            ),
+        ) {
+            Text(if (captionOn) "자막 끄기" else "자막 켜기", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            HomeTile("자막", Routes.CAPTIONS, onNavigate, Modifier.weight(1f))
+            HomeTile("자막 설정", Routes.CAPTIONS, onNavigate, Modifier.weight(1f))
             HomeTile("필담 카드", Routes.CARDS, onNavigate, Modifier.weight(1f))
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

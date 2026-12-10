@@ -2,9 +2,9 @@ package kr.deulimi.app.caption
 
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
+import android.os.SystemClock
 import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -26,9 +26,19 @@ fun restartDelayMs(errorCode: Int): Long? = when (errorCode) {
 }
 
 /**
+ * [restartDelayMs]에 더해, 조용함·오디오 오류가 2초 안에 3번 이상 이어지면(말이 없는 중) 최소 1초 쉰다.
+ * 인식 결과가 한 번이라도 나오면 [consecutive]는 1부터 다시 센다.
+ */
+fun nextRestartDelayMs(errorCode: Int, consecutive: Int): Long? {
+    val base = restartDelayMs(errorCode) ?: return null
+    val quiet = errorCode == SpeechRecognizer.ERROR_NO_MATCH ||
+        errorCode == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || errorCode == SpeechRecognizer.ERROR_AUDIO
+    return if (quiet && consecutive >= 3) maxOf(base, 1000L) else base
+}
+
+/**
  * 한국어 음성인식을 끊김 없이 이어 돌리는 반복기. 메인 스레드에서만 쓴다.
- * 인식이 끝날 때마다 다시 시작하고, 그때 나는 "띵" 소리는 알림·시스템 소리를 서비스 동안 잠시 꺼서 줄인다
- * ([StreamMuter]). 멈추면 원래 상태로 되돌린다.
+ * 인식이 끝날 때마다 다시 시작한다. 사용자의 소리 크기·무음 설정은 건드리지 않는다.
  */
 class SpeechLoop(
     context: Context,
@@ -38,11 +48,16 @@ class SpeechLoop(
 ) {
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
-    private val muter = StreamMuter(appContext)
+    private var lastErrorAt = 0L
+    private var quietStreak = 0
     private var recognizer: SpeechRecognizer? = null
     private var started = false
     private var paused = false
     private var generation = 0 // 예약된 재시작이 낡았는지 가려낸다
+
+    private companion object {
+        const val STREAK_WINDOW_MS = 2000L
+    }
 
     private val intent: Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -62,18 +77,23 @@ class SpeechLoop(
 
         override fun onPartialResults(partialResults: Bundle?) {
             if (!started || paused) return
+            quietStreak = 0
             firstText(partialResults)?.let(onPartial)
         }
 
         override fun onResults(results: Bundle?) {
             if (!started || paused) return
             firstText(results)?.let(onFinal)
+            quietStreak = 0
             scheduleRestart(0L)
         }
 
         override fun onError(error: Int) {
             if (!started || paused) return
-            val delay = restartDelayMs(error)
+            val now = SystemClock.elapsedRealtime()
+            quietStreak = if (now - lastErrorAt < STREAK_WINDOW_MS) quietStreak + 1 else 1
+            lastErrorAt = now
+            val delay = nextRestartDelayMs(error, quietStreak)
             if (delay == null) {
                 stop()
                 onFatal()
@@ -94,7 +114,6 @@ class SpeechLoop(
         }
         started = true
         paused = false
-        muter.mute()
         scheduleRestart(0L)
     }
 
@@ -104,13 +123,11 @@ class SpeechLoop(
         generation++
         handler.removeCallbacksAndMessages(null)
         releaseRecognizer()
-        muter.restore() // 통화 중에는 소리를 되돌려 둔다
     }
 
     fun resume() {
         if (!started || !paused) return
         paused = false
-        muter.mute()
         scheduleRestart(0L)
     }
 
@@ -120,7 +137,6 @@ class SpeechLoop(
         generation++
         handler.removeCallbacksAndMessages(null)
         releaseRecognizer()
-        muter.restore()
     }
 
     private fun scheduleRestart(delayMs: Long) {
@@ -149,50 +165,5 @@ class SpeechLoop(
             runCatching { it.destroy() }
         }
         recognizer = null
-    }
-}
-
-/**
- * 시작음을 줄이려 알림·시스템 소리를 끄고, 우리가 끈 것만 정확히 되돌린다.
- * 앱이 갑자기 죽어도 폰이 계속 무음이 되지 않도록, 끈 목록을 저장해 두었다가 다음에 복구한다.
- */
-class StreamMuter(context: Context) {
-    private val appContext = context.applicationContext
-    private val am = appContext.getSystemService(AudioManager::class.java)
-
-    fun mute() {
-        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.contains(KEY_STREAMS)) return // 이미 우리가 꺼 둔 상태
-        val before = am.ringerMode
-        val ours = STREAMS.filter { !am.isStreamMute(it) }
-            .onEach { runCatching { am.adjustStreamVolume(it, AudioManager.ADJUST_MUTE, 0) } }
-            .filter { am.isStreamMute(it) }
-        prefs.edit()
-            .putStringSet(KEY_STREAMS, ours.map { it.toString() }.toSet())
-            .putInt(KEY_RINGER, before)
-            .apply()
-    }
-
-    fun restore() = restoreLeftover(appContext)
-
-    companion object {
-        private const val PREFS = "caption_mute"
-        private const val KEY_STREAMS = "streams"
-        private const val KEY_RINGER = "ringer"
-        private val STREAMS = intArrayOf(AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM)
-
-        /** 우리가 꺼 둔 소리를 되돌린다. 꺼 둔 게 없으면 아무것도 안 한다. */
-        fun restoreLeftover(context: Context) {
-            val app = context.applicationContext
-            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val saved = prefs.getStringSet(KEY_STREAMS, null) ?: return
-            val am = app.getSystemService(AudioManager::class.java)
-            for (s in saved.mapNotNull { it.toIntOrNull() }) {
-                runCatching { am.adjustStreamVolume(s, AudioManager.ADJUST_UNMUTE, 0) }
-            }
-            val ringer = prefs.getInt(KEY_RINGER, am.ringerMode)
-            if (am.ringerMode != ringer) runCatching { am.ringerMode = ringer }
-            prefs.edit().clear().apply()
-        }
     }
 }

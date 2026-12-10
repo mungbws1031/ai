@@ -25,15 +25,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kr.deulimi.app.caption.CaptionService
-import kr.deulimi.app.caption.StartResult
+import kr.deulimi.app.data.CAPTION_SP_DEFAULT
 import kr.deulimi.app.data.SettingsRepo
 
 /** 자막 켜기/끄기 화면. 권한이 모자라면 처음 설정 화면으로 보낸다. */
 @Composable
-fun CaptionsScreen(settings: SettingsRepo, onNeedPermission: () -> Unit) {
+fun CaptionsScreen(settings: SettingsRepo, onNeedPermission: (String?) -> Unit) {
     val context = LocalContext.current
     val on by CaptionService.isRunning.collectAsState()
-    val sp by settings.captionTextSp.collectAsState(initial = 28)
+    val sp by settings.captionTextSp.collectAsState(initial = CAPTION_SP_DEFAULT)
     val scope = rememberCoroutineScope()
 
     Column(
@@ -42,11 +42,7 @@ fun CaptionsScreen(settings: SettingsRepo, onNeedPermission: () -> Unit) {
     ) {
         Button(
             onClick = {
-                if (on) {
-                    CaptionService.stop(context)
-                } else if (CaptionService.start(context) == StartResult.NEED_PERMISSION) {
-                    onNeedPermission()
-                }
+                CaptionService.toggle(context, onNeedPermission)
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
             shape = RoundedCornerShape(20.dp),
