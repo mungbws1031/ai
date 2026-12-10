@@ -12,6 +12,7 @@ name: Deploy apps to GitHub Pages
 #   gulza/             -> https://<user>.github.io/<repo>/gulza/       (GULZA 모션 자막 제작기)
 #   atomciv/           -> https://<user>.github.io/<repo>/atomciv/     (원자에서 문명까지 — 초등 과학 게임)
 #   parking-game/      -> https://<user>.github.io/<repo>/parking-game/ (잠깐 세워도 될까 — 주차 판단 연습)
+#   mold-quote/        -> https://<user>.github.io/<repo>/mold-quote/  (금형 가상 견적)
 # One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
 
 on:
@@ -30,6 +31,7 @@ on:
       - "gulza/**"
       - "atomciv/**"
       - "parking-game/**"
+      - "mold-quote/index.html"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch: {}
 
@@ -102,6 +104,8 @@ jobs:
           mkdir -p _site/parking-game
           cp parking-game/*.html parking-game/*.js _site/parking-game/
           rm -f _site/parking-game/test-*.js
+          mkdir -p _site/mold-quote
+          cp mold-quote/index.html _site/mold-quote/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
