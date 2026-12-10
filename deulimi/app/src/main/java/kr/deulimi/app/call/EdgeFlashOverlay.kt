@@ -1,6 +1,8 @@
 package kr.deulimi.app.call
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -25,7 +27,26 @@ class EdgeFlashOverlay(context: Context) {
     private val windowManager = appContext.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val views = mutableListOf<View>()
+    private val sides = mutableListOf<View>()
     private var lit = false
+
+    // 화면을 돌리면 옆 띠 높이를 다시 맞춘다.
+    private val configCallback = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            val h = (windowManager.currentWindowMetrics.bounds.height() - 2 * stripPx()).coerceAtLeast(stripPx())
+            sides.forEach { v ->
+                runCatching {
+                    val lp = v.layoutParams as WindowManager.LayoutParams
+                    lp.height = h
+                    windowManager.updateViewLayout(v, lp)
+                }
+            }
+        }
+
+        override fun onLowMemory() {}
+    }
+
+    private fun stripPx() = (24f * appContext.resources.displayMetrics.density).toInt()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -68,14 +89,18 @@ class EdgeFlashOverlay(context: Context) {
                 PixelFormat.TRANSLUCENT,
             )
             lp.gravity = gravity
+            lp.fitInsetsTypes = 0
+            lp.fitInsetsSides = 0
             lp.alpha = alpha
             try {
                 windowManager.addView(v, lp)
                 views.add(v)
+                if (w == px) sides.add(v)
             } catch (_: RuntimeException) {
             }
         }
         val first = views.firstOrNull() ?: return false
+        appContext.registerComponentCallbacks(configCallback)
         lit = true
         handler.postDelayed(tick, FlashTiming.ON_MS)
         first.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
@@ -102,6 +127,8 @@ class EdgeFlashOverlay(context: Context) {
             }
         }
         views.clear()
+        sides.clear()
+        runCatching { appContext.unregisterComponentCallbacks(configCallback) }
     }
 
     private companion object {

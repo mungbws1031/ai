@@ -39,6 +39,7 @@ object CallAlertController {
     const val NOTIFICATION_ID = 6001
     private const val MAX_RING_MS = 3 * 60_000L
     private const val FIRST_DRAW_TIMEOUT_MS = 1_000L
+    private const val RETRY_MS = 400L
     private val main = Handler(Looper.getMainLooper())
 
     /** 서비스가 startForeground에 쓰는 알림. */
@@ -52,6 +53,7 @@ object CallAlertController {
     private var overlay: EdgeFlashOverlay? = null
     private var torch: Torch? = null
     private var serviceAttempted = false
+    private var generation = 0
     private var callback: TelephonyCallback? = null
 
     val isActive: Boolean get() = active
@@ -75,6 +77,7 @@ object CallAlertController {
         if (active) return
         active = true
         appRef = app
+        val gen = ++generation
         serviceAttempted = false
         prefs(app).edit().putBoolean(KEY_ACTIVE, true).apply()
         foregroundNotification = notification
@@ -83,34 +86,46 @@ object CallAlertController {
         // 눈에 보이는 테두리 창과 "다른 앱 위에 표시" 권한이 있어야 백그라운드에서 서비스를 시작할 수 있다.
         // 첫 프레임이 실제로 그려진 뒤에 서비스를 시작한다. 창을 못 띄우면 바로 시도한다.
         val shown = runCatching {
-            (overlay ?: EdgeFlashOverlay(app).also { overlay = it }).show { tryStartService(app) }
+            (overlay ?: EdgeFlashOverlay(app).also { overlay = it }).show { tryStartService(app, gen) }
         }.getOrDefault(false)
-        if (shown) main.postDelayed({ tryStartService(app) }, FIRST_DRAW_TIMEOUT_MS) else tryStartService(app)
+        if (shown) main.postDelayed({ tryStartService(app, gen) }, FIRST_DRAW_TIMEOUT_MS) else tryStartService(app, gen)
         main.removeCallbacks(autoStop)
         main.postDelayed(autoStop, MAX_RING_MS)
     }
 
-    private fun tryStartService(app: Context) {
-        if (!active || serviceAttempted) return
+    private fun tryStartService(app: Context, gen: Int) {
+        if (!active || gen != generation || serviceAttempted) return
         serviceAttempted = true
+        doStartService(app, gen, canRetry = true)
+    }
+
+    private fun doStartService(app: Context, gen: Int, canRetry: Boolean) {
+        if (!active || gen != generation) return
         serviceStarted = runCatching {
             app.startForegroundService(Intent(app, CallAlertService::class.java))
         }.isSuccess
-        if (!serviceStarted) {
-            // 서비스가 거절됐다: 알림은 직접 띄우고, 전화가 끝나는 것은 프로세스 안에서 직접 지켜본다.
-            foregroundNotification?.let {
-                runCatching { app.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, it) }
-            }
-            watchCallState(app)
+        if (serviceStarted) return
+        if (canRetry) {
+            main.postDelayed({ doStartService(app, gen, canRetry = false) }, RETRY_MS)
+            return
         }
+        // 서비스가 거절됐다: 알림은 직접 띄우고, 전화가 끝나는 것은 프로세스 안에서 직접 지켜본다.
+        foregroundNotification?.let {
+            runCatching { app.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, it) }
+        }
+        watchCallState(app)
     }
 
     /** 수신기가 늦거나 막혀도 전화가 끝나면(IDLE/OFFHOOK) 알림을 끈다. */
     private fun watchCallState(app: Context) {
         if (callback != null) return
+        // 등록하자마자 기본 SIM의 상태가 한 번 온다. 다른 SIM으로 걸려 온 전화면 IDLE일 수 있으니,
+        // 이 콜백이 RINGING을 본 뒤의 변화만 믿는다. 나머지는 수신기의 IDLE/OFFHOOK과 3분 제한이 맡는다.
         val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+            private var sawRinging = false
             override fun onCallStateChanged(state: Int) {
-                if (state != TelephonyManager.CALL_STATE_RINGING) stopOnMain(null)
+                if (state == TelephonyManager.CALL_STATE_RINGING) sawRinging = true
+                else if (sawRinging) stopOnMain(null)
             }
         }
         try {
@@ -129,6 +144,7 @@ object CallAlertController {
     private fun stopOnMain(ctx: Context?) {
         val app = ctx ?: appRef ?: return
         main.removeCallbacks(autoStop)
+        generation++ // 이전 울림의 예약된 서비스 시작이 새 울림에 끼어들지 못하게 한다
         // 우리가 켠 손전등만 끈다. 프로세스가 중간에 죽었으면 저장해 둔 표시로 안다.
         val wasActive = active || prefs(app).getBoolean(KEY_ACTIVE, false)
         active = false
