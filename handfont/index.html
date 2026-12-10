@@ -123,6 +123,17 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 9px 16px; border-radius: 8px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100% - 32px); }
 .toast.show { opacity: 1; }
 .confirm { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+/* 손글씨 타자 */
+.typer { max-width: 1360px; margin: 18px auto 0; display: grid; gap: 10px; }
+.typebar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; color: var(--muted); }
+.typebar label { display: flex; align-items: center; gap: 6px; }
+.typebar select { padding: 5px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
+.typebar input[type=range] { width: 110px; accent-color: var(--nib); }
+.typebar input[type=color] { width: 34px; height: 26px; border: 1px solid var(--rule); border-radius: 6px; padding: 0; background: none; }
+#typeArea { width: 100%; min-height: 240px; resize: vertical; border: 1px solid var(--rule); border-radius: var(--radius);
+  padding: 8px 14px; background-color: #fffdf6; color: #1b2a6b; font-size: 44px; line-height: 1.6; }
+#typeArea.lined { background-image: linear-gradient(to bottom, transparent calc(100% - 1px), #c9d6ea calc(100% - 1px)); background-size: 100% 1.6em; background-attachment: local; background-position: 0 8px; }
+
 /* 한글 자동 조합 */
 .hangul { display: grid; gap: 6px; }
 .hangul .progress { margin-bottom: 4px; }
@@ -245,8 +256,17 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
       <p class="hint" id="hgLead">기본 자모 24자만 그리면 나머지 한글 음절을 자동으로 만들어요. 아직 안 그린 자모:</p>
       <div class="chips" id="hgMissing" style="margin-top:8px"></div>
       <div class="varpick">
+        <p class="hint" style="color:var(--ink);font-weight:500">음절을 써서 한 번에 만들기</p>
+        <p class="hint">자모를 따로 그리는 대신, 모든 초성·모음·받침이 들어간 커버 세트 음절(가 고 간 곤 과 … 악 옥 왁)을 쓰고 '자모 뽑기'를 누르면, 획을 자리별로 나눠 기본 자모와 자리별 모양을 자동으로 채웁니다. 직접 그린 자리는 그대로 둡니다.</p>
+        <p class="hint" id="coverInfo"></p>
+        <div class="addrow">
+          <button class="btn" id="coverAdd" type="button">커버 세트 목록에 추가</button>
+          <button class="btn primary" id="coverRun" type="button">쓴 음절에서 자모 뽑기</button>
+        </div>
+      </div>
+      <div class="varpick">
         <p class="hint" style="color:var(--ink);font-weight:500">자리별 모양 그리기</p>
-        <p class="hint">같은 자모라도 '가'의 ㄱ, '거'의 ㄱ, '고'의 ㄱ, 받침 ㄱ은 모양이 달라요. 자모를 고르고 자리를 누르면 그 자리 모양을 따로 그릴 수 있어요. 음절마다 모음별 모양 → 배치별 모양 → 기본 모양 순서로, 그린 것 중 가장 자세한 것을 씁니다.</p>
+        <p class="hint">같은 자모라도 '가'의 ㄱ, '거'의 ㄱ, '고'의 ㄱ, 받침 ㄱ은 모양이 달라요. 자모를 고르고 자리를 누르면 그 자리 모양을 따로 그릴 수 있어요. 초성은 모음+받침별 → 받침별 → 모음별 → 배치별 → 기본 모양 순서로, 그린 것 중 가장 자세한 것을 씁니다.</p>
         <div class="addrow">
           <select id="varJamo" aria-label="자모 고르기"></select>
           <button class="btn" id="varAll" type="button">배치별 자리 모두 추가</button>
@@ -288,6 +308,26 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24
     </section>
   </aside>
 </main>
+<section class="panel typer" aria-labelledby="h-type">
+  <h2 id="h-type">내 손글씨로 타자 치기 <b id="typeFontName">지금 만드는 폰트</b></h2>
+  <div class="typebar">
+    <label for="typeSource">글꼴
+      <select id="typeSource">
+        <option value="made">지금 만드는 폰트</option>
+        <option value="file" disabled>불러온 TTF</option>
+      </select>
+    </label>
+    <button class="btn" id="typeLoad" type="button">TTF 불러오기</button>
+    <input type="file" id="typeFile" accept=".ttf,.otf,font/ttf,font/otf" hidden>
+    <label for="typeSize">크기 <input type="range" id="typeSize" min="20" max="120" value="44"><output id="typeSizeOut">44</output></label>
+    <label for="typeColor">잉크 <input type="color" id="typeColor" value="#1b2a6b"></label>
+    <label><input type="checkbox" id="typeLines" checked> 공책 줄</label>
+    <button class="btn primary" id="typeSave" type="button">이미지로 저장(PNG)</button>
+  </div>
+  <textarea id="typeArea" spellcheck="false" aria-label="여기에 타자를 치면 손글씨로 보여요">오늘 하루도 수고했어요.
+키보드로 치면 내 손글씨로 나와요.</textarea>
+  <p class="hint">한글 자판 그대로 치면 됩니다. 아직 안 쓴 글자는 기본 글꼴로 보여요. 만든 .ttf를 불러와서 써도 됩니다.</p>
+</section>
 <section class="panel scan" aria-labelledby="h-scan">
   <h2 id="h-scan">종이에 써서 스캔하기 <b id="tplInfo">—</b></h2>
   <ol class="steps">
@@ -567,14 +607,17 @@ function hgPlan(cp, loose) {
   const L = HG.L[Math.floor(s / 588)], V = HG.V[Math.floor((s % 588) / 28)], T = HG.T[s % 28];
   const cls = HG.VCLASS.V.includes(V) ? "V" : HG.VCLASS.H.includes(V) ? "H" : "C";
   const lay = cls + (T ? "F" : "0"), slots = HG_LAYOUT[lay], comps = [];
-  // 고르는 순서: 그 모음 전용 모양(초성·받침) → 배치별 모양 → 기본 자모를 상자에 맞춤
+  // 고르는 순서(초성): 모음+받침 전용 → 받침 전용 → 모음 전용 → 배치별 → 기본 자모를 상자에 맞춤
+  //          (받침): 모음 전용 → 배치별 → 기본.  (모음): 배치별 → 기본.
   const add = (role, j) => {
     const box = hgBox(slots[role]);
-    const vv = (role === "I" || role === "F") ? varKey(j, role, lay, V) : null;
-    const vl = varKey(j, role, lay);
+    const cands = [];
+    if (role === "I" && T) cands.push(varKey(j, role, lay, V, T), varKey(j, role, lay, "", T));
+    if (role === "I" || role === "F") cands.push(varKey(j, role, lay, V));
+    cands.push(varKey(j, role, lay));
+    const hit = cands.find(hasInk);
     let parts, key = `${role}:${j}:${lay}`;
-    if (vv && hasInk(vv)) { parts = [{ ch: vv, box, abs: true }]; key += ":" + V; }
-    else if (hasInk(vl)) parts = [{ ch: vl, box, abs: true }];
+    if (hit) { parts = [{ ch: hit, box, abs: true }]; key = "var:" + hit; }
     else parts = hgResolve(j, box);
     if (!parts) return !!loose;
     comps.push({ key, role, j, parts }); return true;
@@ -602,17 +645,27 @@ function canCompose(ch) {
  * 이 키는 글자 목록에 들어가지만 폰트에 글자로 들어가지 않고, 조합할 때 그 자리에서 그린 위치 그대로 쓰인다. */
 const ROLE_NAME = { I: "초성", Vv: "세로 모음", Vh: "가로 모음", F: "받침" };
 const C_PAIR = { "ㅏ": "ㅘ", "ㅐ": "ㅙ", "ㅓ": "ㅝ", "ㅔ": "ㅞ", "ㅣ": "ㅚ", "ㅗ": "ㅘ", "ㅜ": "ㅝ", "ㅡ": "ㅢ" };
-function varKey(j, role, lay, v) { return `${j}@${role}.${lay}` + (v ? "." + v : ""); }
-function parseVar(k) { const m = /^(.)@(I|Vv|Vh|F)\.([VHC][0F])(?:\.(.))?$/u.exec(k); return m ? { j: m[1], role: m[2], lay: m[3], v: m[4] || "" } : null; }
+// t(받침)는 초성 자리에만: "ㄱ@I.VF.ㅏ.ㄴ" = ㅏ 앞, 받침 ㄴ일 때 초성 ㄱ ('간'), "ㄱ@I.VF.*.ㄴ" = 받침 ㄴ일 때(모음 상관없이)
+function varKey(j, role, lay, v, t) { return `${j}@${role}.${lay}` + (t ? `.${v || "*"}.${t}` : v ? "." + v : ""); }
+function parseVar(k) {
+  const m = /^(.)@(I|Vv|Vh|F)\.([VHC][0F])(?:\.(.))?(?:\.(.))?$/u.exec(k);
+  return m ? { j: m[1], role: m[2], lay: m[3], v: m[4] && m[4] !== "*" ? m[4] : "", t: m[5] || "" } : null;
+}
 function vowelClass(v) { return HG.VCLASS.V.includes(v) ? "V" : HG.VCLASS.H.includes(v) ? "H" : "C"; }
-function varSample(i) { return sampleSyllable(i.j, i.role, i.lay, i.v); }
-function varTitle(i) { return i.v ? `${ROLE_NAME[i.role]} · ${i.role === "I" ? `${i.v} 앞` : `${i.v} 뒤`} '${varSample(i)}' 자리` : `${ROLE_NAME[i.role]} · '${varSample(i)}' 자리`; }
+function varSample(i) { return sampleSyllable(i.j, i.role, i.lay, i.v, i.t); }
+function varTitle(i) {
+  const bits = [ROLE_NAME[i.role]];
+  if (i.v) bits.push(i.role === "I" ? `${i.v} 앞` : `${i.v} 뒤`);
+  if (i.t) bits.push(`받침 ${i.t}`);
+  return `${bits.join(" · ")} '${varSample(i)}' 자리`;
+}
 function isVar(k) { return [...k].length > 1 && !!parseVar(k); }
 // 그 자리를 보여 줄 예시 음절(문맥: 초성 ㅇ, 모음 ㅏ/ㅗ/ㅘ, 받침 ㄴ)
-function sampleSyllable(j, role, lay, v) {
+function sampleSyllable(j, role, lay, v, t) {
   const cls = lay[0], fin = lay[1] === "F";
   if (v && vowelClass(v) !== cls) return null;
-  let L = "ㅇ", V = v || (cls === "V" ? "ㅏ" : cls === "H" ? "ㅗ" : "ㅘ"), T = fin ? "ㄴ" : "";
+  if (t && !fin) return null;
+  let L = "ㅇ", V = v || (cls === "V" ? "ㅏ" : cls === "H" ? "ㅗ" : "ㅘ"), T = fin ? (t || "ㄴ") : "";
   if (role === "I") L = j;
   else if (role === "F") T = j;
   else if (cls === "C") V = C_PAIR[j];
@@ -639,6 +692,15 @@ function vowelSlotsFor(j) {
   if (HG.T.includes(j) && j) for (const v of HG.V) fin.push({ role: "F", lay: vowelClass(v) + "F", v });
   const fill = o => ({ ...o, key: varKey(j, o.role, o.lay, o.v), sample: sampleSyllable(j, o.role, o.lay, o.v) });
   return { ini: ini.map(fill), fin: fin.map(fill) };
+}
+// 받침별 초성: 받침 t 하나에 대해 배치 3칸(모음 상관없음) + 모음 21칸
+function finalSlotsFor(j, t) {
+  if (!HG.L.includes(j) || !t) return { lay: [], vow: [] };
+  const fill = o => ({ ...o, key: varKey(j, "I", o.lay, o.v, t), sample: sampleSyllable(j, "I", o.lay, o.v, t), t });
+  return {
+    lay: ["VF", "HF", "CF"].map(lay => fill({ role: "I", lay, v: "" })),
+    vow: [...HG.V].map(v => fill({ role: "I", lay: vowelClass(v) + "F", v })),
+  };
 }
 function charLabel(k) { const v = parseVar(k); return v ? `${v.j}·${varSample(v)}` : k; }
 
@@ -1031,6 +1093,7 @@ function endStroke(e) {
   const ch = state.chars[cur];
   const s = finishStroke(live); live = null;
   pushHistory(ch);
+  if (state.autoVars) delete state.autoVars[ch];
   (state.glyphs[ch] = state.glyphs[ch] || []).push(s);
   changed();
 }
@@ -1056,7 +1119,7 @@ function isJamo(ch) { const c = ch.codePointAt(0); return c >= 0x3131 && c <= 0x
 function changed() {
   placeCache.clear(); renderPad();
   if (isJamo(state.chars[cur])) state.chars.forEach((_, i) => renderTile(i)); else renderTile(cur);
-  updateCount(); updateHangulInfo(); renderVarSlots(); save(); scheduleBuild();
+  updateCount(); updateHangulInfo(); renderVarSlots(); updateCoverInfo(); save(); scheduleBuild();
 }
 function renderVarSlots() {
   const j = $("varJamo").value, box = $("varSlots"); box.textContent = "";
@@ -1082,6 +1145,78 @@ function renderVarSlots() {
     for (const o of fin) g.appendChild(chip(o, o.sample, `${o.v} 뒤 받침 ${j} ('${o.sample}') 그리기`, "vcell"));
     box.append(head("모음별 받침 — 모음 하나하나 뒤"), g);
   }
+  if (HG.L.includes(j)) {
+    const row = document.createElement("div"); row.className = "addrow";
+    const sel = document.createElement("select"); sel.id = "varFinal"; sel.setAttribute("aria-label", "받침 고르기");
+    for (const t of HG.T.filter(Boolean)) { const o = document.createElement("option"); o.value = t; o.textContent = `받침 ${t}`; sel.appendChild(o); }
+    sel.value = varFinalPick; sel.addEventListener("change", () => { varFinalPick = sel.value; renderVarSlots(); });
+    row.appendChild(sel);
+    const { lay, vow } = finalSlotsFor(j, varFinalPick);
+    const g1 = document.createElement("div"); g1.className = "chips";
+    for (const o of lay) g1.appendChild(chip(o, `모든 모음 '${o.sample}'`, `받침 ${o.t}이 붙는 ${{ VF: "세로 모음", HF: "가로 모음", CF: "섞인 모음" }[o.lay]} 음절의 초성 ${j} ('${o.sample}' 등) 그리기`));
+    const g2 = document.createElement("div"); g2.className = "vgrid";
+    for (const o of vow) g2.appendChild(chip(o, o.sample, `${o.v} 앞, 받침 ${o.t}일 때 초성 ${j} ('${o.sample}') 그리기`, "vcell"));
+    box.append(head("받침별 초성 — 받침 종류마다 (모음 상관없이 → 모음별)"), row, g1, g2);
+  }
+}
+let varFinalPick = "ㄴ";
+
+/* ---------- 쓴 음절에서 자모 뽑기 ----------
+ * 커버 세트 음절을 쓰면, 각 획을 그 음절의 초성·모음·받침 자리 중 가장 가까운 곳에 나눠 담아
+ * 기본 자모와 배치별 자리 모양을 자동으로 채운다. 직접 그린 자리는 덮어쓰지 않는다. */
+function coverSet() {
+  const C = "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ", out = [];
+  const syl = (l, v, t = "") => String.fromCharCode(0xAC00 + (HG.L.indexOf(l) * 21 + HG.V.indexOf(v)) * 28 + HG.T.indexOf(t));
+  for (const c of C) out.push(syl(c, "ㅏ"), syl(c, "ㅗ"), syl(c, "ㅏ", "ㄴ"), syl(c, "ㅗ", "ㄴ"), syl(c, "ㅘ"));
+  for (const v of "ㅑㅓㅕㅛㅜㅠㅡㅣㅐㅔㅝㅢ") out.push(syl("ㅇ", v));
+  for (const t of C) out.push(syl("ㅇ", "ㅏ", t), syl("ㅇ", "ㅗ", t), syl("ㅇ", "ㅘ", t));
+  return [...new Set(out)].join("");
+}
+function decompose(cp) {
+  const s = cp - 0xAC00; if (s < 0 || s > 11171) return null;
+  const L = HG.L[Math.floor(s / 588)], V = HG.V[Math.floor((s % 588) / 28)], T = HG.T[s % 28];
+  const cls = vowelClass(V), lay = cls + (T ? "F" : "0");
+  const roles = [["I", L]];
+  if (cls === "C") { const [h, v] = HG.SPLIT[V]; roles.push(["Vh", h], ["Vv", v]); }
+  else roles.push([cls === "V" ? "Vv" : "Vh", V]);
+  if (T) roles.push(["F", T]);
+  return { lay, roles };
+}
+function boxDist(b, x, y) {
+  const dx = Math.max(b.x0 - x, 0, x - b.x1), dy = Math.max(b.yBot - y, 0, y - b.yTop);
+  return Math.hypot(dx, dy) * 4 + Math.hypot(x - (b.x0 + b.x1) / 2, y - (b.yTop + b.yBot) / 2);
+}
+function extractJamo() {
+  state.autoVars = state.autoVars || {};
+  const made = new Set(), bases = new Set(); let used = 0;
+  for (const ch of state.chars) {
+    if ([...ch].length !== 1 || !hasInk(ch)) continue;
+    const d = decompose(ch.codePointAt(0)); if (!d) continue;
+    used++;
+    const boxes = d.roles.map(([role]) => hgBox(HG_LAYOUT[d.lay][role]));
+    const pick = pts => { let bi = 0, bd = Infinity; const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+      boxes.forEach((b, i) => { const dd = boxDist(b, cx, cy); if (dd < bd) { bd = dd; bi = i; } }); return bi; };
+    const groups = d.roles.map(() => ({ s: [], o: [] }));
+    for (const st of state.glyphs[ch] || []) groups[pick(st)].s.push(st);
+    for (const c of (state.outlines || {})[ch] || []) groups[pick(c)].o.push(c);
+    d.roles.forEach(([role, j], i) => {
+      const g = groups[i]; if (!g.s.length && !g.o.length) return;
+      const key = varKey(j, role, d.lay);
+      if (!hasInk(key) || state.autoVars[key]) {
+        if (!made.has(key)) { state.glyphs[key] = g.s.map(x => x.map(p => p.slice())); state.outlines[key] = g.o.map(x => x.map(p => p.slice())); state.autoVars[key] = true; made.add(key); }
+      }
+      if (!hasInk(j) || (state.autoVars[j] && !bases.has(j))) {
+        state.glyphs[j] = g.s.map(x => x.map(p => p.slice())); state.outlines[j] = g.o.map(x => x.map(p => p.slice()));
+        state.autoVars[j] = true; bases.add(j);
+      }
+    });
+  }
+  placeCache.clear(); save(); buildGrid(); renderPad(); updateHangulInfo(); renderVarSlots(); scheduleBuild();
+  return { used, slots: made.size, bases: bases.size };
+}
+function updateCoverInfo() {
+  const set = [...coverSet()], done = set.filter(hasInk).length;
+  $("coverInfo").textContent = `커버 세트 ${done} / ${set.length}자 썼어요.`;
 }
 function openVariant(keys) {
   let first = -1;
@@ -1108,6 +1243,60 @@ function updateHangulInfo() {
     : "기본 자모를 모두 그렸어요. 쌍자음(ㄲ)이나 ㅐ·ㅘ 같은 모음도 직접 그리면 조합할 때 그 모양을 씁니다. 마음에 안 드는 음절은 그 글자를 직접 쓰면 바뀝니다.";
 }
 
+/* ---------- 손글씨 타자 ---------- */
+let madeFamily = "", fileFamily = "", fileFontName = "";
+function typeFamily() { return ($("typeSource").value === "file" && fileFamily) ? fileFamily : madeFamily; }
+function applyTypeFont() {
+  const fam = typeFamily(), a = $("typeArea");
+  if (fam) a.style.fontFamily = `"${fam}", ${css("--f-body")}`;
+  $("typeFontName").textContent = $("typeSource").value === "file" && fileFamily ? fileFontName : "지금 만드는 폰트";
+}
+function initTyper() {
+  const a = $("typeArea");
+  try { const t = localStorage.getItem("handfont.typer"); if (t) a.value = t; } catch (e) {}
+  a.addEventListener("input", () => { try { localStorage.setItem("handfont.typer", a.value); } catch (e) {} });
+  const size = () => { a.style.fontSize = $("typeSize").value + "px"; $("typeSizeOut").textContent = $("typeSize").value; };
+  $("typeSize").addEventListener("input", size); size();
+  const color = () => { a.style.color = $("typeColor").value; };
+  $("typeColor").addEventListener("input", color); color();
+  const lines = () => a.classList.toggle("lined", $("typeLines").checked);
+  $("typeLines").addEventListener("change", lines); lines();
+  $("typeSource").addEventListener("change", applyTypeFont);
+  $("typeLoad").addEventListener("click", () => $("typeFile").click());
+  $("typeFile").addEventListener("change", async e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try {
+      const fam = "HFFile" + (++faceSeq), face = new FontFace(fam, await f.arrayBuffer());
+      await face.load(); document.fonts.add(face);
+      fileFamily = fam; fileFontName = f.name;
+      const opt = $("typeSource").querySelector('option[value="file"]'); opt.disabled = false; opt.textContent = "불러온 TTF: " + f.name;
+      $("typeSource").value = "file"; applyTypeFont(); toast(`${f.name} 글꼴로 바꿨어요.`);
+    } catch (err) { toast("글꼴 파일을 읽지 못했어요. .ttf나 .otf 파일인지 확인해 주세요."); }
+  });
+  $("typeSave").addEventListener("click", saveTypeImage);
+}
+async function saveTypeImage() {
+  const a = $("typeArea"), fam = typeFamily(), px = +$("typeSize").value, lh = Math.round(px * 1.6), pad = Math.round(px * 0.8);
+  const W = 1600, font = `${px}px "${fam}", ${css("--f-body")}`;
+  const cv = document.createElement("canvas"), g = cv.getContext("2d");
+  g.font = font;
+  const lines = [];
+  for (const para of a.value.split("\n")) {
+    let line = "";
+    for (const ch of para) {
+      if (g.measureText(line + ch).width > W - pad * 2 && line) { lines.push(line); line = ch; } else line += ch;
+    }
+    lines.push(line);
+  }
+  cv.width = W; cv.height = Math.max(lh * lines.length + pad * 2, lh * 3);
+  g.fillStyle = "#fffdf6"; g.fillRect(0, 0, cv.width, cv.height);
+  if ($("typeLines").checked) { g.strokeStyle = "#c9d6ea"; g.lineWidth = 1; for (let y = pad + lh; y < cv.height; y += lh) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); } }
+  g.font = font; g.fillStyle = $("typeColor").value; g.textBaseline = "alphabetic";
+  lines.forEach((l, i) => g.fillText(l, pad, pad + lh * (i + 1) - Math.round(lh * 0.28)));
+  const blob = await new Promise(r => cv.toBlob(r, "image/png"));
+  offerFile(psName(state.name).replace(/-Regular$/, "") + "-note.png", blob, "image/png");
+}
+
 /* ---------- 미리보기 폰트 ---------- */
 let buildTimer = 0, faceSeq = 0, currentFace = null;
 function scheduleBuild() { clearTimeout(buildTimer); buildTimer = setTimeout(rebuildPreview, 350); }
@@ -1121,7 +1310,9 @@ async function rebuildPreview() {
     document.fonts.add(face);
     if (currentFace) document.fonts.delete(currentFace);
     currentFace = face;
+    madeFamily = fam;
     $("preview").style.fontFamily = `"${fam}", ${css("--f-body")}`;
+    applyTypeFont();
   } catch (err) {
     $("buildInfo").textContent = "미리보기 실패";
     console.error(err);
@@ -1192,6 +1383,12 @@ function init() {
   bindRange("smooth", "smoothOut", "smooth");
   bindRange("spacing", "spacingOut", "spacing", scheduleBuild);
   bindRange("spaceWidth", "spaceOut", "spaceWidth", scheduleBuild);
+  $("coverAdd").addEventListener("click", () => { addChars(coverSet()); updateCoverInfo(); });
+  $("coverRun").addEventListener("click", () => {
+    const r = extractJamo(); updateCoverInfo();
+    toast(r.used ? `음절 ${r.used}자에서 자리 모양 ${r.slots}개, 기본 자모 ${r.bases}개를 채웠어요.` : "먼저 한글 음절을 써 주세요.");
+  });
+  updateCoverInfo();
   const vj = $("varJamo");
   for (const j of [...new Set([...HG.L, ...HG.V, ...HG.T.filter(Boolean)])]) { const o = document.createElement("option"); o.value = j; o.textContent = j; vj.appendChild(o); }
   vj.addEventListener("change", renderVarSlots);
@@ -1690,4 +1887,5 @@ function initScan() {
 
 init();
 initScan();
+initTyper();
 </script>
