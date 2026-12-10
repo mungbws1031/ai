@@ -197,6 +197,79 @@ class CoreTest {
         assertTrue(Errors.PUBLIC_ONLY.contains("로그인"));
     }
 
+    // ---------- Instagram 로그아웃 요청 (yt-dlp 와 같은 방식) ----------
+
+    private static JSONObject reelItem() {
+        return new JSONObject()
+                .put("code", "REEL1")
+                .put("user", new JSONObject().put("username", "reeler"))
+                .put("caption", new JSONObject().put("text", "릴스"))
+                .put("image_versions2", new JSONObject().put("candidates", new JSONArray()
+                        .put(new JSONObject().put("url", "https://cdn/thumb.jpg").put("width", 640).put("height", 1136))))
+                .put("video_versions", new JSONArray()
+                        .put(new JSONObject().put("url", "https://cdn/small.mp4").put("width", 480).put("height", 852))
+                        .put(new JSONObject().put("url", "https://cdn/big.mp4").put("width", 720).put("height", 1280)));
+    }
+
+    @Test void lsdTokenFromEqmc() {
+        String html = "<script type=\"application/json\" id=\"__eqmc\">{\"u\":\"/x\",\"l\":\"AVq1lsd\"}</script>";
+        assertEquals("AVq1lsd", Polaris.lsdToken(html));
+    }
+
+    @Test void lsdTokenFromDefine() {
+        assertEquals("tok_2", Polaris.lsdToken("...[\"LSD\",[],{\"token\":\"tok_2\"},323]..."));
+    }
+
+    @Test void lsdTokenMissing() {
+        assertNull(Polaris.lsdToken("<html></html>"));
+    }
+
+    @Test void graphqlFormBody() {
+        String body = Polaris.formBody("L$D", "123");
+        assertTrue(body.contains("doc_id=27130156389949648"));
+        assertTrue(body.contains("lsd=L%24D"));
+        assertTrue(body.contains("fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWPostRootContentQuery"));
+        assertTrue(body.contains("variables=%7B%22media_id%22%3A%22123%22%7D"));
+    }
+
+    @Test void graphqlReelResponse() {
+        String json = new JSONObject().put("data", new JSONObject().put("xig_polaris_media",
+                new JSONObject().put("if_not_gated_logged_out", reelItem()))).toString();
+        Parsed p = Polaris.fromGraphql(json);
+        assertEquals(List.of(new Media(Kind.VIDEO, "https://cdn/big.mp4")), p.media());
+        assertEquals("reeler", p.user());
+        assertEquals("릴스", p.caption());
+    }
+
+    @Test void graphqlGatedOrBroken() {
+        assertTrue(Polaris.fromGraphql("{\"data\":{\"xig_polaris_media\":{}}}").media().isEmpty());
+        assertTrue(Polaris.fromGraphql("<html>login</html>").media().isEmpty());
+    }
+
+    @Test void postPageRelayCache() {
+        JSONObject relay = new JSONObject().put("__bbox", new JSONObject().put("result", new JSONObject()
+                .put("data", new JSONObject().put("xig_polaris_media",
+                        new JSONObject().put("if_not_gated_logged_out", reelItem())))));
+        JSONObject sjs = new JSONObject().put("require", new JSONArray().put(new JSONArray()
+                .put("ScheduledServerJS").put("handle").put(JSONObject.NULL)
+                .put(new JSONArray().put(new JSONObject().put("__bbox", new JSONObject().put("require", new JSONArray()
+                        .put(new JSONArray().put("RelayPrefetchedStreamCache").put("next").put(new JSONArray())
+                                .put(new JSONArray().put("adp_x").put(relay)))))))));
+        String html = "<script type=\"application/json\" data-content-len=\"9\" data-sjs>{bad</script>"
+                + "<script type=\"application/json\" data-content-len=\"9\" data-sjs>" + sjs + "</script>";
+        assertEquals(List.of(new Media(Kind.VIDEO, "https://cdn/big.mp4")), Polaris.fromPostPage(html).media());
+    }
+
+    @Test void setCookieHeadersToCookieString() {
+        String c = Cookies.fromSetCookie(List.of(
+                "csrftoken=abc; Domain=.instagram.com; Path=/; Secure",
+                "mid=Zm9v; expires=Wed, 01 Jan 2031 00:00:00 GMT; Path=/",
+                "ig_did=\"\"; Max-Age=0"));
+        assertEquals("abc", Cookies.value(c, "csrftoken"));
+        assertEquals("Zm9v", Cookies.value(c, "mid"));
+        assertNull(Cookies.value(c, "ig_did"));
+    }
+
     // ---------- Naming ----------
 
     @Test void fileNames() {

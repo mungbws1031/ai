@@ -177,7 +177,7 @@ public final class MediaParser {
         }
     }
 
-    private static Parsed fromPost(JSONObject post) {
+    static Parsed fromPost(JSONObject post) {
         List<Media> media = new ArrayList<>();
         JSONArray carousel = post.optJSONArray("carousel_media");
         if (carousel != null && carousel.length() > 0) {

@@ -6,14 +6,20 @@ import app.feedsaver.core.Errors;
 import app.feedsaver.core.MediaParser;
 import app.feedsaver.core.Parsed;
 import app.feedsaver.core.Platform;
+import app.feedsaver.core.Polaris;
 import app.feedsaver.core.Post;
 import app.feedsaver.core.Shortcode;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** 게시물의 사진·영상 원본 주소 찾기 (인스타: 웹 API, 스레드: 게시물 페이지). */
 final class Fetcher {
@@ -37,17 +43,20 @@ final class Fetcher {
         }
     }
 
-    /** 로그인돼 있으면 원본 화질(API), 안 돼 있거나 실패하면 공개 퍼가기 페이지로 받는다. */
+    /** 로그인돼 있으면 원본 화질(API)을 먼저 쓰고, 안 돼 있거나 실패하면 로그인 없이 받는다. */
     private Parsed instagram(Post post) throws IOException, FetchException {
         String cookies = Session.cookies(Platform.INSTAGRAM);
-        if (Cookies.value(cookies, "sessionid") == null) return instagramEmbed(post, null);
-        try {
-            Parsed p = instagramApi(post, cookies);
-            if (!p.media().isEmpty()) return p;
-            return instagramEmbed(post, Errors.NO_MEDIA);
-        } catch (FetchException e) {
-            return instagramEmbed(post, e.getMessage());
+        String apiError = null;
+        if (Cookies.value(cookies, "sessionid") != null) {
+            try {
+                Parsed p = instagramApi(post, cookies);
+                if (!p.media().isEmpty()) return p;
+                apiError = Errors.NO_MEDIA;
+            } catch (FetchException e) {
+                apiError = e.getMessage();
+            }
         }
+        return instagramLoggedOut(post, apiError);
     }
 
     private Parsed instagramApi(Post post, String cookies) throws IOException, FetchException {
@@ -65,23 +74,144 @@ final class Fetcher {
     }
 
     /**
-     * 로그인 없이 공개 게시물 퍼가기 페이지에서 받는다. 쿠키는 보내지 않는다.
-     * @param apiError 로그인 상태에서 API가 실패했을 때의 메시지 (없으면 null)
+     * 로그인 없이: ① 인스타 웹사이트의 로그아웃용 요청(graphql) ② 게시물 페이지 안 데이터 ③ 퍼가기 페이지.
+     * 로그인 쿠키는 쓰지 않고, 이번 요청들끼리만 쿠키를 주고받는다.
+     * 모두 실패하면 어느 단계에서 막혔는지 [진단: …] 을 오류 문구 끝에 붙인다.
      */
-    private Parsed instagramEmbed(Post post, String apiError) throws IOException, FetchException {
-        String fail = apiError != null ? apiError : Errors.PUBLIC_ONLY;
-        HttpURLConnection con = open(MediaParser.instagramEmbedUrl(post.code()), null);
-        con.setRequestProperty("Accept", "text/html,application/xhtml+xml");
-        con.setRequestProperty("Accept-Language", "ko,en;q=0.8");
-        String html;
+    private Parsed instagramLoggedOut(Post post, String apiError) throws FetchException {
+        List<String> steps = new ArrayList<>();
+        Jar jar = new Jar();
+        String mediaId = Shortcode.toMediaId(post.code()).toString();
+        String postUrl = Session.IG + "/p/" + post.code() + "/";
+
         try {
-            html = read(con);
-        } catch (FetchException e) {
-            throw new FetchException(fail);
+            Resp home = request(Session.IG + "/", jar, null, null);
+            String lsd = Polaris.lsdToken(home.body);
+            if (lsd == null) {
+                steps.add("홈 " + home.code + " 토큰없음");
+            } else {
+                Map<String, String> h = apiHeaders();
+                Resp ruling = request(Session.IG + "/api/v1/web/get_ruling_for_content/?content_type=MEDIA&target_id="
+                        + mediaId, jar, h, null);
+                String csrf = Cookies.value(jar.header(), "csrftoken");
+                if (csrf != null && ruling.code == 200 && ruling.body.contains("\"ok\"")) h.put("X-CSRFToken", csrf);
+                h.put("X-FB-Friendly-Name", Polaris.FRIENDLY_NAME);
+                h.put("X-FB-LSD", lsd);
+                h.put("X-Requested-With", "XMLHttpRequest");
+                h.put("Referer", postUrl);
+                h.put("Content-Type", "application/x-www-form-urlencoded");
+                Resp gq = request(Session.IG + "/api/graphql", jar, h, Polaris.formBody(lsd, mediaId));
+                Parsed p = Polaris.fromGraphql(gq.body);
+                if (!p.media().isEmpty()) return p;
+                steps.add("graphql " + gq.code + " 비어있음");
+            }
+        } catch (IOException e) {
+            steps.add("graphql " + e.getClass().getSimpleName());
         }
-        Parsed p = MediaParser.fromInstagramEmbed(html);
-        if (p.media().isEmpty()) throw new FetchException(fail);
-        return p;
+
+        try {
+            Resp page = request(postUrl, jar, htmlHeaders(), null);
+            Parsed p = Polaris.fromPostPage(page.body);
+            if (!p.media().isEmpty()) return p;
+            steps.add("페이지 " + page.code + (page.url.contains("/accounts/login") ? " 로그인요구" : " 비어있음"));
+        } catch (IOException e) {
+            steps.add("페이지 " + e.getClass().getSimpleName());
+        }
+
+        try {
+            Resp embed = request(MediaParser.instagramEmbedUrl(post.code()), new Jar(), htmlHeaders(), null);
+            Parsed p = MediaParser.fromInstagramEmbed(embed.body);
+            if (!p.media().isEmpty()) return p;
+            steps.add("퍼가기 " + embed.code + " 비어있음");
+        } catch (IOException e) {
+            steps.add("퍼가기 " + e.getClass().getSimpleName());
+        }
+
+        String message = apiError != null ? apiError : Errors.PUBLIC_ONLY;
+        throw new FetchException(message + "\n[진단: " + String.join(" · ", steps) + "]");
+    }
+
+    private static Map<String, String> apiHeaders() {
+        Map<String, String> h = new LinkedHashMap<>();
+        h.put("X-IG-App-ID", "936619743392459");
+        h.put("X-ASBD-ID", "359341");
+        h.put("X-IG-WWW-Claim", "0");
+        h.put("Origin", Session.IG);
+        h.put("Accept", "*/*");
+        return h;
+    }
+
+    private static Map<String, String> htmlHeaders() {
+        Map<String, String> h = new LinkedHashMap<>();
+        h.put("Accept", "text/html,application/xhtml+xml");
+        h.put("Accept-Language", "ko,en;q=0.8");
+        return h;
+    }
+
+    /** 이번 로그아웃 요청들끼리만 쓰는 쿠키 보관함. */
+    private static final class Jar {
+        private final Map<String, String> values = new LinkedHashMap<>();
+
+        void update(List<String> setCookies) {
+            String pairs = Cookies.fromSetCookie(setCookies);
+            if (pairs.isEmpty()) return;
+            for (String part : pairs.split("; ")) {
+                int eq = part.indexOf('=');
+                values.put(part.substring(0, eq), part.substring(eq + 1));
+            }
+        }
+
+        String header() {
+            StringBuilder b = new StringBuilder();
+            for (Map.Entry<String, String> e : values.entrySet()) {
+                if (b.length() > 0) b.append("; ");
+                b.append(e.getKey()).append('=').append(e.getValue());
+            }
+            return b.toString();
+        }
+    }
+
+    private static final class Resp {
+        final int code;
+        final String body;
+        final String url;
+
+        Resp(int code, String body, String url) {
+            this.code = code;
+            this.body = body;
+            this.url = url;
+        }
+    }
+
+    /** 응답 코드와 상관없이 본문까지 읽는다. body 가 있으면 POST. */
+    private Resp request(String url, Jar jar, Map<String, String> headers, String body) throws IOException {
+        String cookie = jar.header();
+        HttpURLConnection con = open(url, cookie.isEmpty() ? null : cookie);
+        if (headers != null) for (Map.Entry<String, String> e : headers.entrySet()) con.setRequestProperty(e.getKey(), e.getValue());
+        try {
+            if (body != null) {
+                con.setRequestMethod("POST");
+                con.setDoOutput(true);
+                try (OutputStream out = con.getOutputStream()) {
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int code = con.getResponseCode();
+            jar.update(con.getHeaderFields().get("Set-Cookie"));
+            InputStream in = code >= 400 ? con.getErrorStream() : con.getInputStream();
+            String text = "";
+            if (in != null) {
+                try (InputStream s = in) {
+                    ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                    byte[] b = new byte[16 * 1024];
+                    for (int n; (n = s.read(b)) > 0; ) buf.write(b, 0, n);
+                    text = buf.toString(StandardCharsets.UTF_8.name());
+                }
+            }
+            return new Resp(code, text, con.getURL().toString());
+        } finally {
+            con.disconnect();
+        }
     }
 
     private Parsed threads(Post post) throws IOException, FetchException {
