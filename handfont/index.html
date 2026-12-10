@@ -133,6 +133,7 @@ details.more > summary, details.varpick > summary { cursor: pointer; font-size: 
 details.varpick > summary { color: var(--ink); font-weight: 500; font-size: 14px; }
 details.more[open] > summary { margin-bottom: 8px; }
 .actions .settings { display: grid; gap: 10px; margin-bottom: 4px; }
+.altrow span { display: flex; align-items: center; gap: 6px; font-weight: 500; }
 #presets { padding: 7px 9px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); width: 100%; }
 .hangul { display: grid; gap: 8px; }
 @media (min-width: 900px) { .hangul .varslots, .hangul .varpick, .hangul .hgsel { max-width: 760px; } }
@@ -272,6 +273,9 @@ details.more[open] > summary { margin-bottom: 8px; }
       <div class="settings">
       <label for="spacing">글자 양옆 여백 <output id="spacingOut">60</output><input type="range" id="spacing" min="0" max="200" value="60"></label>
       <label for="spaceWidth">띄어쓰기 폭 <output id="spaceOut">300</output><input type="range" id="spaceWidth" min="100" max="700" value="300"></label>
+      <label class="altrow"><span><input type="checkbox" id="altsToggle"> 살아있는 손글씨</span><output id="altOut">60</output>
+        <input type="range" id="altAmount" min="10" max="100" value="60" aria-label="모양 차이 정도"></label>
+      <p class="hint" style="margin:-4px 0 0">글자마다 모양 3가지를 만들어, 같은 글자가 이어져도(ㅋㅋㅋ, 랄랄라) 매번 조금씩 다르게 써집니다. 막대는 차이 정도예요.</p>
       <label for="widthMode">글자 폭
         <select id="widthMode">
           <option value="auto">자동: 영문은 잉크에 맞춤, 한글·한자는 정사각</option>
@@ -387,7 +391,7 @@ const state = {
   glyphs: {},          // char -> strokes (직접 쓴 획)
   outlines: {},        // char -> contours [[x, y, on], ...] (스캔에서 추출한 외곽선)
   template: null,      // 마지막으로 인쇄한 템플릿의 글자 배열
-  spacing: 60, spaceWidth: 300, widthMode: "auto", hangulAuto: "all",
+  spacing: 60, spaceWidth: 300, widthMode: "auto", hangulAuto: "all", alts: true, altAmount: 60,
   pen: 62, smooth: 2, ghost: true,
 };
 let cur = 0;
@@ -404,6 +408,7 @@ function load() {
     const s = JSON.parse(raw);
     if (s && Array.isArray(s.chars) && s.glyphs) Object.assign(state, s);
     state.outlines = state.outlines || {}; state.hangulAuto = state.hangulAuto || "all";
+    if (state.alts === undefined) state.alts = true; if (state.altAmount === undefined) state.altAmount = 60;
   } catch (e) { /* 무시 */ }
 }
 
@@ -735,6 +740,78 @@ function hgTargets() {
   return [];
 }
 
+/* ---------- 살아있는 손글씨: 글자마다 모양 3가지 ----------
+ * 그린 획(중심선)에서 결정적인 난수로 살짝 다른 모양 2개를 더 만든다(기울기·크기·위치·획 흔들림·굵기).
+ * GSUB 'calt'(문맥 대체)로 앞 글자가 기본형이면 변형1, 변형1이면 변형2, 변형2면 다시 기본형을 써서
+ * 같은 글자가 이어져도(랄랄라, ㅋㅋㅋ) 똑같은 모양이 반복되지 않는다. */
+function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function makeRng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function jitterShape(strokes, outlines, key, amt) {
+  const r = makeRng(hashStr(key)), c = () => r() - 0.5;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const grow = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  for (const st of strokes) for (const p of st) grow(p[0], p[1]);
+  for (const o of outlines) for (const p of o) grow(p[0], p[1]);
+  if (!isFinite(x0)) return { strokes, outlines };
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const rot = c() * 2 * 0.06 * amt, sc = 1 + c() * 0.08 * amt, sy = 1 + c() * 0.06 * amt;
+  const dx = c() * 36 * amt, dy = c() * 24 * amt, cos = Math.cos(rot), sin = Math.sin(rot);
+  const T = (x, y, ex = 0, ey = 0) => { const u = (x - cx) * sc, v = (y - cy) * sc * sy; return [cx + u * cos - v * sin + dx + ex, cy + u * sin + v * cos + dy + ey]; };
+  const outS = strokes.map(st => {
+    const ox = c() * 16 * amt, oy = c() * 16 * amt, wk = 1 + c() * 0.22 * amt;
+    const fx = 1 + r() * 2, fy = 1 + r() * 2, ph = r() * 6.28, A = 9 * amt;
+    return st.map((p, i) => { const t = st.length > 1 ? i / (st.length - 1) : 0;
+      const [x, y] = T(p[0], p[1], ox + A * Math.sin(t * 6.28 * fx + ph), oy + A * Math.cos(t * 6.28 * fy + ph));
+      return [Math.round(x), Math.round(y), Math.max(4, Math.round(p[2] * wk))]; });
+  });
+  const outO = outlines.map(o => o.map(p => { const [x, y] = T(p[0], p[1]); return [Math.round(x), Math.round(y), p[2]]; }));
+  return { strokes: outS, outlines: outO };
+}
+function shapeContours(strokes, outlines) {
+  let contours = [];
+  for (const st of strokes) contours = contours.concat(strokeContours(st));
+  for (const o of outlines) contours.push(o.map(([x, y, on]) => ({ x, y, on: !!on })));
+  return contours;
+}
+// GSUB: calt 하나 = 단일 대체 2개 + 문맥 대체 1개 (기본 → 변형1 → 변형2 → 기본 …)
+function buildGsub(D, A1, A2) {
+  const coverage = ids => { // format 2 (구간)
+    const w = new W(), rs = [];
+    ids.forEach((g, i) => { const l = rs[rs.length - 1]; if (l && g === l.e + 1) l.e = g; else rs.push({ s: g, e: g, i }); });
+    w.u16(2).u16(rs.length); rs.forEach(x => w.u16(x.s).u16(x.e).u16(x.i)); return w.b;
+  };
+  const single = (from, to) => { // SingleSubst format 2, 입력은 gid 오름차순
+    const w = new W(); w.u16(2).u16(6 + 2 * to.length).u16(to.length); to.forEach(g => w.u16(g)); w.bytes(coverage(from)); return w.b;
+  };
+  const chain = (back, input, lookupIndex) => { // ChainContextSubst format 3
+    const cb = coverage(back), ci = coverage(input), head = 2 + 2 + 2 + 2 + 2 + 2 + 2 + 4;
+    const w = new W(); w.u16(3).u16(1).u16(head).u16(1).u16(head + cb.length).u16(0).u16(1).u16(0).u16(lookupIndex);
+    w.bytes(cb); w.bytes(ci); return w.b;
+  };
+  const lookup = (type, subs) => {
+    const w = new W(); w.u16(type).u16(0).u16(subs.length);
+    let off = 6 + 2 * subs.length; subs.forEach(sb => { w.u16(off); off += sb.length; }); subs.forEach(sb => w.bytes(sb)); return w.b;
+  };
+  const sortedPairs = (a, b) => a.map((g, i) => [g, b[i]]).sort((p, q) => p[0] - q[0]);
+  const p1 = sortedPairs(D, A1), p2 = sortedPairs(D, A2), Ds = p1.map(p => p[0]);
+  const A1s = [...A1].sort((a, b) => a - b);
+  const lookups = [
+    lookup(1, [single(Ds, p1.map(p => p[1]))]),
+    lookup(1, [single(Ds, p2.map(p => p[1]))]),
+    lookup(6, [chain(Ds, Ds, 0), chain(A1s, Ds, 1)]),
+  ];
+  const ll = new W(); ll.u16(lookups.length); let off = 2 + 2 * lookups.length;
+  lookups.forEach(lk => { ll.u16(off); off += lk.length; }); lookups.forEach(lk => ll.bytes(lk));
+  const fl = new W(); fl.u16(1).tag("calt").u16(8).u16(0).u16(1).u16(2);
+  const tags = ["DFLT", "hang", "latn"], sl = new W(); sl.u16(tags.length);
+  tags.forEach((t, i) => sl.tag(t).u16(2 + 6 * tags.length + i * 12));
+  tags.forEach(() => sl.u16(4).u16(0).u16(0).u16(0xFFFF).u16(1).u16(0)); // Script(4바이트) + LangSys(8바이트)
+  const g = new W(), hdr = 10;
+  g.u16(1).u16(0).u16(hdr).u16(hdr + sl.length).u16(hdr + sl.length + fl.length);
+  g.bytes(sl.b); g.bytes(fl.b); g.bytes(ll.b);
+  return g;
+}
+
 function buildFont() {
   // 1) 글리프 모으기 (BMP만, 코드포인트 순서 = glyph id 순서)
   const items = [];
@@ -751,24 +828,24 @@ function buildFont() {
     [{ x: 110, y: 50, on: true }, { x: 390, y: 50, on: true }, { x: 390, y: 650, on: true }, { x: 110, y: 650, on: true }],
   ] });
   glyphs.push({ cp: 32, advance: state.spaceWidth, contours: [] });
+  const NV = state.alts ? 2 : 0, AMT = (state.altAmount ?? 60) / 100;
   for (const it of items) {
-    let contours = [];
-    for (const s of it.strokes) contours = contours.concat(strokeContours(s));
-    for (const c of it.outline) contours.push(c.map(([x, y, on]) => ({ x, y, on: !!on })));
+    let contours = shapeContours(it.strokes, it.outline);
     let minX = Infinity, maxX = -Infinity;
     for (const c of contours) for (const p of c) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
     const mode = state.widthMode === "auto" ? (isWide(it.ch) ? "mono" : "prop") : state.widthMode;
-    let advance;
+    let advance, shift;
     if (mode === "prop") {
-      const shift = state.spacing - minX;
-      contours = contours.map(c => c.map(p => ({ x: p.x + shift, y: p.y, on: p.on })));
+      shift = state.spacing - minX;
       advance = Math.round(maxX - minX + 2 * state.spacing);
     } else {
       advance = UPM + Math.round(state.spacing - 60) * 2; // 기본 여백 60을 기준으로 가감
-      const shift = Math.round(state.spacing - 60);
-      contours = contours.map(c => c.map(p => ({ x: p.x + shift, y: p.y, on: p.on })));
+      shift = Math.round(state.spacing - 60);
     }
-    glyphs.push({ cp: it.cp, advance: Math.max(50, advance), contours });
+    const mv = cs => cs.map(c => c.map(p => ({ x: p.x + shift, y: p.y, on: p.on })));
+    const alts = [];
+    for (let v = 1; v <= NV; v++) { const j = jitterShape(it.strokes, it.outline, it.ch + "#" + v, AMT); alts.push(mv(shapeContours(j.strokes, j.outlines))); }
+    glyphs.push({ cp: it.cp, advance: Math.max(50, advance), contours: mv(contours), alts });
   }
   // 한글 자동 조합: 부품 글리프 + 복합 글리프
   placeCache.clear();
@@ -780,13 +857,10 @@ function buildFont() {
     const refs = [];
     for (const c of plan) {
       if (!compIndex.has(c.key)) {
-        let contours = [];
-        for (const p of c.parts) {
-          const r = hgPlace(p.ch, p.box, p.abs);
-          for (const st of r.strokes) contours = contours.concat(strokeContours(st));
-          for (const o of r.outlines) contours.push(o.map(([x, y, on]) => ({ x, y, on: !!on })));
-        }
-        compIndex.set(c.key, compGlyphs.length); compGlyphs.push({ advance: UPM, contours });
+        const srcS = [], srcO = [];
+        for (const p of c.parts) { const r = hgPlace(p.ch, p.box, p.abs); srcS.push(...r.strokes); srcO.push(...r.outlines); }
+        compIndex.set(c.key, compGlyphs.length);
+        compGlyphs.push({ advance: UPM, contours: shapeContours(srcS, srcO), srcS, srcO, key: c.key });
       }
       refs.push(compIndex.get(c.key));
     }
@@ -795,24 +869,44 @@ function buildFont() {
   // glyph id 1(space)이 32보다 큰 cp 앞에 오도록 정렬 유지: space(32)는 가장 작은 인쇄 문자 이하
   const coded = glyphs.slice(1).sort((a, b) => a.cp - b.cp);
   const compBase = 1 + coded.length;
-  const all = [glyphs[0], ...coded, ...compGlyphs];
   const encComp = compGlyphs.map(g => encodeGlyph(g.contours));
-  const enc = all.map((g, i) => {
-    if (i >= compBase) return encComp[i - compBase];
-    if (!g.refs) return encodeGlyph(g.contours);
-    // 복합 글리프: 부품 경계상자를 합쳐 폭을 정하고 x 이동량으로 여백을 맞춘다
+  const bboxOf = (refs, encArr) => {
     let xMin = Infinity, yMin = Infinity, xMax = -Infinity, yMax = -Infinity, n = 0, nc = 0;
-    for (const r of g.refs) { const e = encComp[r]; if (!e.n) continue; xMin = Math.min(xMin, e.xMin); xMax = Math.max(xMax, e.xMax); yMin = Math.min(yMin, e.yMin); yMax = Math.max(yMax, e.yMax); n += e.n; nc += compGlyphs[r].contours.length; }
+    for (const r of refs) { const e = encArr[r]; if (!e.n) continue; xMin = Math.min(xMin, e.xMin); xMax = Math.max(xMax, e.xMax); yMin = Math.min(yMin, e.yMin); yMax = Math.max(yMax, e.yMax); n += e.n; nc += e.nc; }
     if (!isFinite(xMin)) { xMin = xMax = yMin = yMax = 0; }
-    let dx;
-    if (state.widthMode === "prop") { dx = Math.round(state.spacing - xMin); g.advance = Math.max(50, Math.round(xMax - xMin + 2 * state.spacing)); }
-    else { dx = Math.round(state.spacing - 60); g.advance = UPM + dx * 2; }
-    const w = new W();
-    w.i16(-1).i16(xMin + dx).i16(yMin).i16(xMax + dx).i16(yMax);
-    g.refs.forEach((r, k) => { w.u16(0x0001 | 0x0002 | (k < g.refs.length - 1 ? 0x0020 : 0)).u16(compBase + r).i16(dx).i16(0); });
-    return { data: w.b, xMin: xMin + dx, yMin, xMax: xMax + dx, yMax, n: 0, cn: n, cc: nc, comps: g.refs.length };
-  });
+    return { xMin, yMin, xMax, yMax, n, nc };
+  };
+  encComp.forEach((e, i) => { e.nc = compGlyphs[i].contours.length; });
+  // 복합 글리프 지표: 부품 경계상자를 합쳐 폭을 정하고 x 이동량으로 여백을 맞춘다(기본형 기준, 변형도 같은 폭)
+  for (const g of coded) if (g.refs) {
+    const b = bboxOf(g.refs, encComp);
+    if (state.widthMode === "prop") { g.dx = Math.round(state.spacing - b.xMin); g.advance = Math.max(50, Math.round(b.xMax - b.xMin + 2 * state.spacing)); }
+    else { g.dx = Math.round(state.spacing - 60); g.advance = UPM + g.dx * 2; }
+  }
+  const encComposite = (refs, base, encArr, dx) => {
+    const b = bboxOf(refs, encArr), w = new W();
+    w.i16(-1).i16(b.xMin + dx).i16(b.yMin).i16(b.xMax + dx).i16(b.yMax);
+    refs.forEach((r, k) => { w.u16(0x0001 | 0x0002 | (k < refs.length - 1 ? 0x0020 : 0)).u16(base + r).i16(dx).i16(0); });
+    return { data: w.b, xMin: b.xMin + dx, yMin: b.yMin, xMax: b.xMax + dx, yMax: b.yMax, n: 0, cn: b.n, cc: b.nc, comps: refs.length };
+  };
+  const all = [glyphs[0], ...coded, ...compGlyphs];
+  const enc = [encodeGlyph(glyphs[0].contours), ...coded.map(g => g.refs ? encComposite(g.refs, compBase, encComp, g.dx) : encodeGlyph(g.contours)), ...encComp];
+  // 변형 묶음: [변형 글자들][변형 부품들]을 변형마다 뒤에 붙인다
+  const altCoded = coded.map((g, i) => ({ g, gid: 1 + i })).filter(x => x.g.refs || (x.g.alts && x.g.alts.length));
+  const D = altCoded.map(x => x.gid), A = [];
+  for (let v = 1; v <= NV && altCoded.length; v++) {
+    const start = all.length, cBase = start + altCoded.length;
+    const altComp = compGlyphs.map(c => { const j = jitterShape(c.srcS, c.srcO, c.key + "#" + v, AMT); return { advance: UPM, contours: shapeContours(j.strokes, j.outlines) }; });
+    const encAltComp = altComp.map(c => { const e = encodeGlyph(c.contours); e.nc = c.contours.length; return e; });
+    for (const x of altCoded) {
+      all.push({ advance: x.g.advance, contours: x.g.refs ? [] : x.g.alts[v - 1] });
+      enc.push(x.g.refs ? encComposite(x.g.refs, cBase, encAltComp, x.g.dx) : encodeGlyph(x.g.alts[v - 1]));
+    }
+    altComp.forEach((c, i) => { all.push(c); enc.push(encAltComp[i]); });
+    A.push(altCoded.map((_, k) => start + k));
+  }
   const numGlyphs = all.length;
+  const gsub = NV === 2 && D.length ? buildGsub(D, A[0], A[1]) : null;
 
   // 2) glyf + loca
   const glyf = new W(); const loca = new W();
@@ -900,7 +994,7 @@ function buildFont() {
   post.u32(0x00030000).u32(0).i16(-100).i16(50).u32(0).u32(0).u32(0).u32(0).u32(0);
 
   // 7) 조립
-  const tables = [["OS/2", os2], ["cmap", cmap], ["glyf", glyf], ["head", head], ["hhea", hhea],
+  const tables = [...(gsub ? [["GSUB", gsub]] : []), ["OS/2", os2], ["cmap", cmap], ["glyf", glyf], ["head", head], ["hhea", hhea],
                   ["hmtx", hmtx], ["loca", loca], ["maxp", maxp], ["name", name], ["post", post]];
   const nT = tables.length, eSel = Math.floor(Math.log2(nT)), sRange = Math.pow(2, eSel) * 16;
   const dir = new W();
@@ -918,7 +1012,7 @@ function buildFont() {
   out.set(dir.b, 0); out.set(body, dir.length);
   const adj = (0xB1B0AFBA - checksum(out)) >>> 0;
   new DataView(out.buffer).setUint32(headOffset + 8, adj);
-  return { buffer: out.buffer, glyphCount: items.length, composedCount };
+  return { buffer: out.buffer, glyphCount: items.length, composedCount, altForms: gsub ? NV + 1 : 1 };
 }
 
 /* ---------- 그리기 ---------- */
@@ -1330,8 +1424,8 @@ async function saveTypeImage() {
 let buildTimer = 0, faceSeq = 0, currentFace = null;
 function scheduleBuild() { clearTimeout(buildTimer); buildTimer = setTimeout(rebuildPreview, 350); }
 async function rebuildPreview() {
-  const { buffer, glyphCount, composedCount } = buildFont();
-  $("buildInfo").textContent = `${glyphCount}자${composedCount ? ` + 조합 ${composedCount.toLocaleString()}자` : ""} · ${(buffer.byteLength / 1024).toFixed(1)} KB`;
+  const { buffer, glyphCount, composedCount, altForms } = buildFont();
+  $("buildInfo").textContent = `${glyphCount}자${composedCount ? ` + 조합 ${composedCount.toLocaleString()}자` : ""}${altForms > 1 ? ` · 모양 ${altForms}가지` : ""} · ${(buffer.byteLength / 1024).toFixed(1)} KB`;
   try {
     const fam = "HFPreview" + (++faceSeq);
     const face = new FontFace(fam, buffer);
@@ -1425,6 +1519,9 @@ function init() {
   renderVarSlots();
   $("hangulAuto").value = state.hangulAuto || "all";
   $("hangulAuto").addEventListener("change", e => { state.hangulAuto = e.target.value; save(); state.chars.forEach((_, i) => renderTile(i)); renderPad(); updateHangulInfo(); updateMissing(); scheduleBuild(); });
+  $("altsToggle").checked = !!state.alts;
+  $("altsToggle").addEventListener("change", e => { state.alts = e.target.checked; save(); scheduleBuild(); });
+  bindRange("altAmount", "altOut", "altAmount", scheduleBuild);
   $("widthMode").value = state.widthMode;
   $("widthMode").addEventListener("change", e => { state.widthMode = e.target.value; save(); scheduleBuild(); });
   $("ghostToggle").checked = state.ghost;
