@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,6 +26,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kr.deulimi.app.Permissions
@@ -35,7 +40,20 @@ fun OnboardingScreen(onDone: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val items = remember(tick) { Permissions.status(context) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    var requested by remember { mutableStateOf<kr.deulimi.app.PermissionItem?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val item = requested
+        requested = null
+        val perm = item?.runtimePermission
+        val activity = context.findActivity()
+        // 영구 거부면 시스템 창이 더 이상 뜨지 않으므로 앱 정보 화면으로 보낸다.
+        if (!granted && item != null && perm != null && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, perm)
+        ) {
+            item.openSettings(context)
+        }
+        tick++
+    }
 
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -67,11 +85,20 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 if (!item.granted) {
                     BigButton("켜기", onClick = {
                         val perm = item.runtimePermission
-                        if (perm != null) launcher.launch(perm) else item.openSettings(context)
+                        if (perm != null) { requested = item; launcher.launch(perm) } else item.openSettings(context)
                     })
                 }
             }
         }
         BigButton("완료", onClick = onDone, modifier = Modifier.fillMaxWidth())
     }
+}
+
+private fun Context.findActivity(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
 }

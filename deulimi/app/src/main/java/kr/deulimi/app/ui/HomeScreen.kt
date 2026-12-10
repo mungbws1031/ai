@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.semantics.Role
 import kr.deulimi.app.Permissions
+import kr.deulimi.app.Routes
 
 @Composable
 fun HomeScreen(onNavigate: (String) -> Unit) {
@@ -52,17 +54,17 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (on) OkBg else WarnBg)
-                .clickable { onNavigate("onboarding") }
+                .clickable(role = Role.Button) { onNavigate(Routes.ONBOARDING) }
                 .heightIn(min = 64.dp)
                 .padding(16.dp),
         )
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            HomeTile("자막", "captions", onNavigate, Modifier.weight(1f))
-            HomeTile("필담 카드", "cards", onNavigate, Modifier.weight(1f))
+            HomeTile("자막", Routes.CAPTIONS, onNavigate, Modifier.weight(1f))
+            HomeTile("필담 카드", Routes.CARDS, onNavigate, Modifier.weight(1f))
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            HomeTile("진동 고르기", "vibration", onNavigate, Modifier.weight(1f))
-            HomeTile("삼성 폰 설정", "samsung", onNavigate, Modifier.weight(1f))
+            HomeTile("진동 고르기", Routes.VIBRATION, onNavigate, Modifier.weight(1f))
+            HomeTile("삼성 폰 설정", Routes.SAMSUNG, onNavigate, Modifier.weight(1f))
         }
     }
 }

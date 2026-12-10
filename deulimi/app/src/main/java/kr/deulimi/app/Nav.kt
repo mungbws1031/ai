@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -31,7 +32,8 @@ object Routes {
 @Composable
 fun AppNav(settings: SettingsRepo) {
     // null = 아직 읽는 중. 첫 실행이면 onboarding에서 시작한다.
-    val done by settings.onboardingDone.map<Boolean, Boolean?> { it }.collectAsState(initial = null)
+    val doneFlow = remember(settings) { settings.onboardingDone.map<Boolean, Boolean?> { it } }
+    val done by doneFlow.collectAsState(initial = null)
     val ready = done ?: return
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
