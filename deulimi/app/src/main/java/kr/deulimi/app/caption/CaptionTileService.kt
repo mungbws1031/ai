@@ -18,10 +18,11 @@ class CaptionTileService : TileService() {
     private val scope = CoroutineScope(Dispatchers.Default)
     private val main = Handler(Looper.getMainLooper())
 
+    // 타일 갱신은 메인 스레드에서 한다.
     override fun onStartListening() {
         super.onStartListening()
         refresh(CaptionService.isRunning.value)
-        job = scope.launch { CaptionService.isRunning.collect { on -> main.post { refresh(on) } } // 타일 갱신은 메인 스레드에서 }
+        job = scope.launch { CaptionService.isRunning.collect { on -> main.post { refresh(on) } } }
     }
 
     override fun onStopListening() {
