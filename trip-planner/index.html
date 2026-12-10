@@ -182,6 +182,22 @@ details.t-sec .tasks { margin-top: 8px; }
 .x-hotels summary { cursor: pointer; font-size: .875rem; font-weight: 600; }
 .x-hotels ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: .875rem; }
 .x-hotels small { color: var(--muted); }
+.route-btn { margin: 4px 0 2px; }
+.route-box { margin: 8px 0 4px; border: 1.5px solid var(--line); border-radius: var(--radius-l); overflow: hidden; background: var(--paper); }
+.route-map { height: 260px; background: var(--sky); }
+.route-cap { margin: 0; padding: 10px 12px 4px; font-size: .875rem; min-height: 1.5em; }
+.route-ctl { display: flex; gap: 6px; padding: 6px 12px 12px; }
+.r-pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #15233F; color: #FFC629; font: 700 13px/1 var(--mono); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.r-mover { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #FFC629; font-size: 16px; border: 2px solid #15233F; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.party-tag { display: inline-block; margin-top: 2px; font-size: .8125rem; color: var(--board-text); }
+.tl-party { font-size: .75rem; color: var(--muted); }
+.chips.party .chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.region small { font-weight: 400; margin-left: 4px; }
+.party-edit { margin: 18px 0; }
+.party-edit h2 { font-size: 1rem; margin: 0 0 8px; }
+.spot.meal .sp-main { align-items: center; }
+.meal-tag { font-size: .75rem; font-weight: 700; background: color-mix(in srgb, var(--sign) 35%, transparent); color: var(--ink); border-radius: 99px; padding: 2px 8px; margin-right: 6px; }
+.r-pin.meal { background: #FFC629; color: #15233F; font-size: 13px; }
 .seg-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--sky); border-radius: 99px; padding: 4px; margin: 12px 0 2px; }
 .seg-tabs button { appearance: none; border: 0; border-radius: 99px; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 8px 0; cursor: pointer; }
 .seg-tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
@@ -307,6 +323,11 @@ legend { font-weight: 700; padding: 0 6px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (min-width: 600px) { .board.big .flap { font-size: 4rem; } }
+.ship-badge{display:inline-block;margin:.3rem 0;padding:.15rem .55rem;border-radius:999px;background:#e0f2fe;color:#075985;font-size:.8rem;font-weight:600}
+.mode-pick{margin:.6rem 0}.mode-pick .lbl{display:block;font-weight:600;margin-bottom:.3rem}
+.ferry-box{display:flex;flex-direction:column;gap:.25rem;padding:.8rem;border:1px solid #bae6fd;border-radius:12px;background:#f0f9ff;margin:.5rem 0}
+.ferry-box .btn{align-self:flex-start}
+@media (prefers-color-scheme: dark){.ship-badge{background:#0c3a5a;color:#bae6fd}.ferry-box{background:#0f2a44;border-color:#1e4a6e}}
 </style>
 </head>
 <body>
@@ -314,6 +335,7 @@ legend { font-weight: 700; padding: 0 6px; }
 <noscript>자바스크립트를 켜야 쓸 수 있어요.</noscript>
 <script src="data.js"></script>
 <script src="engine.js"></script>
+<script src="route.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

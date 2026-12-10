@@ -1,6 +1,6 @@
 /* 챙겨줘 트립 — 화면 · 저장 · 알림 */
 (function () {
-  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, HOTELS, HOTEL_QUERY } = window.TRIP_DATA;
+  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY } = window.TRIP_DATA;
   const E = window.TripEngine;
   const $ = (s) => document.querySelector(s);
   const app = $('#app');
@@ -23,6 +23,19 @@
 
   const TYPES = { adult: '어른', child: '아이 (2~12세)', infant: '아기 (0~1세)', senior: '어르신' };
   const TAGS = { allergy: '음식 알레르기', meds: '매일 먹는 약', mobility: '오래 걷기 힘듦', nospicy: '매운 음식 못 먹음', veg: '채식', motion: '멀미' };
+  const PARTY = { solo: ['🧳', '혼자'], kids: ['🧒', '아이와'], parents: ['👵', '부모님과'], friends: ['🙌', '친구와'], couple: ['💑', '연인·부부와'] };
+  /* 여행 유형: 직접 고른 값이 없으면 함께 가는 사람으로 짐작 */
+  function partyOf(t) {
+    if (t.party && t.party.length) return t.party;
+    const ms = t.members || [], out = [];
+    if (ms.length === 1) out.push('solo');
+    if (ms.some((m) => m.type === 'child' || m.type === 'infant')) out.push('kids');
+    if (ms.some((m) => m.type === 'senior')) out.push('parents');
+    return out;
+  }
+  const partyLabel = (t) => partyOf(t).map((k) => PARTY[k].join(' ')).join(' · ');
+  const partyChips = (sel, act, extra = '') => `<div class="chips party" role="group" aria-label="여행 유형">${Object.entries(PARTY).map(([k, [ic, n]]) =>
+    `<button class="chip${sel.includes(k) ? ' on' : ''}" aria-pressed="${sel.includes(k)}" data-act="${act}" data-id="${k}" ${extra}>${ic} ${n}</button>`).join('')}</div>`;
   const INTENSITY = { gentle: ['순하게', '하루 한 번', 24], normal: ['보통', '반나절마다', 12], persistent: ['끈질기게', '3시간마다', 3] };
 
   function toast(msg) {
@@ -64,8 +77,9 @@
       <div class="flaps" aria-hidden="true">${cells}</div>
       <div class="board-meta">
         <strong>${esc(trip.title || c.name)}</strong>
-        <span class="route"><b>${esc(trip.from)}</b> ✈ <b>${esc(c.air)}</b></span>
+        <span class="route">${E.byShip(trip) ? `<b>${esc(FERRY[trip.courseId].from.split(' ')[0])}</b> ⛴ <b>${esc(FERRY[trip.courseId].to.split(' ')[0])}</b>` : `<b>${esc(trip.from)}</b> ✈ <b>${esc(c.air)}</b>`}</span>
         <span>${esc(E.label(trip.start))} 출발 · ${trip.nights}박 ${trip.nights + 1}일 · ${trip.members.length}명</span>
+        ${partyOf(trip).length ? `<span class="party-tag">${esc(partyLabel(trip))}</span>` : ''}
       </div></section>`;
   }
   function taskRow(x, opts = {}) {
@@ -145,7 +159,7 @@
           const hs = (HOTELS[c.id] || []).slice().sort((a, b) => b.reviews - a.reviews);
           return `<article class="x-course">
             <h2>${rankBadge(c.id)}${esc(c.name)}</h2>
-            <p class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</p>
+            <p class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</p>${shipBadge(c.id)}
             <p class="x-price"><b>${wonRange(estOf(c))}</b><small>어른 2 + 아이 1 · 항공+숙소 예상</small></p>
             ${RANK[c.id] ? `<p class="note">${esc(RANK[c.id][1])}</p>` : ''}
             <ol class="x-days">${c.days.map((d, i) => `<li><b>${i + 1}일</b> ${esc(d.t)}</li>`).join('')}</ol>
@@ -160,13 +174,13 @@
   function tripLine(t) {
     const c = E.course(t.courseId), ph = phase(t), tl = taskList(t), done = tl.filter((x) => x.done).length;
     return `<li><a href="#/trip/${t.id}/tasks"><span class="tl-d">${esc(ph.text)}</span>
-      <span class="tl-main"><strong>${esc(c.name)}</strong><span>${esc(COUNTRIES[c.c].name)} · ${esc(E.label(t.start))} · 할 일 ${done}/${tl.length}</span></span></a></li>`;
+      <span class="tl-main"><strong>${esc(c.name)}</strong><span>${esc(COUNTRIES[c.c].name)} · ${esc(E.label(t.start))} · 할 일 ${done}/${tl.length}</span>${partyOf(t).length ? `<span class="tl-party">${esc(partyLabel(t))}</span>` : ''}</span></a></li>`;
   }
 
   /* ── 새 여행 (5단계) ── */
   let W = null;
   let rankSort = 'pop'; // TOP 10 기준: pop 인기순, price 가격순
-  const newW = () => ({ step: 1, region: '일본', c: '', courseId: '', start: E.addDays(E.today(), 60), nights: 0, from: 'ICN', members: [] });
+  const newW = () => ({ step: 1, region: '일본', c: '', courseId: '', start: E.addDays(E.today(), 60), nights: 0, from: 'ICN', mode: 'air', members: [] });
   function viewNew() {
     if (!W) W = newW();
     const steps = ['나라', '코스', '날짜', '가족', '확인'];
@@ -202,7 +216,7 @@
       body = `<h2 class="q">${esc(COUNTRIES[W.c].name)} — 어떤 코스로 갈까요?</h2>
         <ul class="courses">${COURSES.filter((c) => c.c === W.c).sort((a, b) => (RANK[a.id] ? RANK[a.id][0] : 99) - (RANK[b.id] ? RANK[b.id][0] : 99)).map((c) => `<li><button class="course${W.courseId === c.id ? ' on' : ''}" data-act="pick-course" data-id="${c.id}">
           <strong>${rankBadge(c.id)}${esc(c.name)}</strong>
-          ${FARE[c.id] ? `<span class="c-price">항공 1인 왕복 약 ${FARE[c.id][0]}~${FARE[c.id][1]}만원${isFinite(cheapest(c.id)) ? ` · 인기 숙소 1박 ${won(cheapest(c.id))}부터` : ''}</span>` : ''}<span class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</span>
+          ${FARE[c.id] ? `<span class="c-price">항공 1인 왕복 약 ${FARE[c.id][0]}~${FARE[c.id][1]}만원${isFinite(cheapest(c.id)) ? ` · 인기 숙소 1박 ${won(cheapest(c.id))}부터` : ''}</span>` : ''}<span class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</span>${shipBadge(c.id)}
           <span class="c-days">${c.days.map((d) => esc(d.t)).join(' → ')}</span>
           <span class="c-tip">${esc(c.tip)}</span></button></li>`).join('')}</ul>`;
     }
@@ -213,12 +227,18 @@
           <label>출발일<input type="date" id="w-start" value="${W.start}" min="${E.today()}"></label>
           <label>며칠 묵어요? <span class="hint">추천 ${c.nights}박 — 줄이면 덜 중요한 날부터 빠지고, 늘리면 쉬는 날이 들어가요.</span>
             <div class="stepper"><button class="btn ghost" data-act="nights" data-d="-1" aria-label="하루 줄이기">−</button><output id="w-nights">${W.nights}박 ${W.nights + 1}일</output><button class="btn ghost" data-act="nights" data-d="1" aria-label="하루 늘리기">+</button></div></label>
-          <label>출발 공항<select id="w-from">${AIRPORTS.map(([code, n]) => `<option value="${code}" ${W.from === code ? 'selected' : ''}>${n} (${code})</option>`).join('')}</select></label>
+          ${FERRY[W.courseId] ? `<div class="mode-pick"><span class="lbl">어떻게 가요?</span><div class="seg-tabs" role="tablist" aria-label="이동 수단">
+            <button role="tab" aria-selected="${W.mode !== 'ship'}" data-act="w-mode" data-v="air">✈ 비행기</button>
+            <button role="tab" aria-selected="${W.mode === 'ship'}" data-act="w-mode" data-v="ship">⛴ 배</button></div></div>` : ''}
+          ${W.mode === 'ship' && FERRY[W.courseId] ? ferryBox(FERRY[W.courseId]) : airportField()}
         </div>`;
     }
     if (W.step === 4) {
       const saved = S.family.filter((f) => !W.members.some((m) => m.id === f.id));
       body = `<h2 class="q">누구랑 가요?</h2>
+        <h3 class="region">어떤 여행이에요? <small>여러 개 골라도 돼요</small></h3>
+        ${partyChips(W.party || [], 'w-party')}
+        <h3 class="region">함께 가는 사람</h3>
         <p class="lead">아이 나이·여권 만료일·알레르기를 넣으면 준비물과 할 일이 사람에 맞게 바뀌어요.</p>
         ${W.members.length ? `<ul class="members">${W.members.map((m) => memberLine(m, 'w-remove')).join('')}</ul>` : ''}
         ${saved.length ? `<h3 class="region">저장된 가족</h3><div class="chips">${saved.map((f) => `<button class="chip" data-act="w-add-saved" data-id="${f.id}">+ ${esc(f.name)}<small>${esc(TYPES[f.type].split(' ')[0])}</small></button>`).join('')}</div>` : ''}
@@ -230,10 +250,12 @@
       body = `<h2 class="q">이렇게 짜드릴게요</h2>
         ${board(trip, false)}
         <ul class="summary">
+          ${partyOf(trip).length ? `<li><b>${esc(partyLabel(trip))}</b> 여행</li>` : ''}
           <li><b>${E.itinerary(trip).length}일</b> 일정, 장소 ${E.itinerary(trip).reduce((n, d) => n + d.s.length, 0)}곳</li>
           <li><b>${tk.length}개</b> 할 일 — 출발일에서 거꾸로 날짜를 잡았어요</li>
           <li><b>${E.packing(trip).reduce((n, g) => n + g.items.length, 0)}개</b> 준비물${cr.infant ? ' (아기 용품 포함)' : cr.child ? ' (아이 용품 포함)' : ''}</li>
-          <li><b>${wonRange(E.cost(trip).total)}</b> 예상 경비 (항공+숙소만 · 식비·입장료 제외)</li>
+          ${E.byShip(trip) ? `<li><b>⛴ 배로 가요</b> — ${esc(FERRY[trip.courseId].from)} → ${esc(FERRY[trip.courseId].to)}</li>` : ''}
+          <li><b>${wonRange(E.cost(trip).total)}</b> 예상 경비 (${E.byShip(trip) ? '배' : '항공'}+숙소만 · 식비·입장료 제외)</li>
           ${late.length ? `<li class="warn"><b>${late.length}개</b>는 이미 날짜가 지났어요. 맨 위에 "지금 처리할 것"으로 모아 드릴게요.</li>` : ''}
         </ul>`;
     }
@@ -243,6 +265,19 @@
       ${W.step < 5 ? `<button class="btn primary" data-act="w-next" ${can ? '' : 'disabled'}>${W.step === 4 && !W.members.length ? '가족을 1명 이상 넣어 주세요' : '다음'}</button>`
         : '<button class="btn primary" data-act="w-create">여행 만들기</button>'}</footer>`;
     return head + `<main class="wiz">${body}</main>` + foot;
+  }
+  function airportField() {
+    return `<label>출발 공항<select id="w-from">${AIRPORTS.map(([code, n]) => `<option value="${code}" ${W.from === code ? 'selected' : ''}>${n} (${code})</option>`).join('')}</select></label>`;
+  }
+  function shipBadge(id) {
+    const fy = FERRY[id];
+    return fy ? `<span class="ship-badge">⛴ 배로도 갈 수 있어요 · ${esc(fy.from.split(' ')[0])} 출발</span>` : '';
+  }
+  function ferryBox(fy) {
+    return `<div class="ferry-box"><strong>⛴ ${esc(fy.from)} → ${esc(fy.to)}</strong>
+      <span>${esc(fy.time)}</span><span>왕복 1인 약 ${fy.fare[0]}~${fy.fare[1]}만원 (객실 등급에 따라 달라요)</span>
+      <p class="note">${esc(fy.tip)} 운항사·시간표가 자주 바뀌니 예약 전에 꼭 운항 여부를 확인하세요.</p>
+      <a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(fy.search)}" target="_blank" rel="noopener">배편 시간표·예약 찾아보기</a></div>`;
   }
   function memberLine(m, act) {
     const bits = [TYPES[m.type].split(' ')[0], m.age ? `${m.age}세` : '', m.passport ? `여권 ~${m.passport}` : '여권 만료일 없음', ...(m.tags || []).map((t) => TAGS[t])].filter(Boolean);
@@ -305,18 +340,40 @@
       </section>`;
   }
 
+  /* 맛집 필터 (아이 동반·채식·안 매운 것) */
+  function foodFilter(trip) {
+    const cr = E.crew(trip.members), f = trip.filters || { k: cr.kids, v: cr.veg, nh: cr.nospicy };
+    return { f, ok: (tags) => (!f.k || tags.includes('k')) && (!f.v || tags.includes('v')) && (!f.nh || !tags.includes('h')) };
+  }
+  /* 하루 동선에 식사 끼워 넣기: 맛집 1번은 점심(일정 중간), 2번은 저녁(마지막). 공항으로 끝나는 날은 공항 전에 점심만. */
+  const isAirport = (x) => /공항|Airport/i.test(`${x.n} ${x.q}`);
+  function dayStops(trip, d) {
+    const foods = (d.f || []).filter((x) => foodFilter(trip).ok(x[2]));
+    const fy = E.byShip(trip) && FERRY[trip.courseId];
+    const out = d.s.map((x) => (fy && isAirport(x) ? { n: fy.to, q: fy.toQ, t: '⛴ 배 — 항구에서 숙소로', port: true } : { ...x }));
+    if (!out.length || !foods.length) return { stops: out, used: 0 };
+    const meal = (fd, label) => ({ n: fd[0], q: fd[1], tags: fd[2], meal: label, t: label === '점심' ? '근처에서 점심 — 도보·택시' : '저녁 식사 — 숙소 가는 길' });
+    const endsAtAirport = isAirport(out[out.length - 1]) || !!out[out.length - 1].port;
+    const body = endsAtAirport ? out.length - 1 : out.length;
+    let used = 0;
+    const lunchAt = Math.max(1, Math.ceil(body / 2));
+    out.splice(Math.min(lunchAt, body), 0, meal(foods[0], '점심')); used = 1;
+    if (!endsAtAirport && foods[1] && d.s.length > 1) { out.push(meal(foods[1], '저녁')); used = 2; }
+    return { stops: out, used };
+  }
   function viewPlan(trip) {
     const days = E.itinerary(trip), c = E.course(trip.courseId), cr = E.crew(trip.members);
     const f = trip.filters || { k: cr.kids, v: cr.veg, nh: cr.nospicy };
     const wx = trip.weather || {};
-    const foodOk = (tags) => (!f.k || tags.includes('k')) && (!f.v || tags.includes('v')) && (!f.nh || !tags.includes('h'));
-    const co = E.cost(trip), hs = HOTELS[trip.courseId] || [], back = E.addDays(trip.start, trip.nights);
-    const money = `<section class="money"><h2>예상 경비 <small>항공+숙소 · ${trip.members.length}명 · ${trip.nights}박</small></h2>
+    const foodOk = foodFilter(trip).ok;
+    const ship = E.byShip(trip), co = E.cost(trip), hs = HOTELS[trip.courseId] || [], back = E.addDays(trip.start, trip.nights);
+    const money = `<section class="money"><h2>예상 경비 <small>${ship ? '배' : '항공'}+숙소 · ${trip.members.length}명 · ${trip.nights}박</small></h2>
         <p class="m-total">${wonRange(co.total)}</p>
-        <dl><dt>항공권</dt><dd>${co.air[1] ? `${wonRange(co.air)} <small>(왕복 1인 ${FARE[trip.courseId].join('~')}만원 기준${trip.members.some((m) => m.type === 'infant') ? ' · 아기는 약 10%' : ''})</small>` : '정보 없음'}</dd>
+        <dl><dt>${ship ? '배편' : '항공권'}</dt><dd>${co.air[1] ? `${wonRange(co.air)} <small>(왕복 1인 ${(ship ? FERRY[trip.courseId].fare : FARE[trip.courseId]).join('~')}만원 기준${trip.members.some((m) => m.type === 'infant') ? ' · 아기는 약 10%' : ''})</small>` : '정보 없음'}</dd>
           <dt>숙소</dt><dd>${co.hotel ? `${won(co.hotel)} <small>(1박 ${won(co.night)} × ${trip.nights}박${co.rooms > 1 ? ` × ${co.rooms}실` : ''})</small>` : '정보 없음'}</dd></dl>
-        <a class="btn small" href="${flights(trip.from, c.air, trip.start, back)}" target="_blank" rel="noopener">이 날짜 항공권 실시간 가격 보기</a>
-        <p class="note">항공권은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p></section>
+        ${ship ? `<a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(FERRY[trip.courseId].search)}" target="_blank" rel="noopener">배편 시간표·가격 찾아보기</a>
+        <p class="note">⛴ ${esc(FERRY[trip.courseId].from)} → ${esc(FERRY[trip.courseId].to)} · ${esc(FERRY[trip.courseId].time)}. 운항 여부·요금은 운항사에서 꼭 확인하세요.</p>` : `<a class="btn small" href="${flights(trip.from, c.air, trip.start, back)}" target="_blank" rel="noopener">이 날짜 항공권 실시간 가격 보기</a>`}
+        <p class="note">${ship ? '배편' : '항공권'}은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p></section>
       ${hs.length ? `<section class="hotels"><h2>인기 숙소 <small>${esc(c.base)} 근처</small></h2>
         <ul>${hs.map((h) => `<li class="hotel">
           <div class="h-main"><a class="h-name" href="${maps(h.n)}" target="_blank" rel="noopener">${esc(h.n)}</a>
@@ -331,11 +388,18 @@
       <ol class="days">${days.map((d) => {
         const w = wx[d.date];
         const foods = (d.f || []).filter((x) => foodOk(x[2]));
-        let prev = d.no === 1 ? c.airName : null;
+        const { stops, used } = dayStops(trip, d), extra = foods.slice(used);
+        let prev = d.no === 1 ? (E.byShip(trip) ? FERRY[trip.courseId].to : c.airName) : null;
         return `<li class="day"><header><span class="d-no">${d.no}일차</span><h2>${esc(d.t)}</h2><span class="d-date">${esc(E.label(d.date))}${w ? ` · ${w.min}~${w.max}°${w.rain >= 50 ? ` · 비 ${w.rain}%` : ''}` : ''}</span></header>
-          ${d.free ? '<p class="note">아이 컨디션에 맞춰 숙소 수영장이나 근처 공원에서 쉬어 가는 날이에요.</p>' : ''}
-          <ol class="spots">${d.s.map((sp) => {
+          ${d.s.length ? `<button class="btn small ghost route-btn" data-act="route" data-trip="${trip.id}" data-day="${d.no}">🗺 이동경로 지도로 보기</button><div class="route-slot"></div>` : ''}
+          ${d.free ? `<p class="note">${cr.kids ? '아이 컨디션에 맞춰 숙소 수영장이나 근처 공원에서 쉬어 가는 날이에요.' : '숙소에서 쉬거나 근처를 천천히 둘러보는 자유 일정이에요.'}</p>` : ''}
+          <ol class="spots">${stops.map((sp) => {
             const from = prev; prev = sp.q;
+            if (sp.meal) return `<li class="spot meal">
+              <div class="leg">${esc(sp.t)}${from ? ` <a href="${dir(from, sp.q)}" target="_blank" rel="noopener">길찾기</a>` : ''}</div>
+              <div class="sp-main"><span class="meal-tag">🍴 ${sp.meal}</span><a class="sp-name" href="${maps(sp.q)}" target="_blank" rel="noopener">${esc(sp.n)}</a>
+                ${sp.tags.includes('k') ? '<span class="badge kid">아이 동반 무난</span>' : ''}${sp.tags.includes('v') ? '<span class="badge">채식 가능</span>' : ''}${sp.tags.includes('h') ? '<span class="badge">매움</span>' : ''}</div>
+            </li>`;
             return `<li class="spot">
               <div class="leg">${esc(sp.t || '')}${from ? ` <a href="${dir(from, sp.q)}" target="_blank" rel="noopener">길찾기</a>` : ''}</div>
               <div class="sp-main"><a class="sp-name" href="${maps(sp.q)}" target="_blank" rel="noopener">${esc(sp.n)}</a>
@@ -343,9 +407,9 @@
               ${sp.warn ? `<p class="warn">${esc(sp.warn)}</p>` : ''}
             </li>`;
           }).join('')}</ol>
-          ${d.s.length ? `<div class="food"><h3>근처 맛집</h3>
-            ${foods.length ? `<ul>${foods.map(([n, q, tags]) => `<li><a href="${maps(q)}" target="_blank" rel="noopener">${esc(n)}</a>${tags.includes('h') ? ' <small>매움</small>' : ''}</li>`).join('')}</ul>`
-              : '<p class="note">필터에 맞는 추천이 없어요. 아래 지도에서 찾아보세요.</p>'}
+          ${d.s.length ? `<div class="food"><h3>${used ? '근처 맛집 더 보기' : '근처 맛집'}</h3>
+            ${extra.length ? `<ul>${extra.map(([n, q, tags]) => `<li><a href="${maps(q)}" target="_blank" rel="noopener">${esc(n)}</a>${tags.includes('h') ? ' <small>매움</small>' : ''}</li>`).join('')}</ul>`
+              : used ? '' : '<p class="note">필터에 맞는 추천이 없어요. 아래 지도에서 찾아보세요.</p>'}
             <a class="more-link" href="${maps(`${(d.s[d.s.length - 1] || d.s[0]).q} 맛집`)}" target="_blank" rel="noopener">이 근처 맛집 지도에서 더 보기</a></div>` : ''}
         </li>`;
       }).join('')}</ol>`;
@@ -373,6 +437,7 @@
         ${field('emergency', '비상 연락처', '영사콜센터 +82-2-3210-0404 · 보험사 긴급번호', true)}
         ${field('note', '기타 메모', '', true)}
       </form>
+      <section class="party-edit"><h2>여행 유형</h2>${partyChips(partyOf(trip), 'trip-party', `data-trip="${trip.id}"`)}</section>
       <section class="danger"><h2>가족 · 여행 정보</h2>
         <ul class="members">${trip.members.map((x) => memberLine(x, 'trip-remove-member').replace(/data-act="trip-remove-member"/, `data-act="trip-remove-member" data-trip="${trip.id}"`)).join('')}</ul>
         <button class="btn ghost wide" data-act="delete-trip" data-trip="${trip.id}">이 여행 지우기</button></section>`;
@@ -424,19 +489,28 @@
     const a = b.dataset.act;
     if (a === 'pick-country') { W.c = b.dataset.id; W.courseId = ''; W.step = 2; render(); }
     if (a === 'start-course') { const c = E.course(b.dataset.id); W = newW(); W.c = c.c; W.courseId = c.id; W.nights = c.nights; W.step = 3; location.hash = '#/new'; }
+    if (a === 'route') {
+      const trip = tripOf(b.dataset.trip), c = E.course(trip.courseId), d = E.itinerary(trip).find((x) => x.no === Number(b.dataset.day));
+      const slot = b.nextElementSibling;
+      if (!window.TripRoute) { toast('지도를 불러오지 못했어요. 새로고침해 주세요.'); return; }
+      window.TripRoute.show(slot, dayStops(trip, d).stops, [c.lat, c.lon]);
+    }
+    if (a === 'w-party') { W.party = W.party || []; const k = b.dataset.id; W.party = W.party.includes(k) ? W.party.filter((x) => x !== k) : [...W.party, k]; render(); }
+    if (a === 'trip-party') { const t = tripOf(b.dataset.trip), cur = partyOf(t), k = b.dataset.id; t.party = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]; save(); render(); }
+    if (a === 'w-mode') { const st = $('#w-start'); if (st && st.value) W.start = st.value; if ($('#w-from')) W.from = $('#w-from').value; W.mode = b.dataset.v; render(); }
     if (a === 'rank-sort') { rankSort = b.dataset.v; render(); }
     if (a === 'pick-ranked') { W.c = E.course(b.dataset.id).c; W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); window.scrollTo(0, 0); }
     if (a === 'pick-course') { W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); }
     if (a === 'nights') { W.nights = Math.min(14, Math.max(1, W.nights + Number(b.dataset.d))); render(); }
     if (a === 'w-back') { W.step--; render(); }
     if (a === 'w-next') {
-      if (W.step === 3) { const s = $('#w-start').value; if (!s) { toast('출발일을 골라 주세요.'); return; } W.start = s; W.from = $('#w-from').value; }
+      if (W.step === 3) { const s = $('#w-start').value; if (!s) { toast('출발일을 골라 주세요.'); return; } W.start = s; if ($('#w-from')) W.from = $('#w-from').value; }
       W.step++; render(); window.scrollTo(0, 0);
     }
     if (a === 'w-add-saved') { const f = S.family.find((x) => x.id === b.dataset.id); if (f) W.members.push({ ...f }); render(); }
     if (a === 'w-remove') { W.members = W.members.filter((m) => m.id !== b.dataset.id); render(); }
     if (a === 'w-create') {
-      const trip = { id: uid(), courseId: W.courseId, start: W.start, nights: W.nights, from: W.from, members: W.members, state: {}, packed: {}, memo: {}, created: Date.now() };
+      const trip = { id: uid(), courseId: W.courseId, start: W.start, nights: W.nights, from: W.from, mode: FERRY[W.courseId] ? W.mode : 'air', members: W.members, party: W.party || [], state: {}, packed: {}, memo: {}, created: Date.now() };
       S.trips.push(trip); save(); W = null;
       location.hash = `#/trip/${trip.id}/tasks`;
       toast('여행을 만들었어요. 오늘 할 일부터 보여드릴게요.');
