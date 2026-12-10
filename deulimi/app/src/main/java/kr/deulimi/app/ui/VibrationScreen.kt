@@ -1,6 +1,7 @@
 package kr.deulimi.app.ui
 
 import android.content.Context
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,11 +40,15 @@ import kr.deulimi.core.Situation
 import kr.deulimi.core.VibePattern
 import kr.deulimi.core.label
 
+/** "▶ 시험": 무음·방해금지에서도 실제로 떨리도록 전화 알림과 같은 알람 속성으로 한 번 울린다. */
 private fun preview(context: Context, p: VibePattern) {
     runCatching {
         val v = context.getSystemService(VibratorManager::class.java).defaultVibrator
         v.cancel()
-        v.vibrate(VibrationEffect.createWaveform(p.timings.toLongArray(), -1))
+        v.vibrate(
+            VibrationEffect.createWaveform(p.timings.toLongArray(), -1),
+            VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
+        )
     }
 }
 
@@ -54,12 +60,19 @@ fun VibrationScreen(settings: SettingsRepo) {
     val scope = rememberCoroutineScope()
     var picking by remember { mutableStateOf<Situation?>(null) }
 
+    // 저장은 화면을 벗어나도 끝까지 한다 (패턴 저장 → 채널 버전 올리기 → 채널 다시 만들기가 중간에 끊기지 않게).
+    // 실패해도 앱이 꺼지지 않게 감싼다. 다시 저장하면 고쳐진다.
     fun save(s: Situation, id: String) {
-        scope.launch(Dispatchers.IO) {
-            settings.setPattern(s, id)
-            val v = settings.bumpChannelVersion()
-            val current = settings.patternFor.first()
-            Channels.ensure(context.applicationContext, current, v)
+        val app = context.applicationContext
+        scope.launch {
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching {
+                    settings.setPattern(s, id)
+                    val v = settings.bumpChannelVersion()
+                    val current = settings.patternFor.first()
+                    Channels.ensure(app, current, v)
+                }
+            }
         }
     }
 

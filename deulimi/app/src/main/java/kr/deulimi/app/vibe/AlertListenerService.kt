@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
+import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,10 +31,20 @@ class AlertListenerService : NotificationListenerService() {
         if (pkg == packageName || pkg in PHONE_PACKAGES) return
         if (sbn.isOngoing) return
         if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val situation = classifyNotification(pkg)
+        // 시스템이 조용히 두는 알림·갱신은 "기타 앱" 진동을 울리지 않는다 (중복 막기 창도 쓰지 않게 먼저 거른다).
+        val ranking = Ranking()
+        val known = runCatching { currentRanking?.getRanking(sbn.key, ranking) == true }.getOrDefault(false)
+        val wanted = shouldRelay(
+            situation,
+            importance = if (known) ranking.importance else null,
+            flags = sbn.notification.flags,
+            ambient = known && ranking.isAmbient,
+        )
+        if (!wanted) return
         val now = System.currentTimeMillis()
         val ok = synchronized(deduper) { deduper.accept(pkg, now) }
         if (!ok) return
-        val situation = classifyNotification(pkg)
         scope.launch { runCatching { relay(situation) } }
     }
 
@@ -52,10 +63,27 @@ class AlertListenerService : NotificationListenerService() {
             .setAutoCancel(true)
             .build()
         nm.notify(id, n)
-        main.postDelayed({ nm.cancel(id) }, 3000)
+        // 같은 id가 3초 안에 다시 오면 이전 지우기 예약을 없애고 새로 3초를 센다 (메인 스레드에서만 다룬다).
+        main.post {
+            cancelers.remove(id)?.let { main.removeCallbacks(it) }
+            val r = Runnable {
+                cancelers.remove(id)
+                nm.cancel(id)
+            }
+            cancelers[id] = r
+            main.postDelayed(r, 3000)
+        }
     }
 
+    // id → 예약된 지우기. 메인 스레드에서만 쓴다.
+    private val cancelers = HashMap<Int, Runnable>()
+
     override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        // 예약이 남은 짧은 알림은 지금 지운다 (예약을 없앴으니 남아 있으면 안 된다).
+        val nm = getSystemService(NotificationManager::class.java)
+        for (id in cancelers.keys) runCatching { nm.cancel(id) }
+        cancelers.clear()
         scope.cancel()
         super.onDestroy()
     }

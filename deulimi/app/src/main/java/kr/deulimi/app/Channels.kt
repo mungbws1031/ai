@@ -48,6 +48,9 @@ object Channels {
     /**
      * [version]은 한 번 읽은 값을 넘겨 쓴다. 채널을 (없으면) 만들고, 옛 버전 채널은 지운다.
      * 전화 채널은 진동을 끄고(진동은 알림 컨트롤러가 알람 속성으로 직접 울린다) 방해금지를 무시한다.
+     * "기타 앱" 채널은 중요도 기본: 진동은 하지만 화면 위 배너는 띄우지 않는다 (새 버전 채널부터 적용).
+     * 채널 하나를 만들거나 지우다 실패해도(예: 울리는 중인 포그라운드 서비스 알림이 쓰는 채널을 지우려 할 때
+     * SecurityException) 앱이 꺼지지 않게 하나씩 runCatching으로 감싼다. 지우지 못한 옛 채널은 다음에 지운다.
      */
     fun ensure(context: Context, patterns: Map<Situation, String>, version: Int = currentVersion(context)) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -55,8 +58,9 @@ object Channels {
             val id = channelId(base, version)
             val isCall = base == CALL || base == FAVORITE_CALL
             // 전화 채널은 매번 다시 만든다: 방해금지 무시는 알림 정책 접근이 있을 때 만들거나 갱신해야 적용된다.
-            if (isCall || nm.getNotificationChannel(id) == null) {
-                val ch = NotificationChannel(id, names.getValue(base), NotificationManager.IMPORTANCE_HIGH)
+            if (isCall || nm.getNotificationChannel(id) == null) runCatching {
+                val importance = if (base == OTHER) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH
+                val ch = NotificationChannel(id, names.getValue(base), importance)
                 ch.setSound(null, null)
                 ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 if (isCall) {
@@ -70,11 +74,11 @@ object Channels {
                 nm.createNotificationChannel(ch)
             }
             // 옛 버전 채널 정리
-            nm.notificationChannels
+            runCatching { nm.notificationChannels }.getOrDefault(emptyList())
                 .filter { it.id.startsWith("${base}_v") && it.id != id }
-                .forEach { nm.deleteNotificationChannel(it.id) }
+                .forEach { old -> runCatching { nm.deleteNotificationChannel(old.id) } }
         }
-        if (nm.getNotificationChannel(MISSED) == null) {
+        if (nm.getNotificationChannel(MISSED) == null) runCatching {
             val ch = NotificationChannel(MISSED, "부재중 전화", NotificationManager.IMPORTANCE_LOW)
             ch.enableVibration(false)
             ch.setSound(null, null)
