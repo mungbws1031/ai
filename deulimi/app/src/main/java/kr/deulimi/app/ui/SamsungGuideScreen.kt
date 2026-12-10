@@ -54,6 +54,5 @@ fun SamsungGuideScreen() {
                 BigButton("설정 열기", onClick = { openAccessibility(context) }, modifier = Modifier.fillMaxWidth())
             }
         }
-        Text("설정 열기를 누르면 접근성 화면이 열려요. 거기서 위 순서대로 찾아 들어가세요.", fontSize = 20.sp)
     }
 }
