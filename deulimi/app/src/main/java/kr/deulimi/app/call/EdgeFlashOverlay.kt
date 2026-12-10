@@ -9,6 +9,7 @@ import android.hardware.input.InputManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import kr.deulimi.core.FlashTiming
 
@@ -35,23 +36,29 @@ class EdgeFlashOverlay(context: Context) {
         }
     }
 
-    fun show() {
-        if (views.isNotEmpty()) return
-        if (!Settings.canDrawOverlays(appContext)) return
+    /**
+     * @param onFirstDraw 첫 프레임(켜진 상태)이 실제로 그려진 뒤 한 번 불린다. 창이 눈에 보여야 백그라운드에서 서비스를 시작할 수 있다.
+     * @return 창을 하나도 못 띄웠으면 false (이때 [onFirstDraw]는 불리지 않는다).
+     */
+    fun show(onFirstDraw: () -> Unit): Boolean {
+        if (views.isNotEmpty()) return true
+        if (!Settings.canDrawOverlays(appContext)) return false
         val max = appContext.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
         val alpha = minOf(0.8f, max)
         val px = (24f * appContext.resources.displayMetrics.density).toInt()
         val full = WindowManager.LayoutParams.MATCH_PARENT
+        // 옆 띠는 위·아래 띠 사이만 채워서 모서리에 창이 두 겹이 되지 않게 한다 (겹치면 투명도가 합쳐져 모서리 터치가 막힌다).
+        val sideHeight = (windowManager.currentWindowMetrics.bounds.height() - 2 * px).coerceAtLeast(px)
         // (가로, 세로, 붙는 쪽)
         val strips = listOf(
             Triple(full, px, Gravity.TOP),
             Triple(full, px, Gravity.BOTTOM),
-            Triple(px, full, Gravity.START),
-            Triple(px, full, Gravity.END),
+            Triple(px, sideHeight, Gravity.START or Gravity.CENTER_VERTICAL),
+            Triple(px, sideHeight, Gravity.END or Gravity.CENTER_VERTICAL),
         )
         for ((w, h, gravity) in strips) {
             val v = View(appContext)
-            v.setBackgroundColor(Color.TRANSPARENT)
+            v.setBackgroundColor(YELLOW) // 첫 프레임은 켠 상태
             val lp = WindowManager.LayoutParams(
                 w, h,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -68,8 +75,22 @@ class EdgeFlashOverlay(context: Context) {
             } catch (_: RuntimeException) {
             }
         }
-        lit = false
-        if (views.isNotEmpty()) handler.post(tick)
+        val first = views.firstOrNull() ?: return false
+        lit = true
+        handler.postDelayed(tick, FlashTiming.ON_MS)
+        first.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
+            private var done = false
+            override fun onDraw() {
+                if (done) return
+                done = true
+                // 그리는 도중에는 리스너를 못 지우므로 다음 메시지에서 지우고 알린다.
+                handler.post {
+                    if (first.viewTreeObserver.isAlive) first.viewTreeObserver.removeOnDrawListener(this)
+                    onFirstDraw()
+                }
+            }
+        })
+        return true
     }
 
     fun hide() {
