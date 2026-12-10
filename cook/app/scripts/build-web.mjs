@@ -24,4 +24,6 @@ for (const f of FILES) {
   if (!existsSync(from)) throw new Error(`없는 파일: ${from}`);
   cpSync(from, join(out, f));
 }
-console.log(`www/ 로 ${FILES.length}개 파일 복사 완료`);
+// 글꼴(fonts/)은 폴더째: 앱이 인터넷 없이도 같은 글씨로 보이게
+cpSync(join(src, "fonts"), join(out, "fonts"), { recursive: true });
+console.log(`www/ 로 ${FILES.length}개 파일 + fonts/ 복사 완료`);

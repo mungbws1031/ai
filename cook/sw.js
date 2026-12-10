@@ -1,8 +1,9 @@
 /* 전자혀 서비스워커 — 오프라인 + 빠른 로딩 */
-const CACHE = "jeonjahyeo-v21";
+const CACHE = "jeonjahyeo-v22";
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
-  "./privacy.html", "./dishes.js", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"
+  "./privacy.html", "./dishes.js", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png",
+  "./fonts/fonts.css"
 ];
 
 self.addEventListener("install", (e) => {
