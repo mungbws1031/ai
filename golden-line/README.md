@@ -1,5 +1,7 @@
 # The Golden Line
 
+**English** · [한국어](README.ko.md)
+
 An endless steam train ride through European-style countryside, in a browser tab, built in three.js
 on WebGPU. It starts at golden hour and runs through sunset into dusk, past wheat fields, lakes,
 rivers, pine forest, tunnels, station towns and a great stone viaduct, while the train's lights come
