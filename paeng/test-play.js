@@ -7,6 +7,11 @@ const URL = 'file://' + require('path').join(__dirname, 'index.html');
 async function run(width, height, tag, choicePolicy) {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+  // 웹폰트(CDN)는 네트워크가 막힌 곳에서도 게임 오류로 세지 않는다: 받아지면 그대로, 아니면 빈 응답
+  await ctx.route(/^https:\/\/(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)\//, async r => {
+    try { await r.fulfill({ response: await r.fetch() }); }
+    catch (e) { await r.fulfill({ status: 200, contentType: r.request().resourceType() === 'stylesheet' ? 'text/css' : 'font/woff2', body: '' }); }
+  });
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));

@@ -21,20 +21,21 @@
   }
   const ACTIONS = [
     { k: 'work', name: '업무', hint: '실제 성과 ↑' },
-    { k: 'pitch', name: '보고·어필', hint: '가시성 ↑ · 동료는 "나대네"' },
+    { k: 'pitch', name: '보고·어필', hint: '가시성 ↑, 동료는 "나대네"' },
     { k: 'boss', name: '상사 관리', hint: '상사 호감 ↑' },
     { k: 'peers', name: '동료와 밥·커피', hint: '동료 호감 ↑' },
-    { k: 'intel', name: '정보 수집', hint: '다음 주 사건 미리 보기 · 팽 위험이 정확해진다' },
+    { k: 'intel', name: '정보 수집', hint: '다음 주 사건 미리 보기, 팽 위험이 정확해진다' },
     { k: 'rest', name: '휴식', hint: '' },
     // 운동: 숫자는 sim.js 상수에서 (예: 체력 +4 · 단련 +1 (행동 체력 소모 −3%))
     { k: 'gym', name: '운동', hint: '' },
-    { k: 'recruit', name: '사람 챙기기', hint: '한 사람 호감 크게 ↑ · 내 사람 제안' },
+    { k: 'recruit', name: '사람 챙기기', hint: '한 사람 호감 크게 ↑, 내 사람 제안' },
   ];
   const LOW_HP = 30;
   function hintOf(x) {
-    if (x.k === 'gym') return hpTag('gym') + ' · 단련 +' + S.K.GYM_FIT + ' (행동 체력 소모 −' + r0(S.K.FIT_CUT * S.K.GYM_FIT * 100) + '%)';
-    return (x.hint ? x.hint + ' · ' : '') + hpTag(x.k);
+    if (x.k === 'gym') return '단련 +' + S.K.GYM_FIT + ', 행동 체력 소모 −' + r0(S.K.FIT_CUT * S.K.GYM_FIT * 100) + '%' + hpPill('gym');
+    return esc(x.hint) + hpPill(x.k, !x.hint);
   }
+  function hpPill(k, solo) { return '<span class="hp' + (solo ? ' solo' : '') + '">' + hpTag(k) + '</span>'; }
   const ACT = {}; ACTIONS.forEach(function (a) { ACT[a.k] = a; });
   const DAYS = ['월', '화', '수', '목', '금'];
   const TRAITS = [
@@ -88,12 +89,13 @@
     return '<div class="bar mid ' + (v < 0 ? 'neg' : '') + '" aria-hidden="true"><i style="left:' + left.toFixed(1) + '%;width:' + p.toFixed(1) + '%"></i></div>';
   }
   function signed(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v); }
-  function seasonLabel(s) { return s.season + '시즌 · ' + s.week + '주차'; }
+  function seasonLabel(s) { return s.season + '시즌 ' + s.week + '주차'; }
+  function kicker(parts) { return '<p class="kicker">' + parts.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</p>'; }
   function bossOf(s) { return S.bossOf(s); }
   function peersOf(s) { const b = bossOf(s); return PEER_POOL.filter(function (id) { return id !== b; }); }
   function peerAvg(s) { const p = peersOf(s); return p.reduce(function (t, id) { return t + s.npcs[id].like; }, 0) / p.length; }
   function lanOf(n) { return n.lan || DEPT_COLOR[n.dept] || '#8fa3b8'; }
-  function roleOf(n) { return RANKS[n.rank] + ' · ' + n.dept; }
+  function roleOf(n) { return '<span>' + esc(RANKS[n.rank]) + '</span><span class="dp">' + esc(n.dept) + '</span>'; }
 
   // ---------- 초상화 ----------
   // 핵심 5명: npcs.js의 svg. 일반 직원: id로 정하는 단순한 얼굴(같은 그림체).
@@ -142,14 +144,14 @@
   const V2_EXPR = {};
   function portrait(n) {
     if (V2[n.id]) {
-      return '<img class="pt pi v2" src="img/v2/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" style="background:' + lanOf(n) + '" loading="lazy" decoding="async">';
+      return '<img class="pt pi v2" src="img/v2/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" style="--lan:' + lanOf(n) + '" loading="lazy" decoding="async">';
     }
     if (LOOK[n.id]) {
-      return '<img class="pt pi" src="img/npc/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" style="background:' + lanOf(n) + '" loading="lazy" decoding="async">';
+      return '<img class="pt pi" src="img/npc/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" style="--lan:' + lanOf(n) + '" loading="lazy" decoding="async">';
     }
     const inner = n.svg || genPortrait(n);
     const label = n.name + ' 초상' + (n.look ? ': ' + n.look : '');
-    return '<svg class="pt" viewBox="0 0 104 121" role="img" aria-label="' + esc(label) + '" style="background:' + lanOf(n) + '">' + inner + '</svg>';
+    return '<svg class="pt" viewBox="0 0 104 121" role="img" aria-label="' + esc(label) + '" style="--lan:' + lanOf(n) + '">' + inner + '</svg>';
   }
   function npcRole(id, st) {
     const n = BY[id];
@@ -182,21 +184,28 @@
     av = S.normAvatar(av);
     const lan = RANK_LAN[mood.rank || 0] || RANK_LAN[0];
     return '<img class="pt pi me' + (cls ? ' ' + cls : '') + (mood.ending === 'ceo' ? ' gold' : '') + (isTired(mood) ? ' tired' : '') + '" data-me data-hero="' + av.hero
-      + '" src="img/v2/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, mood, name)) + '" style="background:' + lan + '" decoding="async">';
+      + '" src="img/v2/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, mood, name)) + '" style="--lan:' + lan + '" decoding="async">';
   }
   // 대화 장면의 큰 내 초상(말하는 사람이 나일 때)
   function bigHero(st, cls) {
     const m = moodOf(st), av = S.normAvatar(st.avatar);
     return '<img class="vn-pt hero' + cls + (isTired(m) ? ' tired' : '') + '" data-me data-hero="' + av.hero + '" src="img/v2/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, m, st.name)) + '" decoding="async">';
   }
-  // 내 사원증: 사진·부서·이름·직급 (+ 도장)
+  // 인사철·결말 시트의 큰 그림: 노을 배경 + 내 초상 + 인장 + 이름표
+  function heroArt(st, seal) {
+    const m = moodOf(st), av = S.normAvatar(st.avatar);
+    return '<div class="art' + (m.ending === 'ceo' ? ' gold' : '') + '">' + seal
+      + '<img class="' + (isTired(m) ? 'tired' : '') + '" src="img/v2/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, m, st.name)) + '" decoding="async">'
+      + '<p class="art-cap"><b>' + esc(st.name || '나') + '</b><span>' + esc(RANKS[st.rank]) + '</span></p></div>';
+  }
+  // 내 ID 칩: 사진·부서·이름·직급 (+ 인장)
   function myBadge(av, mood, name, opts) {
     opts = opts || {};
     const lan = RANK_LAN[mood.rank || 0] || RANK_LAN[0];
     return '<section class="person mine' + (mood.ending === 'ceo' ? ' gold' : '') + '" style="--lan:' + lan + '"' + (opts.id ? ' id="' + opts.id + '"' : '') + ' aria-label="내 사원증"><div class="badge">'
       + (opts.stamp ? '<span class="stamp me-stamp drop" role="img" aria-label="' + opts.stamp + ' 도장">' + opts.stamp + '</span>' : '')
       + '<div class="id">' + myPortrait(av, mood, '', name) + '<div><p class="dept">영업기획팀</p><p class="name" data-me-name>' + esc(name || '나') + '</p><p class="role">' + esc(RANKS[mood.rank || 0])
-      + (opts.sub ? ' · ' + esc(opts.sub) : '') + '</p></div></div>' + (opts.quote ? '<p class="quote">' + opts.quote + '</p>' : '') + '</div></section>';
+      + (opts.sub ? ' <span class="muted">' + esc(opts.sub) + '</span>' : '') + '</p></div></div>' + (opts.quote ? '<p class="quote">' + opts.quote + '</p>' : '') + '</div></section>';
   }
 
   // ---------- 저장 ----------
@@ -215,13 +224,13 @@
     const meta = S.loadMeta();
     const cont = saved && !saved.ending;
     const ended = saved && saved.ending;
-    let h = '<h1 class="title" tabindex="-1">팽 당하지 <span class="p">마</span></h1>'
+    let h = '<p class="eyebrow">오피스 생존 시뮬레이션</p><h1 class="title" tabindex="-1">팽 당하지 <span class="p">마</span></h1>'
       + '<p class="lede">맡은 일만 열심히 했는데, 공은 남이 가져갔다. 이번엔 다르게 해 본다.</p>';
     if (cont) {
-      h += '<button class="btn primary" data-act="continue">이어 하기 · ' + esc(RANKS[saved.rank]) + ' ' + esc(seasonLabel(saved)) + '</button>'
+      h += '<button class="btn primary" data-act="continue">이어 하기 <span style="opacity:.7;font-weight:500;margin-left:8px">' + esc(RANKS[saved.rank]) + ' ' + esc(seasonLabel(saved)) + '</span>' + '</button>'
         + '<p class="small muted center" style="margin-top:8px">새로 시작하면 이어 하던 판은 지워져요.</p>';
     } else if (ended) {
-      h += '<button class="btn" data-act="continue">지난 판 결말 보기 · ' + esc((ENDINGS[saved.ending] || ENDINGS.paeng).name) + ' 엔딩</button>';
+      h += '<button class="btn" data-act="continue">지난 판 결말 보기 <span class="muted" style="font-weight:500;margin-left:8px">' + esc((ENDINGS[saved.ending] || ENDINGS.paeng).name) + ' 엔딩</span></button>';
     }
     h += '<h2 class="sec-h">내 사원증</h2>' + myBadge(ui.avatar, moodOf(null), ui.name.trim() || '나', { id: 'me-preview' })
       + '<label class="field" for="nm">내 이름</label>'
@@ -238,7 +247,7 @@
         + ' data-fk="t-' + t.k + '"><b>' + t.name + '</b><span>' + t.d + '</span></label>';
     });
     h += '</div></fieldset><div style="margin-top:20px"><button class="btn' + (cont ? '' : ' primary') + '" data-act="new">이 모습으로 입사하기</button></div>';
-    h += '<div class="record">최고 직급 <b>' + esc(RANKS[meta.bestRank] || '사원') + '</b> · 본 결말 ' + meta.endings.length + '/5'
+    h += '<div class="record">최고 직급 <b>' + esc(RANKS[meta.bestRank] || '사원') + '</b><span style="margin-left:14px">본 결말 <b>' + meta.endings.length + '/5</b></span>'
       + '<div class="seen">' + ENDING_ORDER.map(function (k) {
         const on = meta.endings.indexOf(k) >= 0;
         return '<span class="' + (on ? 'on' : '') + '">' + (on ? ENDINGS[k].name : '?') + '</span>';
@@ -253,7 +262,7 @@
     const boss = BY[bossOf(s)];
     const recog = s.perf * s.vis;
     const pw = S.power(s, 'me'), pwMin = S.E.POWER_MIN[s.rank] || 0;
-    let h = '<div class="top"><div class="who-me">' + myPortrait(s.avatar, moodOf(s), 'sm', s.name) + '<p class="where"><b>' + esc(RANKS[s.rank]) + '</b> ' + esc(s.name || '나') + '<br>' + esc(seasonLabel(s)) + ' / 6</p></div>'
+    let h = '<div class="top"><div class="who-me">' + myPortrait(s.avatar, moodOf(s), 'sm', s.name) + '<p class="where"><b>' + esc(RANKS[s.rank]) + '</b> ' + esc(s.name || '나') + '<br>' + esc(seasonLabel(s)) + ' <span>/ 6주</span></p></div>'
       + '<div class="acts">'
       + (S.canQuit(s) ? '<button class="link danger" data-act="quit" data-fk="quit">' + (ui.quitArm ? '정말 사표 내기' : '사표 내기') + '</button>' : '')
       + '<button class="link" data-act="roster" data-fk="roster">명단</button></div></div>';
@@ -276,14 +285,14 @@
       + (left === 0 ? '다 채웠어요' : left + '칸 남음') + '</span></h2><div class="slots" aria-hidden="true">';
     for (let i = 0; i < S.SLOTS; i++) {
       const k = fill[i];
-      h += k ? '<div class="slot on" style="background:var(--a-' + k + ')"><span class="d">' + DAYS[i] + '</span><span class="a">' + ACT[k].name + '</span></div>'
+      h += k ? '<div class="slot on" style="--c:var(--a-' + k + ')"><span class="d">' + DAYS[i] + '</span><span class="a">' + ACT[k].name + '</span></div>'
         : '<div class="slot"><span class="d">' + DAYS[i] + '</span><span class="a"></span></div>';
     }
     h += '</div></section><div class="acts-list">';
     ACTIONS.forEach(function (x) {
       const v = a[x.k];
       h += '<div class="act"><span class="sw" style="background:var(--a-' + x.k + ')"></span><div><div class="nm">' + x.name + '</div><div class="ht">'
-        + (x.k === 'boss' ? '상사(' + esc(boss.name) + ') 호감 ↑ · ' + hpTag('boss') : hintOf(x)) + '</div></div>'
+        + (x.k === 'boss' ? '상사(' + esc(boss.name) + ') 호감 ↑' + hpPill('boss') : hintOf(x)) + '</div></div>'
         + '<div class="step"><button data-act="dec" data-k="' + x.k + '" data-fk="dec-' + x.k + '"' + (v === 0 ? ' disabled' : '') + ' aria-label="' + x.name + ' 한 칸 빼기">−</button>'
         + '<output aria-label="' + x.name + ' ' + v + '칸">' + v + '</output>'
         + '<button data-act="inc" data-k="' + x.k + '" data-fk="inc-' + x.k + '"' + (left === 0 ? ' disabled' : '') + ' aria-label="' + x.name + ' 한 칸 더하기">+</button></div>';
@@ -335,7 +344,8 @@
     let h = '<div class="top"><h1 tabindex="-1" style="margin:0;font-size:22px">' + (pick ? '누구를 챙길까요?' : '사내 명단') + '</h1>'
       + '<button class="link" data-act="back" data-fk="back">' + (pick ? '계획으로' : '돌아가기') + '</button></div>';
     if (pick) h += '<p class="small muted" style="margin-bottom:10px">챙기면 호감이 크게 오른다. 호감 60부터 "내 사람" 제안이 통할 수 있다.</p>';
-    h += '<p class="sum"><b>내 사람 ' + cnt('me') + '명</b> · 세력 ' + r0(S.power(s, 'me')) + ' &nbsp;|&nbsp; 박대리 편 ' + cnt('rival') + '명 · 세력 ' + r0(S.power(s, 'rival')) + '</p>';
+    h += '<div class="sum"><div class="mine"><span>내 사람</span><b>' + cnt('me') + '명</b><small>세력 ' + r0(S.power(s, 'me')) + '</small></div>'
+      + '<div><span>박대리 편</span><b>' + cnt('rival') + '명</b><small>세력 ' + r0(S.power(s, 'rival')) + '</small></div></div>';
     h += '<div class="sorts" role="group" aria-label="정렬">'
       + [['rank', '직급순'], ['stat', '능력치순'], ['side', '소속순']].map(function (o) {
         return '<button data-act="sort" data-k="' + o[0] + '" data-fk="sort-' + o[0] + '" aria-pressed="' + (ui.rosterSort === o[0]) + '">' + o[1] + '</button>';
@@ -344,9 +354,9 @@
       const n = BY[id], x = s.npcs[id];
       const blocked = S.NO_RECRUIT.indexOf(id) >= 0;
       const chance = S.recruitChance(s, id);
-      h += '<li class="pc' + (pick && ui.target === id ? ' sel' : '') + '" style="--lan:' + lanOf(n) + '">' + portrait(n) + '<div>'
+      h += '<li class="pc side-' + x.side + (pick && ui.target === id ? ' sel' : '') + '" style="--lan:' + lanOf(n) + '">' + portrait(n) + '<div>'
         + '<div class="nm">' + esc(n.name) + '<span class="side ' + x.side + '">' + SIDE[x.side] + '</span></div>'
-        + '<div class="sub">' + esc(roleOf(n)) + '</div><div class="mini">'
+        + '<div class="sub">' + roleOf(n) + '</div><div class="mini">'
         + STAT_KEYS.map(function (k) { return stat(k[1], n.stats[k[0]], bar(n.stats[k[0]], 100)); }).join('')
         + '</div><div class="rel">' + stat('호감', signed(r0(x.like)), midBar(x.like))
         + stat('충성', x.side === 'me' ? r0(x.loyalty) : '—', x.side === 'me' ? bar(x.loyalty, 100) : bar(0, 100)) + '</div>'
@@ -436,10 +446,10 @@
     const speakerNpc = cur && BY[cur.who] ? cur.who : null;
     const meTalk = cur && cur.who === 'me';
     const mood = speakerNpc === npc ? moodOfLine(cur, sc) : '';
-    let h = '<div class="scene"><p class="kicker">' + esc(RANKS[st.rank]) + ' · ' + esc(seasonLabel(st)) + ' · 이번 주 사건</p><h1 class="sr" tabindex="-1">이번 주 사건</h1>'
+    let h = '<div class="scene">' + kicker([RANKS[st.rank], seasonLabel(st), '이번 주 사건']) + '<h1 class="sr" tabindex="-1">이번 주 사건</h1>'
       + '<p class="logline">' + esc(firstLine(cardText(c, st))) + '</p>';
     // 무대: 사무실 배경 + 말하는 사람 초상(없으면 지문 장면)
-    h += '<div class="stage' + (npc || meTalk ? '' : ' empty') + (meTalk ? ' me-talk' : '') + (mood ? ' mood-' + mood : '') + '"' + (meTalk ? ' style="--lan:' + (RANK_LAN[st.rank] || RANK_LAN[0]) + '"' : npc ? ' style="--lan:' + lanOf(BY[npc]) + '"' : '') + '>'
+    h += '<div class="stage' + (sc.step === 'line' && sc.i === 0 && !sc.typed ? ' enter' : '') + (npc || meTalk ? '' : ' empty') + (meTalk ? ' me-talk' : '') + (mood ? ' mood-' + mood : '') + '"' + (meTalk ? ' style="--lan:' + (RANK_LAN[st.rank] || RANK_LAN[0]) + '"' : npc ? ' style="--lan:' + lanOf(BY[npc]) + '"' : '') + '>'
       + '<i class="win" aria-hidden="true"></i><i class="desk" aria-hidden="true"></i>';
     if (npc) h += bigPortrait(BY[npc], (mood ? ' mood-' + mood : '') + (meTalk ? ' behind' : '') + (cur && cur.who === 'narr' ? ' still' : ''));
     if (meTalk) h += bigHero(st, '');
@@ -535,8 +545,9 @@
   }
   function vResult() {
     const c = ui.card, ch = c.choices[ui.choice], st = ui.state;
-    let h = '<p class="kicker">' + esc(seasonLabel(ui.mid)) + ' · 결과</p><h1 class="sr" tabindex="-1">결과</h1>'
-      + '<p class="picked">' + esc(ch.label) + '</p>';
+    const who = cardWho(c, ui.mid);
+    let h = kicker([seasonLabel(ui.mid), '결과']) + '<h1 class="sr" tabindex="-1">결과</h1>'
+      + '<div class="res-hd">' + (who ? portrait(BY[who]) : myPortrait(st.avatar, moodOf(st), '', st.name)) + '<div><p class="eyebrow-s">내 선택</p><p class="picked">' + esc(ch.label) + '</p></div></div>';
     const planChips = planDelta(ui.pre, ui.mid);
     if (planChips.length) h += '<div class="sec"><h3>이번 주 계획으로</h3><div class="chips">' + planChips.join('') + '</div></div>';
     const chips = fxChips(ch.fx);
@@ -583,7 +594,7 @@
     return out;
   }
   function postit(hist, rot) {
-    return '<aside class="postit' + (rot ? ' r' : '') + '" aria-label="역사에서도 이랬다"><span class="who">역사에서도 이랬다 — ' + esc(hist.who) + '</span>' + esc(hist.line) + '</aside>';
+    return '<aside class="hist" aria-label="역사에서도 이랬다"><p class="hl">' + esc(hist.line) + '</p><p class="hw">역사에서도 이랬다<b>' + esc(hist.who) + '</b></p></aside>';
   }
   // 이번 주 계획 단계에서 생긴 사람 일(등용 결과, 박대리가 데려간 사람)
   function peopleNotes(pre, mid, alloc, target) {
@@ -608,17 +619,16 @@
     const top = Math.max(rp.score, rp.rival, rp.threshold) * 1.15 || 1;
     const pct = function (v) { return (clamp01(Math.max(0, v) / top) * 100).toFixed(1); };
     const th = pct(rp.threshold);
-    let h = '<p class="kicker">' + rp.season + '시즌 인사철 · ' + esc(RANKS[rp.rank]) + '</p>'
-      + '<div class="card center"><div class="stamp big drop' + (res === 'promoted' || res === 'ceo' ? ' ok' : '') + '" aria-hidden="true">' + RESULT[res] + '</div>'
-      + '<h1 class="big-h" tabindex="-1">' + reviewHead(rp, st) + '</h1></div>'
-      + myBadge(st.avatar, moodOf(st), st.name, { sub: res === 'promoted' || res === 'ceo' ? '새 사원증' : rp.season + '시즌 인사철' });
-    h += '<div class="card vs"><h2 style="font-size:16px;margin:0">점수</h2>'
+    let h = kicker([rp.season + '시즌 인사철', RANKS[rp.rank]])
+      + heroArt(st, '<div class="stamp big' + (res === 'promoted' || res === 'ceo' ? ' ok' : '') + '" aria-hidden="true">' + RESULT[res] + '</div>')
+      + '<h1 class="big-h center" tabindex="-1">' + reviewHead(rp, st) + '</h1>';
+    h += '<div class="card vs"><h2>점수</h2>'
       + vrow('나', rp.score, pct(rp.score), th, '')
       + vrow('박대리', rp.rival, pct(rp.rival), th, 'rv')
       + '<p class="legend"><span class="dash"></span>승진 기준선 ' + r0(rp.threshold) + '</p>';
     if (rp.powerMin > 0) {
       const ptop = Math.max(rp.power, rp.powerMin) * 1.2;
-      h += '<h2 style="font-size:16px;margin:16px 0 0">세력 (내 사람)</h2>'
+      h += '<h2 style="margin-top:20px">세력 <span class="muted" style="font-weight:500">내 사람</span></h2>'
         + vrow('나', rp.power, (clamp01(rp.power / ptop) * 100).toFixed(1), (clamp01(rp.powerMin / ptop) * 100).toFixed(1), '')
         + '<p class="legend"><span class="dash"></span>이 직급에서 필요한 세력 ' + rp.powerMin + '</p>';
     }
@@ -628,7 +638,7 @@
       + (rp.powerMin > 0 ? li(rp.power >= rp.powerMin, rp.power >= rp.powerMin ? '세력이 충분했다' : '내 사람이 모자랐다 (세력 ' + r0(rp.power) + ' / ' + rp.powerMin + ')') : '')
       + '</ul></div>';
     if (!st.ending && st.weakFaction && rp.season % S.E.REORG_EVERY === 0) {
-      h += '<div class="card"><h2 style="font-size:16px;margin:0 0 4px">인사 개편</h2><p>' + esc(FACTION_NAME[st.weakFaction]) + '이 힘을 잃었다. 그쪽에 기댄 호감은 예전만 못하다.</p></div>';
+      h += '<div class="card"><h2 style="margin-bottom:6px">인사 개편</h2><p>' + esc(FACTION_NAME[st.weakFaction]) + '이 힘을 잃었다. 그쪽에 기댄 호감은 예전만 못하다.</p></div>';
     }
     if (res === 'held') h += '<p class="small muted center" style="margin-top:12px">팽 위험이 올랐다. 한 번 더 밀리면 끝이다.</p>';
     h += '<div class="dock"><button class="btn primary" data-act="after-review" data-fk="ar">' + (st.ending ? '결말 보기' : '다음 시즌 시작') + '</button></div>';
@@ -649,10 +659,9 @@
   function vEnding() {
     const st = ui.state, e = ENDINGS[st.ending] || ENDINGS.paeng;
     const meta = S.loadMeta();
-    let h = '<p class="kicker">' + esc(st.name || '나') + ' · ' + esc(RANKS[st.rank]) + ' · ' + st.season + '시즌</p>'
-      + '<div class="card center" style="padding:24px 16px"><div class="stamp big drop' + (e.ok ? ' ok' : '') + '" aria-hidden="true">' + e.stamp + '</div>'
-      + '<h1 class="big-h" tabindex="-1">' + e.name + ' 엔딩</h1><p style="margin-top:6px">' + e.line + '</p></div>';
-    h += myBadge(st.avatar, moodOf(st), st.name, { stamp: st.ending === 'paeng' ? '퇴사' : '', sub: e.name + ' 엔딩' });
+    let h = kicker([st.season + '시즌', '결말'])
+      + heroArt(st, '<div class="stamp big' + (e.ok ? ' ok' : '') + '" role="img" aria-label="' + e.stamp + ' 인장">' + e.stamp + '</div>')
+      + '<div class="center"><h1 class="big-h" tabindex="-1">' + e.name + ' 엔딩</h1><p class="sheet-line">' + e.line + '</p></div>';
     const hist = e.history && HIST.find(function (x) { return x.id === e.history; });
     if (hist) h += postit(hist, true);
     h += '<p class="record">본 결말 ' + meta.endings.length + '/5</p>';
@@ -675,19 +684,19 @@
     const all = zero(); let allN = 0;
     seasons.forEach(function (sn) { S.KEYS.forEach(function (k) { all[k] += sn.tot[k]; }); allN += sn.n; });
     const reps = {}; (st.reports || []).forEach(function (r) { reps[r.season] = r.result; });
-    let h = '<div class="who-me">' + myPortrait(st.avatar, moodOf(st), 'sm', st.name) + '<h1 tabindex="-1" style="font-size:24px;margin:6px 0 4px">이번 판 회고</h1></div>'
-      + '<p class="muted">내 시간은 어디로 갔나. ' + allN + '주, ' + allN * S.SLOTS + '칸.</p>';
-    h += '<div class="card" style="margin-top:14px"><h2 style="font-size:16px;margin:0 0 8px">전체</h2>' + stack(all, allN) + '<p class="small" style="margin-top:8px">'
-      + ACTIONS.filter(function (x) { return all[x.k]; }).map(function (x) { return x.name + ' ' + r0(all[x.k] / Math.max(1, allN * S.SLOTS) * 100) + '%'; }).join(' · ') + '</p></div>';
-    h += '<div class="card"><h2 style="font-size:16px;margin:0">시즌별</h2>';
+    let h = '<div class="who-me">' + myPortrait(st.avatar, moodOf(st), '', st.name) + '<div><h1 tabindex="-1" style="font-size:24px;margin:0">이번 판 회고</h1>'
+      + '<p class="muted small">내 시간은 어디로 갔나. ' + allN + '주, ' + allN * S.SLOTS + '칸.</p></div></div>';
+    h += '<div class="card" style="margin-top:18px"><h2 style="margin-bottom:12px">전체</h2>' + stack(all, allN) + '<div class="keys">'
+      + ACTIONS.filter(function (x) { return all[x.k]; }).map(function (x) { return '<span style="--c:var(--a-' + x.k + ')">' + x.name + '<b>' + r0(all[x.k] / Math.max(1, allN * S.SLOTS) * 100) + '%</b></span>'; }).join('') + '</div></div>';
+    h += '<div class="card"><h2>시즌별</h2>';
     seasons.forEach(function (sn) {
       const r = reps[sn.season];
       const label = r ? RESULT[r] : (st.ending ? ENDINGS[st.ending].name : '진행 중');
       const cls = r || (st.ending === 'ceo' || st.ending === 'fanli' || st.ending === 'second' ? 'promoted' : 'end');
-      h += '<div class="season"><div class="hd"><span>' + sn.season + '시즌 · ' + esc(RANKS[sn.rank]) + '</span><span class="res ' + cls + '">' + label + '</span></div>' + stack(sn.tot, sn.n) + '</div>';
+      h += '<div class="season"><div class="hd"><span>' + sn.season + '시즌 <span class="muted">' + esc(RANKS[sn.rank]) + '</span></span><span class="res ' + cls + '">' + label + '</span></div>' + stack(sn.tot, sn.n) + '</div>';
     });
-    h += '<div class="keys">' + ACTIONS.map(function (x) { return '<span style="--c:var(--a-' + x.k + ')">' + x.name + '</span>'; }).join('') + '</div></div>';
-    h += '<p class="small muted" style="margin-top:12px">' + retroLine(all, allN) + '</p>';
+    h += '</div>';
+    h += '<p class="small muted" style="margin-top:14px">' + retroLine(all, allN) + '</p>';
     const canRetry = st.checkpoint && (st.ending === 'paeng' || st.ending === 'burnout');
     h += '<div class="dock">' + (canRetry ? '<button class="btn primary" data-act="retry" data-fk="retry">이 시즌부터 다시</button>' : '')
       + '<button class="btn' + (canRetry ? '' : ' primary') + '" data-act="restart" data-fk="restart">새 게임</button></div>';
