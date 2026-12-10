@@ -311,6 +311,9 @@
     if (tab === 'memo') body = viewMemo(trip);
     return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>${esc(c.name)}</h1></header>
       ${board(trip, false)}
+      <details class="date-edit"><summary>📅 출발일 바꾸기</summary>
+        <label>출발일<input type="date" data-act="trip-start" data-trip="${trip.id}" value="${trip.start}" min="${E.today()}"></label>
+        <p class="note">바꾸면 할 일 날짜·D-day 알림·일정 날짜가 새 출발일에 맞춰 다시 계산돼요. 이미 체크한 할 일은 그대로 남아요. ${trip.nights}박 ${trip.nights + 1}일 → 돌아오는 날 ${esc(E.label(E.addDays(trip.start, trip.nights)))}</p></details>
       <nav class="tabs" aria-label="여행 메뉴">${TABS.map(([k, v]) => `<a href="#/trip/${id}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
       <main class="trip-body">${body}</main>`;
   }
@@ -538,6 +541,14 @@
       setTask(el.dataset.trip, el.dataset.task, { done: el.checked, doneAt: el.checked ? Date.now() : null });
       if (el.checked) toast('끝냈어요.');
       setTimeout(render, el.checked ? 250 : 0);
+    }
+    if (a === 'trip-start') {
+      const t = tripOf(el.dataset.trip), v = el.value;
+      if (!v || v === t.start) return;
+      if (v < E.today()) { toast('지난 날짜는 고를 수 없어요.'); el.value = t.start; return; }
+      t.start = v; delete t.weather; delete t.weatherAt; save(); flipOnce = true; render(); maybeWeather(t);
+      const late = taskList(t).filter((x) => !x.done && x.date < E.today()).length;
+      toast(`${E.label(v)} 출발로 바꿨어요.${late ? ` 날짜가 지난 할 일 ${late}개는 맨 위에 모아 둘게요.` : ''}`);
     }
     if (a === 'owner') setTask(el.dataset.trip, el.dataset.task, { owner: el.value });
     if (a === 'pack') { const t = tripOf(el.dataset.trip); t.packed = t.packed || {}; t.packed[el.dataset.item] = el.checked; save(); render(); }
