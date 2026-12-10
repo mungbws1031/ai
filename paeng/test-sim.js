@@ -466,15 +466,15 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
 {
   const { NPCS } = require('./npcs.js');
   const R = (o) => Object.assign(A({}), o);
-  ok('NPCS 20명, id 유일', NPCS.length === 20 && new Set(NPCS.map(n => n.id)).size === 20, String(NPCS.length));
+  ok('NPCS 21명(설태하 포함), id 유일', NPCS.length === 21 && new Set(NPCS.map(n => n.id)).size === 21, String(NPCS.length));
   ok('NPCS: rank 0..4, stats 4개 1~100', NPCS.every(n => Number.isInteger(n.rank) && n.rank >= 0 && n.rank <= 4
     && ['work', 'talk', 'net', 'ambition'].every(k => Number.isInteger(n.stats[k]) && n.stats[k] >= 1 && n.stats[k] <= 100)));
   ok('NPCS: 사원~임원 모두 있음', [0, 1, 2, 3, 4].every(r => NPCS.some(n => n.rank === r)));
-  ok('NPCS: 이름 유일', new Set(NPCS.map(n => n.name)).size === 20);
+  ok('NPCS: 이름 유일', new Set(NPCS.map(n => n.name)).size === NPCS.length);
   const core = { kim: '그거, 내가 예전에 얘기했던 거잖아.', park: '아 그거요? 제가 정리해서 공유드릴게요~', lee: '야, 이번 개편 때 누가 올라갈지 알아?', choi: '이건 진짜 우리끼리 얘긴데…', yoon: '결론부터.' };
   ok('핵심 5명 문구 그대로', Object.keys(core).every(id => NPCS.find(n => n.id === id).quote === core[id]));
   const g0 = S.newGame(3, 'appeal');
-  ok('State.npcs 20명, side/loyalty 초기값(park=rival, 나머지 none)', Object.keys(g0.npcs).length === 20
+  ok('State.npcs 21명, side/loyalty 초기값(park=rival, 나머지 none)', Object.keys(g0.npcs).length === 21
     && NPCS.every(n => g0.npcs[n.id] && g0.npcs[n.id].side === (n.id === 'park' ? 'rival' : 'none') && typeof g0.npcs[n.id].loyalty === 'number' && /^[AB]$/.test(g0.npcs[n.id].faction)));
   ok('KEYS 8개, recruit·gym 포함', S.KEYS.length === 8 && S.KEYS.includes('recruit') && S.KEYS.includes('gym'));
   ok('recruit > 0 인데 target 없음 → throw', throws(() => S.planWeek(g0, R({ work: 4, recruit: 1 }))));
@@ -574,7 +574,7 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('clamp: loyalty 0..100', cl2.npcs.jung.loyalty === 100 && cl2.npcs.seo.loyalty === 0);
   const sv = S.serialize(withMe);
   const back = S.deserialize(sv);
-  ok('직렬화 왕복: side/loyalty 유지', back && back.npcs.kang.side === 'me' && back.npcs.kang.loyalty === withMe.npcs.kang.loyalty && Object.keys(back.npcs).length === 20);
+  ok('직렬화 왕복: side/loyalty 유지', back && back.npcs.kang.side === 'me' && back.npcs.kang.loyalty === withMe.npcs.kang.loyalty && Object.keys(back.npcs).length === 21);
   const old = JSON.parse(sv); old.v = 1;
   ok('옛 저장(v:1) → null', S.deserialize(JSON.stringify(old)) === null);
   const noSide = JSON.parse(sv); delete noSide.npcs.jung.side;
@@ -585,6 +585,25 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('잘못된 side → null', S.deserialize(JSON.stringify(badSide)) === null);
   const missing = JSON.parse(sv); delete missing.npcs.nam;
   ok('일반 인물 누락 → null', S.deserialize(JSON.stringify(missing)) === null);
+  // 설태하 본부장(duke): 데이터·파벌·등용·옛 저장
+  const duke = NPCS.find(n => n.id === 'duke');
+  ok('duke: 설태하 본부장, 북부사업본부, 임원급, 별명 북부대공', duke && duke.name === '설태하' && duke.title === '본부장' && duke.dept === '북부사업본부'
+    && duke.rank === 4 && duke.nick === '북부대공' && duke.stats.work >= 90 && duke.stats.ambition >= 75);
+  ok('duke: 핵심 인물처럼 quote·memo(성격·원하는것·약점·공략법)·look', duke && typeof duke.quote === 'string' && duke.look
+    && ['성격', '원하는것', '약점', '공략법'].every(k => typeof duke.memo[k] === 'string' && duke.memo[k].length > 0));
+  ok('duke: 윤상무(B)의 맞수 → A 파벌, CORE 아님, NO_RECRUIT 아님', g0.npcs.duke.faction === 'A' && g0.npcs.yoon.faction === 'B'
+    && !S.CORE.includes('duke') && !S.NO_RECRUIT.includes('duke'));
+  const dk = (rank, like) => { const x = S.clamp(g0); x.rank = rank; x.npcs.duke.like = like; x.npcs.jung.like = like; return x; };
+  ok('duke 등용: 가능하지만 아주 어렵다(사원·호감 60이면 최저, 같은 조건 일반 사원의 절반 미만)',
+    S.recruitChance(dk(0, 60), 'duke') === S.E.RC_MIN && S.recruitChance(dk(4, 100), 'duke') > 0
+    && S.recruitChance(dk(3, 80), 'duke') < S.recruitChance(dk(3, 80), 'jung') / 2,
+    JSON.stringify([S.recruitChance(dk(0, 100), 'duke'), S.recruitChance(dk(3, 80), 'duke'), S.recruitChance(dk(4, 100), 'duke')]));
+  const noDuke = JSON.parse(sv); delete noDuke.npcs.duke; if (noDuke.checkpoint) delete noDuke.checkpoint.npcs.duke;
+  const nd = S.deserialize(JSON.stringify(noDuke));
+  ok('옛 저장(duke 없음) → 거절하지 않고 duke를 기본값으로 채움, 나머지 그대로', nd && nd.npcs.duke && nd.npcs.duke.side === 'none'
+    && nd.npcs.duke.like === 0 && nd.npcs.duke.loyalty === 0 && nd.npcs.duke.faction === 'A' && nd.npcs.kang.side === 'me'
+    && Object.keys(nd.npcs).length === 21 && (!nd.checkpoint || nd.checkpoint.npcs.duke));
+  ok('옛 저장(duke 없음) → 로드 뒤 한 주 진행·등용 대상 지정 가능', nd && !throws(() => S.planWeek(nd, R({ work: 4, recruit: 1, target: 'duke' }))));
   // 전략: 등용 대상 고르기
   const P = require('./strategies.js');
   const pick = P.recruitTarget;
@@ -620,10 +639,20 @@ function E_ok() { const E = require('./events.js').EVENTS; return E.some(c => c.
   ok('HISTORY: 설교 문구 없음(~해야 한다)', HISTORY.every(h => !/해야 한다|해야 합니다|하라(?![가-힣])/.test(h.line)));
   // 덱 구성(직급별 장수)
   const counts = [0, 1, 2, 3, 4].map(r => byRank(r).length);
-  ok('덱 장수: 사원 9 · 대리 9 · 과장 4(운동 카드 r2_hiking) · 팀장 3 · 임원 3', JSON.stringify(counts) === JSON.stringify([9, 9, 4, 3, 3]), JSON.stringify(counts));
-  ok('공용(any) 11장(운동 카드 3장 포함, expose·betray 제외)', byRank('any').length === 11, String(byRank('any').length));
+  ok('덱 장수: 사원 9 · 대리 9 · 과장 5(운동 r2_hiking·설태하 r2_duke_three_sec) · 팀장 4(설태하 r3_duke_or_yoon) · 임원 3', JSON.stringify(counts) === JSON.stringify([9, 9, 5, 4, 3]), JSON.stringify(counts));
+  ok('공용(any) 12장(운동 카드 3장·설태하 야근 1장 포함, expose·betray 제외)', byRank('any').length === 12, String(byRank('any').length));
   ok('expose 1장 · betray 1장', EVENTS.filter(c => c.id === 'expose').length === 1 && EVENTS.filter(c => c.id === 'betray').length === 1);
-  ok('전체 장수 = 9+9+11+4+3+3+expose+betray', EVENTS.length === 41, String(EVENTS.length));
+  ok('전체 장수 = 9+9+12+5+4+3+expose+betray', EVENTS.length === 44, String(EVENTS.length));
+  // 설태하 본부장 카드 3장: 대사·반응이 있고, 0번은 '하던 대로'(tag 없음), 조작적 선택에 tag, later 효과
+  const dukeCards = ['r2_duke_three_sec', 'any_duke_night', 'r3_duke_or_yoon'].map(id => EVENTS.find(c => c.id === id));
+  ok('설태하 카드 3장(과장·공용·팀장), who duke, lines·reply·later·tag', dukeCards.every(Boolean)
+    && JSON.stringify(dukeCards.map(c => c.rank)) === JSON.stringify([2, 'any', 3])
+    && dukeCards.every(c => c.who === 'duke' && c.lines && c.lines.some(l => l.who === 'duke') && c.choices.every(ch => ch.reply && ch.reply.length)
+      && c.choices[0].label.startsWith('하던 대로') && !c.choices[0].tag && c.choices.some(ch => ch.tag) && c.choices.some(ch => ch.later)
+      && c.choices.some(ch => ch.reply.some(l => l.who === 'duke'))));
+  const r3d = EVENTS.find(c => c.id === 'r3_duke_or_yoon');
+  ok('r3_duke_or_yoon: 윤상무 줄 vs 설태하 줄(둘의 호감이 반대로 움직인다)', r3d && r3d.choices.some(ch => ch.fx.like && ch.fx.like.yoon > 0 && ch.fx.like.duke < 0)
+    && r3d.choices.some(ch => ch.fx.like && ch.fx.like.duke > 0 && ch.fx.like.yoon < 0));
   ok('카드 id 중복 없음', new Set(EVENTS.map(c => c.id)).size === EVENTS.length);
   ok('rank는 0~4 또는 any', EVENTS.every(c => c.rank === 'any' || [0, 1, 2, 3, 4].includes(c.rank)));
   const shadow = EVENTS.find(c => c.id === 'shadow');

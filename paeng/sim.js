@@ -19,7 +19,7 @@
   const EVENTS = (typeof module !== 'undefined' && module.exports)
     ? require('./events.js').EVENTS
     : (root.PaengEvents ? root.PaengEvents.EVENTS : []);
-  // 인물 명단(20명): 능력치·직급은 npcs.js가 원본, State에는 관계 수치(like/side/loyalty)만 둔다
+  // 인물 명단(21명): 능력치·직급은 npcs.js가 원본, State에는 관계 수치(like/side/loyalty)만 둔다
   const ROSTER_MOD = (typeof module !== 'undefined' && module.exports) ? require('./npcs.js') : (root.PaengNPCS || { NPCS: [], DEPT_FACTION: {} });
   const ROSTER = ROSTER_MOD.NPCS;
   const STATS = {}, NPC_RANK = {};
@@ -111,7 +111,7 @@
     choi: { like: 0, faction: 'B', role: '주임', side: 'none', loyalty: 0 },
     yoon: { like: 0, faction: 'B', role: '상무', side: 'none', loyalty: 0 },
   };
-  // 일반 직원 15명: 파벌은 부서로 정한다(npcs.js DEPT_FACTION)
+  // 일반 직원 15명 + 설태하: 파벌은 부서로 정한다(npcs.js DEPT_FACTION)
   for (const n of ROSTER) if (!NPC0[n.id]) {
     const f = ROSTER_MOD.DEPT_FACTION[n.dept];
     if (!f) throw new Error('unknown dept (DEPT_FACTION에 없음): ' + n.dept + ' / ' + n.id);
@@ -551,7 +551,12 @@
     return withCheckpoint(s);
   }
 
-  // v2(Task 5b): npcs가 20명이고 각자 side/loyalty를 가진다. v1 저장은 읽지 않는다(null) — 키도 v2로 바꿔 옛 저장과 섞이지 않게 한다.
+  // 나중에 명단에 들어온 인물: 그 전 저장에 없으면 기본값으로 채운다(저장을 버리지 않는다). 다른 인물이 빠진 저장은 여전히 null.
+  const ADDED_LATER = ['duke'];
+  function fillAdded(npcs) {
+    for (const id of ADDED_LATER) if (NPC0[id] && npcs && typeof npcs === 'object' && !npcs[id]) npcs[id] = copy(NPC0[id]);
+  }
+  // v2(Task 5b): npcs가 20명(지금은 21명)이고 각자 side/loyalty를 가진다. v1 저장은 읽지 않는다(null) — 키도 v2로 바꿔 옛 저장과 섞이지 않게 한다.
   const SAVE_VERSION = 2, SAVE_KEY = 'paeng.save.v2', META_KEY = 'paeng.meta.v1';
   const REQUIRED = { week: 'number', season: 'number', rank: 'number', hp: 'number', perf: 'number', vis: 'number',
     gossip: 'number', paengRisk: 'number', fails: 'number', rngState: 'number' };
@@ -562,6 +567,8 @@
     if (!o || typeof o !== 'object' || o.v !== SAVE_VERSION) return null;
     for (const k of Object.keys(REQUIRED)) if (typeof o[k] !== REQUIRED[k]) return null;
     if (!o.npcs || typeof o.npcs !== 'object' || !o.rival || typeof o.rival !== 'object') return null;
+    fillAdded(o.npcs);
+    if (o.checkpoint && typeof o.checkpoint === 'object') fillAdded(o.checkpoint.npcs);
     for (const id of Object.keys(NPC0)) {
       const n = o.npcs[id];
       if (!n || typeof n.like !== 'number' || typeof n.loyalty !== 'number' || !SIDES.includes(n.side)) return null;
@@ -600,7 +607,7 @@
   const api = { RANKS, KEYS, SLOTS, WEEKS, K, E, THRESHOLDS, RIVAL_PERF, RIVAL_VIS, TRAITS, newGame, planWeek, clamp, rng, bossOf,
     rivalWeek, rivalScore, likeEffect, score, reorg, evaluate, EV, applyFx, drawEvent, resolveEvent, tickPending,
     advance, beginWeek, finishWeek, riskView, canQuit, quit, retrySeason, serialize, deserialize, saveGame, loadGame, saveMeta, loadMeta,
-    CORE, NO_RECRUIT, AVATAR_HEROES, AVATAR_DEFAULT, normAvatar, power, recruitChance, betrayalCheck, absWeek };
+    CORE, NO_RECRUIT, ADDED_LATER, AVATAR_HEROES, AVATAR_DEFAULT, normAvatar, power, recruitChance, betrayalCheck, absWeek };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PaengSim = api;
 })(typeof window !== 'undefined' ? window : this);

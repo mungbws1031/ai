@@ -2,8 +2,10 @@
  * npcs.js — '팽 당하지 마' 등장인물 (캐릭터 시트 HTML과 같은 문구)
  * 브라우저(window.PaengNPCS)와 Node(require) 공용.
  * 파벌은 sim.js newGame과 같다: kim·lee·park = A, yoon·choi = B.
- * Task 5b(스펙 5.9): 명단 20명. 모두 rank(0 사원 ~ 4 임원)와 stats{work 실무, talk 화술, net 인맥, ambition 야망}(1~100)을 가진다.
+ * Task 5b(스펙 5.9): 명단 20명 → 21명(설태하 본부장 추가). 모두 rank(0 사원 ~ 4 임원)와 stats{work 실무, talk 화술, net 인맥, ambition 야망}(1~100)을 가진다.
  * 핵심 5명은 문구·메모를 그대로 두고, 일반 15명은 {id, name, dept, rank, stats, quote}만 가진다.
+ * 설태하(duke)는 핵심 5명처럼 quote·memo·look을 갖지만 CORE(평가·개편·범려 계산)에는 들지 않는다.
+ *   북부사업본부(새 부서)는 A 파벌: 윤상무(B) 라인에 맞서는 추. 개편 때 B가 약해지면 그의 줄이 든든해지고, A가 약해지면 같이 흔들린다.
  * 일반 직원의 파벌은 부서로 정한다(DEPT_FACTION). 이름은 흔한 성+직함 꼴의 가상 인물이다.
  * Task 7: 핵심 5명은 캐릭터 시트의 초상화를 svg(viewBox 0 0 104 121 안쪽 마크업), 사원증 끈 색 lan, 대체 문구 look으로 가진다.
  *   일반 직원 초상은 화면(ui.js)이 id로 단순한 얼굴을 만든다. svg는 CSS 변수 --skin, --hair를 쓴다.
@@ -125,9 +127,19 @@
       quote: '자네 이름은 들어 봤네.' },
     { id: 'nam', name: '남전무', dept: '사업본부', rank: 4, stats: { work: 70, talk: 80, net: 90, ambition: 78 },
       quote: '줄은 한 번만 서는 거야.' },
+    // ---- 특별 인물: 외부 영입, 실적만으로 올라온 본부장. 직원들 사이 별명은 '북부대공' ----
+    { id: 'duke', name: '설태하', title: '본부장', nick: '북부대공', dept: '북부사업본부', age: 41,
+      rank: 4, stats: { work: 92, talk: 55, net: 60, ambition: 78 },
+      quote: '숫자만 두고 가.',
+      memo: { 성격: '말이 없다. 차갑다. 결과 말고는 보지 않는다',
+        원하는것: '실적. 그리고 그 실적을 막는 사람이 없는 것',
+        약점: '사내 인맥이 없다. 사람을 믿지 않는다',
+        공략법: '말 대신 결과. 세 번 맞히면 네 번째에 고개를 든다' },
+      lan: '#3c4654', look: '검은 머리, 은회색 눈, 모피 깃 롱코트, 한쪽 가죽 장갑' },
   ];
   // 일반 직원의 파벌(부서 기준). 핵심 5명은 각자 faction 필드를 쓴다.
-  const DEPT_FACTION = { 영업기획팀: 'A', 경영지원팀: 'A', 개발팀: 'A', 인사팀: 'B', 사업본부: 'B', 재무팀: 'B' };
+  // 북부사업본부(설태하)는 A: 윤상무(B, 사업본부) 라인의 맞수.
+  const DEPT_FACTION = { 영업기획팀: 'A', 경영지원팀: 'A', 개발팀: 'A', 인사팀: 'B', 사업본부: 'B', 재무팀: 'B', 북부사업본부: 'A' };
   if (typeof module !== 'undefined' && module.exports) module.exports = { NPCS, DEPT_FACTION };
   else root.PaengNPCS = { NPCS, DEPT_FACTION };
 })(typeof window !== 'undefined' ? window : this);
