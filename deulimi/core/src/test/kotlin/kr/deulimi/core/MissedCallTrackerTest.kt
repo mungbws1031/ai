@@ -51,4 +51,24 @@ class MissedCallTrackerTest {
         assertEquals(1, snapshot.size)
         assertTrue(t.missed.isEmpty())
     }
+
+    @Test fun snapshot_restore_continues_mid_ring() {
+        val a = MissedCallTracker()
+        a.onState(CallState.RINGING, "엄마", 5)
+        val b = MissedCallTracker(a.snapshot())
+        b.onState(CallState.RINGING, "엄마", 6) // 중복이므로 무시
+        b.onState(CallState.IDLE, "엄마", 7)
+        assertEquals(listOf(MissedCall("엄마", 5)), b.missed)
+    }
+
+    @Test fun snapshot_restore_keeps_missed_list() {
+        val a = MissedCallTracker()
+        a.onState(CallState.RINGING, "A", 1)
+        a.onState(CallState.IDLE, "A", 2)
+        val b = MissedCallTracker(a.snapshot())
+        assertEquals(listOf(MissedCall("A", 1)), b.missed)
+        b.acknowledge()
+        assertTrue(b.missed.isEmpty())
+        assertEquals(1, a.missed.size)
+    }
 }

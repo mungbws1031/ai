@@ -15,10 +15,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kr.deulimi.app.call.MissedCallStore
+import kr.deulimi.app.call.missedBannerText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -33,6 +39,8 @@ import androidx.compose.ui.semantics.Role
 import kr.deulimi.app.Permissions
 import kr.deulimi.app.Routes
 
+private val MissedBg = Color(0xFFB00020)
+
 @Composable
 fun HomeScreen(onNavigate: (String) -> Unit) {
     val context: Context = LocalContext.current
@@ -40,10 +48,41 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val on = remember(tick) { Permissions.callAlertOn(Permissions.status(context)) }
 
+    val missedFlow = remember { MissedCallStore.missed(context) }
+    val missed by missedFlow.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+
     Column(
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        missed.lastOrNull()?.let { last ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MissedBg)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = missedBannerText(missed.size, last.label, last.atMillis),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = { scope.launch { MissedCallStore.acknowledge(context) } },
+                    modifier = Modifier.heightIn(min = 64.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MissedBg),
+                ) {
+                    Text("확인", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         Text(
             text = if (on) "전화 알림 켜짐 ✅" else "전화 알림 꺼짐 ⚠️ (눌러서 고치기)",
             fontSize = 22.sp,

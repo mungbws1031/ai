@@ -3,18 +3,31 @@ package kr.deulimi.core
 /** 놓친 전화 한 건. [label]은 발신자 이름 또는 번호, [atMillis]는 벨이 울린 시각. */
 data class MissedCall(val label: String, val atMillis: Long)
 
+/** [MissedCallTracker]의 저장·복원용 상태. */
+data class TrackerSnapshot(
+    val missed: List<MissedCall> = emptyList(),
+    val lastState: CallState? = null,
+    val ringing: Boolean = false,
+    val answered: Boolean = false,
+    val ringLabel: String = "",
+    val ringAt: Long = 0L,
+)
+
 /**
  * 통화 상태 변화를 받아 부재중 전화를 센다.
  * 벨이 울린 뒤 받지 않고 끊기면(OFFHOOK 없이 IDLE) 부재중 1건으로 본다.
  * 같은 상태가 연속으로 들어오면(중복 방송) 무시한다.
  */
-class MissedCallTracker {
-    private val _missed = mutableListOf<MissedCall>()
-    private var lastState: CallState? = null
-    private var ringing = false
-    private var answered = false
-    private var ringLabel = ""
-    private var ringAt = 0L
+class MissedCallTracker(restore: TrackerSnapshot? = null) {
+    private val _missed = restore?.missed?.toMutableList() ?: mutableListOf()
+    private var lastState: CallState? = restore?.lastState
+    private var ringing = restore?.ringing ?: false
+    private var answered = restore?.answered ?: false
+    private var ringLabel = restore?.ringLabel ?: ""
+    private var ringAt = restore?.ringAt ?: 0L
+
+    /** 저장용 상태 복사본. [MissedCallTracker]의 생성자에 넘기면 그대로 이어서 동작한다. */
+    fun snapshot() = TrackerSnapshot(missed, lastState, ringing, answered, ringLabel, ringAt)
 
     /** 부재중 목록 (읽기 전용 복사본). */
     val missed: List<MissedCall>

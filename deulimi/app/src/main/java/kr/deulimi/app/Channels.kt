@@ -1,0 +1,84 @@
+package kr.deulimi.app
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kr.deulimi.app.data.SettingsRepo
+import kr.deulimi.core.PatternLibrary
+import kr.deulimi.core.Situation
+
+/** 알림 채널 id. 진동은 채널을 만든 뒤에는 못 바꾸므로 버전을 붙여 새로 만든다 (예: `call_v3`). */
+fun channelId(base: String, version: Int): String = "${base}_v$version"
+
+object Channels {
+    const val CALL = "call"
+    const val FAVORITE_CALL = "favorite_call"
+    const val SMS = "sms"
+    const val KAKAO = "kakao"
+    const val OTHER = "other"
+
+    /** 부재중 전화 지속 알림용. 조용하고 진동 없음. 버전을 붙이지 않는다. */
+    const val MISSED = "missed"
+
+    private val situations = mapOf(
+        CALL to Situation.CALL,
+        FAVORITE_CALL to Situation.FAVORITE_CALL,
+        SMS to Situation.SMS,
+        KAKAO to Situation.KAKAO,
+        OTHER to Situation.OTHER,
+    )
+
+    private val names = mapOf(
+        CALL to "전화",
+        FAVORITE_CALL to "즐겨찾기 전화",
+        SMS to "문자",
+        KAKAO to "카카오톡",
+        OTHER to "기타 앱",
+    )
+
+    /** 지금 쓰는 채널 버전. 읽지 못하면 1. (백그라운드 스레드에서 부른다.) */
+    fun currentVersion(context: Context): Int =
+        runCatching { runBlocking { SettingsRepo(context).channelVersion.first() } }.getOrDefault(1)
+
+    /** [base] 채널의 현재 버전 id. */
+    fun id(context: Context, base: String): String = channelId(base, currentVersion(context))
+
+    /**
+     * 채널을 (없으면) 만들고, 옛 버전 채널은 지운다.
+     * 전화 채널은 진동을 끄고(진동은 알림 컨트롤러가 알람 속성으로 직접 울린다) 방해금지를 무시한다.
+     */
+    fun ensure(context: Context, patterns: Map<Situation, String>) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val version = currentVersion(context)
+        for ((base, situation) in situations) {
+            val id = channelId(base, version)
+            val isCall = base == CALL || base == FAVORITE_CALL
+            if (nm.getNotificationChannel(id) == null) {
+                val ch = NotificationChannel(id, names.getValue(base), NotificationManager.IMPORTANCE_HIGH)
+                ch.setSound(null, null)
+                ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                if (isCall) {
+                    ch.enableVibration(false)
+                    ch.setBypassDnd(true)
+                } else {
+                    val pid = patterns[situation] ?: PatternLibrary.defaults.getValue(situation)
+                    ch.enableVibration(true)
+                    ch.vibrationPattern = PatternLibrary.byId(pid).timings.toLongArray()
+                }
+                nm.createNotificationChannel(ch)
+            }
+            // 옛 버전 채널 정리
+            nm.notificationChannels
+                .filter { it.id.startsWith("${base}_v") && it.id != id }
+                .forEach { nm.deleteNotificationChannel(it.id) }
+        }
+        if (nm.getNotificationChannel(MISSED) == null) {
+            val ch = NotificationChannel(MISSED, "부재중 전화", NotificationManager.IMPORTANCE_LOW)
+            ch.enableVibration(false)
+            ch.setSound(null, null)
+            nm.createNotificationChannel(ch)
+        }
+    }
+}
