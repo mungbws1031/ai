@@ -1,1 +1,6 @@
 .arena/
+
+# deulimi
+deulimi/**/build/
+deulimi/.gradle/
+deulimi/local.properties
