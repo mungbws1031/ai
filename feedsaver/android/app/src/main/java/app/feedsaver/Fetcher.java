@@ -37,9 +37,20 @@ final class Fetcher {
         }
     }
 
+    /** 로그인돼 있으면 원본 화질(API), 안 돼 있거나 실패하면 공개 퍼가기 페이지로 받는다. */
     private Parsed instagram(Post post) throws IOException, FetchException {
         String cookies = Session.cookies(Platform.INSTAGRAM);
-        if (Cookies.value(cookies, "sessionid") == null) throw new FetchException(Errors.NOT_LOGGED_IN);
+        if (Cookies.value(cookies, "sessionid") == null) return instagramEmbed(post, null);
+        try {
+            Parsed p = instagramApi(post, cookies);
+            if (!p.media().isEmpty()) return p;
+            return instagramEmbed(post, Errors.NO_MEDIA);
+        } catch (FetchException e) {
+            return instagramEmbed(post, e.getMessage());
+        }
+    }
+
+    private Parsed instagramApi(Post post, String cookies) throws IOException, FetchException {
         String url = Session.IG + "/api/v1/media/" + Shortcode.toMediaId(post.code()) + "/info/";
         HttpURLConnection con = open(url, cookies);
         con.setRequestProperty("Accept", "*/*");
@@ -51,6 +62,26 @@ final class Fetcher {
         String csrf = Cookies.value(cookies, "csrftoken");
         if (csrf != null) con.setRequestProperty("X-CSRFToken", csrf);
         return MediaParser.fromInstagramApi(read(con));
+    }
+
+    /**
+     * 로그인 없이 공개 게시물 퍼가기 페이지에서 받는다. 쿠키는 보내지 않는다.
+     * @param apiError 로그인 상태에서 API가 실패했을 때의 메시지 (없으면 null)
+     */
+    private Parsed instagramEmbed(Post post, String apiError) throws IOException, FetchException {
+        String fail = apiError != null ? apiError : Errors.PUBLIC_ONLY;
+        HttpURLConnection con = open(MediaParser.instagramEmbedUrl(post.code()), null);
+        con.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+        con.setRequestProperty("Accept-Language", "ko,en;q=0.8");
+        String html;
+        try {
+            html = read(con);
+        } catch (FetchException e) {
+            throw new FetchException(fail);
+        }
+        Parsed p = MediaParser.fromInstagramEmbed(html);
+        if (p.media().isEmpty()) throw new FetchException(fail);
+        return p;
     }
 
     private Parsed threads(Post post) throws IOException, FetchException {

@@ -55,8 +55,8 @@ public class MainActivity extends Activity {
 
         // 2) 로그인
         LinearLayout login = ui.card();
-        login.addView(ui.text("로그인", 16, ui.ink, true));
-        login.addView(ui.text("인스타는 로그인해야 받을 수 있어요. 스레드는 공개 게시물이면 로그인 없이도 대부분 돼요. "
+        login.addView(ui.text("로그인 (선택)", 16, ui.ink, true));
+        login.addView(ui.text("로그인 없이도 공개 게시물은 받아져요. 인스타는 로그인하면 원본 화질로, 비공개 계정 글도 받을 수 있어요. "
                 + "로그인 정보는 이 폰의 앱 안에만 저장돼요.", 13, ui.muted, false), ui.matchWrap(4));
         igStatus = ui.text("", 14, ui.muted, false);
         igButton = ui.button("", false);

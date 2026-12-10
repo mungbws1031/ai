@@ -6,6 +6,8 @@ public final class Errors {
 
     public static final String NOT_LOGGED_IN =
             "로그인이 필요해요. 피드세이버 앱을 열어 로그인해 주세요.";
+    public static final String PUBLIC_ONLY =
+            "로그인 없이 못 받았어요. 비공개 계정이거나 인스타가 막은 것 같아요. 앱에서 로그인하면 받을 수 있어요.";
     public static final String NO_MEDIA =
             "이 게시물에는 사진·영상이 없어요. (글만 있거나, 로그인해야 보이는 게시물일 수 있어요)";
     public static final String UNSUPPORTED =

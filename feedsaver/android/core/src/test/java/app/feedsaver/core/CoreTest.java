@@ -148,6 +148,55 @@ class CoreTest {
         assertEquals("설명", p.caption());
     }
 
+    // ---------- Instagram embed (로그인 없이) ----------
+
+    @Test void embedUrlForCode() {
+        assertEquals("https://www.instagram.com/p/ABC_-1/embed/captioned/", MediaParser.instagramEmbedUrl("ABC_-1"));
+    }
+
+    @Test void embedContextJsonCarousel() {
+        JSONObject media = new JSONObject()
+                .put("shortcode", "ABC")
+                .put("owner", new JSONObject().put("username", "someone"))
+                .put("edge_media_to_caption", new JSONObject().put("edges", new JSONArray()
+                        .put(new JSONObject().put("node", new JSONObject().put("text", "캡션")))))
+                .put("edge_sidecar_to_children", new JSONObject().put("edges", new JSONArray()
+                        .put(new JSONObject().put("node", new JSONObject()
+                                .put("is_video", false).put("display_url", "https://cdn/1.jpg")))
+                        .put(new JSONObject().put("node", new JSONObject()
+                                .put("is_video", true).put("display_url", "https://cdn/2.jpg")
+                                .put("video_url", "https://cdn/2.mp4")))));
+        String context = new JSONObject().put("gql_data", new JSONObject().put("shortcode_media", media)).toString();
+        String html = "<script>window.__x({\"contextJSON\":" + JSONObject.quote(context) + "});</script>";
+        Parsed p = MediaParser.fromInstagramEmbed(html);
+        assertEquals(List.of(new Media(Kind.IMAGE, "https://cdn/1.jpg"), new Media(Kind.VIDEO, "https://cdn/2.mp4")), p.media());
+        assertEquals("캡션", p.caption());
+        assertEquals("someone", p.user());
+    }
+
+    @Test void embedSingleVideoFromContext() {
+        JSONObject media = new JSONObject().put("is_video", true)
+                .put("display_url", "https://cdn/t.jpg").put("video_url", "https://cdn/v.mp4");
+        String context = new JSONObject().put("shortcode_media", media).toString();
+        String html = "\"contextJSON\":" + JSONObject.quote(context);
+        assertEquals(List.of(new Media(Kind.VIDEO, "https://cdn/v.mp4")), MediaParser.fromInstagramEmbed(html).media());
+    }
+
+    @Test void embedImageTagFallback() {
+        String html = "<div><img class=\"EmbeddedMediaImage\" alt=\"x\" src=\"https://cdn/e.jpg?a=1&amp;b=2\" srcset=\"y\"></div>"
+                + "<span class=\"UsernameText\">someone</span>";
+        Parsed p = MediaParser.fromInstagramEmbed(html);
+        assertEquals(List.of(new Media(Kind.IMAGE, "https://cdn/e.jpg?a=1&b=2")), p.media());
+    }
+
+    @Test void embedWithNothing() {
+        assertTrue(MediaParser.fromInstagramEmbed("<html>login</html>").media().isEmpty());
+    }
+
+    @Test void loginHintMessage() {
+        assertTrue(Errors.PUBLIC_ONLY.contains("로그인"));
+    }
+
     // ---------- Naming ----------
 
     @Test void fileNames() {
