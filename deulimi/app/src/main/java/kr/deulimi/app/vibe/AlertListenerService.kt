@@ -1,0 +1,75 @@
+package kr.deulimi.app.vibe
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kr.deulimi.app.Channels
+import kr.deulimi.core.Situation
+import kr.deulimi.core.classifyNotification
+
+/**
+ * 문자·카톡·기타 앱 알림이 오면, 내용 없는 짧은 알림을 해당 상황 채널로 올려 채널 진동을 울리고 3초 뒤 지운다.
+ */
+class AlertListenerService : NotificationListenerService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val main = Handler(Looper.getMainLooper())
+    private val deduper = Deduper(2000)
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        val pkg = sbn.packageName ?: return
+        if (pkg == packageName || pkg in PHONE_PACKAGES) return
+        if (sbn.isOngoing) return
+        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val now = System.currentTimeMillis()
+        val ok = synchronized(deduper) { deduper.accept(pkg, now) }
+        if (!ok) return
+        val situation = classifyNotification(pkg)
+        scope.launch { runCatching { relay(situation) } }
+    }
+
+    private fun relay(situation: Situation) {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val (base, title, id) = when (situation) {
+            Situation.KAKAO -> Triple(Channels.KAKAO, "💬 카카오톡이 왔어요", ID_KAKAO)
+            Situation.SMS -> Triple(Channels.SMS, "✉️ 문자가 왔어요", ID_SMS)
+            else -> Triple(Channels.OTHER, "🔔 알림이 왔어요", ID_OTHER)
+        }
+        val channel = Channels.id(this, base)
+        val nm = getSystemService(NotificationManager::class.java)
+        val n = Notification.Builder(this, channel)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(title)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(id, n)
+        main.postDelayed({ nm.cancel(id) }, 3000)
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val ID_SMS = 9101
+        const val ID_KAKAO = 9102
+        const val ID_OTHER = 9103
+        val PHONE_PACKAGES = setOf(
+            "com.samsung.android.incallui",
+            "com.samsung.android.dialer",
+            "com.google.android.dialer",
+            "com.android.server.telecom",
+            "com.android.phone",
+        )
+    }
+}

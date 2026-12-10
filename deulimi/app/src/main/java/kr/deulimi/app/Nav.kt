@@ -23,6 +23,7 @@ import kr.deulimi.app.ui.CaptionsScreen
 import kr.deulimi.app.ui.CardsScreen
 import kr.deulimi.app.ui.HomeScreen
 import kr.deulimi.app.ui.OnboardingScreen
+import kr.deulimi.app.ui.VibrationScreen
 
 object Routes {
     const val HOME = "home"
@@ -65,10 +66,9 @@ fun AppNav(settings: SettingsRepo, openOnboarding: Boolean = false, focusKey: St
             CaptionsScreen(settings, onNeedPermission = { nav.navigate(Routes.onboardingFor(it)) })
         }
         composable(Routes.CARDS) { CardsScreen(settings) }
+        composable(Routes.VIBRATION) { VibrationScreen(settings) }
         // 아래 화면은 이후 작업에서 교체된다.
-        for (r in listOf(Routes.VIBRATION, Routes.SAMSUNG)) {
-            composable(r) { Placeholder() }
-        }
+        composable(Routes.SAMSUNG) { Placeholder() }
     }
 }
 
