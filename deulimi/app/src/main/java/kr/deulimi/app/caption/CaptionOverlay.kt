@@ -8,6 +8,7 @@ import android.view.Display
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.hardware.input.InputManager
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -30,6 +31,8 @@ import kr.deulimi.app.data.clampCaptionSp
  * 창은 내용만큼만 차지해서(높이 WRAP_CONTENT) 자기 영역 밖의 터치는 아래 앱으로 간다.
  * 상단줄: "● 듣는 중  A-  A+  ─  ✕". 끌어서 옮기고, ─를 누르면 64dp 동그라미로 줄어든다(누르면 복원).
  * [onSizeChange]는 A-/A+로 글씨 크기가 바뀔 때, [onClose]는 ✕를 눌렀을 때 불린다.
+ * 통화 중에는 [setPaused]로 화면 맨 위의 작은 "⏸ 통화 중 — 쉬는 중" 표시로 줄이고 터치를 통과시킨다
+ * (삼성 전화 화면의 받기·거절 버튼을 가리지 않게). 통화가 끝나면 원래 자리·크기로 돌아온다.
  */
 class CaptionOverlay(
     context: Context,
@@ -51,6 +54,11 @@ class CaptionOverlay(
     private var lastPartial = ""
     private var minimized = false
     private var shown = false
+    private var paused = false
+
+    // 쉬기 전의 창 자리·크기. 쉬는 동안만 쓴다.
+    private var savedX = 0
+    private var savedY = 0
 
     private fun dp(v: Int) = (v * density).toInt()
     private fun screenW() = wm.currentWindowMetrics.bounds.width()
@@ -118,9 +126,22 @@ class CaptionOverlay(
         setOnTouchListener(dragListener { setMinimized(false) })
     }
 
+    // 통화 중 표시. 터치를 받지 않는다.
+    private val pausedLabel: TextView = TextView(ctx).apply {
+        text = PAUSED_TEXT
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        setTextColor(WHITE)
+        gravity = Gravity.CENTER
+        maxLines = 1
+        setPadding(dp(16), 0, dp(16), 0)
+        visibility = View.GONE
+        contentDescription = PAUSED_TEXT
+    }
+
     private val root: FrameLayout = FrameLayout(ctx).apply {
         addView(expanded, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(mini, FrameLayout.LayoutParams(dp(64), dp(64)))
+        addView(pausedLabel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(64)))
         applyBackground(this)
     }
 
@@ -195,7 +216,7 @@ class CaptionOverlay(
     private val configCallback = object : ComponentCallbacks {
         override fun onConfigurationChanged(newConfig: Configuration) {
             root.post {
-                if (!shown) return@post
+                if (!shown || paused) return@post
                 params.width = if (minimized) dp(64) else expandedWidth()
                 clampToScreen()
             }
@@ -220,6 +241,7 @@ class CaptionOverlay(
 
     private fun setMinimized(value: Boolean) {
         minimized = value
+        if (paused) return // 쉬는 동안은 모양을 바꾸지 않는다 (통화가 끝나면 이 값으로 돌아온다)
         expanded.visibility = if (value) View.GONE else View.VISIBLE
         mini.visibility = if (value) View.VISIBLE else View.GONE
         applyBackground(root)
@@ -228,6 +250,47 @@ class CaptionOverlay(
         if (shown) runCatching { wm.updateViewLayout(root, params) }
         // 복원하면 창 전체가 화면 안에 들어오도록 크기가 정해진 뒤 위치를 맞춘다.
         if (!value) root.post { clampToScreen() }
+    }
+
+    /**
+     * 통화 중(true)이면 지금 자리·크기를 기억해 두고, 화면 맨 위 가운데의 작은 "⏸ 통화 중 — 쉬는 중" 표시로 줄인다.
+     * 이 표시는 터치를 받지 않고(FLAG_NOT_TOUCHABLE), 시스템이 아래 앱으로 터치를 넘겨 주는 투명도 이하로 그린다.
+     * 통화가 끝나면(false) 원래 자리·크기·모양으로 되돌린다.
+     */
+    fun setPaused(value: Boolean) {
+        if (value == paused) return
+        paused = value
+        if (value) {
+            savedX = params.x
+            savedY = params.y
+            expanded.visibility = View.GONE
+            mini.visibility = View.GONE
+            pausedLabel.visibility = View.VISIBLE
+            root.background = GradientDrawable().apply {
+                setColor(BG)
+                cornerRadius = dp(32).toFloat()
+            }
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            params.alpha = runCatching {
+                minOf(0.8f, ctx.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch)
+            }.getOrDefault(0.8f)
+            params.width = WindowManager.LayoutParams.WRAP_CONTENT
+            params.height = dp(64)
+            params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            params.x = 0
+            params.y = 0
+            if (shown) runCatching { wm.updateViewLayout(root, params) }
+        } else {
+            pausedLabel.visibility = View.GONE
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            params.alpha = 1f
+            params.gravity = Gravity.TOP or Gravity.START
+            params.x = savedX
+            params.y = savedY
+            // setMinimized가 보이는 모양·배경·크기를 원래대로 맞추고 화면 안으로 옮긴다.
+            setMinimized(minimized)
+            root.post { if (!paused) clampToScreen() }
+        }
     }
 
     /** 끌어서 창을 옮긴다. 거의 움직이지 않고 뗐으면 [onTap]. */
@@ -266,5 +329,6 @@ class CaptionOverlay(
         val WHITE = Color.WHITE
         val GRAY = Color.parseColor("#BBBBBB")
         val BG = Color.argb(242, 0x11, 0x11, 0x11) // 95% 불투명
+        const val PAUSED_TEXT = "⏸ 통화 중 — 쉬는 중"
     }
 }

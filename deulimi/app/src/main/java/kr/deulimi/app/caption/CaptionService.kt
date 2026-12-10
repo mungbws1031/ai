@@ -162,8 +162,11 @@ class CaptionService : Service() {
         if (!listen && !paused) {
             paused = true
             l.pause()
+            // 전화 화면의 받기·거절 버튼을 가리지 않게 맨 위 작은 "쉬는 중" 표시로 줄인다.
+            overlay?.setPaused(true)
         } else if (listen && paused) {
             paused = false
+            overlay?.setPaused(false)
             l.resume()
         }
     }
