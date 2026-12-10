@@ -476,9 +476,69 @@ window.TRIP_DATA = (function () {
     'jp-tokyo': [
       { n: '더 로얄 파크 호텔 도쿄 시오도메', star: 4, score: 8.8, reviews: 22629, krw: 447608 },
       { n: '호텔 빌라 퐁텐 도쿄-시오도메', star: 4, score: 8.5, reviews: 14941, krw: 256438 },
-      { n: '파크 호텔 도쿄', star: 4, score: 9.0, reviews: 13040, krw: 483960 }
-    ]
+      { n: '파크 호텔 도쿄', star: 4, score: 9.0, reviews: 13040, krw: 483960 }],
+    'jp-kansai': [
+      { n: '호텔 닛코 오사카', star: 4, score: 8.7, reviews: 23818, krw: 288068 },
+      { n: '호텔 몬토레 그라스미아 오사카', star: 4, score: 8.6, reviews: 21909, krw: 170222 },
+      { n: '크로스 호텔 오사카', star: 4, score: 9.0, reviews: 15698, krw: 229450 }],
+    'jp-fukuoka': [
+      { n: '호텔 니코 후쿠오카', star: 5, score: 8.8, reviews: 17143, krw: 366587 },
+      { n: '니시테츠 그랜드 호텔', star: 4, score: 8.6, reviews: 12280, krw: 300466 },
+      { n: 'Miyako Hotel Hakata', star: 4, score: 9.1, reviews: 9843, krw: 386510 }],
+    'jp-okinawa': [
+      { n: '호텔 JAL 시티 나하', star: 4, score: 8.6, reviews: 17270, krw: 186527 },
+      { n: 'JR 규슈 호텔 블러섬 나하', star: 4, score: 9.0, reviews: 11683, krw: 211932 },
+      { n: 'Hotel Gracery Naha', star: 4, score: 8.7, reviews: 9877, krw: 165680 }],
+    'jp-hokkaido': [
+      { n: '삿포로 그랜드 호텔', star: 4, score: 8.6, reviews: 14507, krw: 188401 },
+      { n: '라겐트 스테이 삿포로 오도리 홋카이도', star: 4, score: 8.8, reviews: 13662, krw: 271393 },
+      { n: '베셀 인 삿포로 나카지마 파크', star: 4, score: 8.9, reviews: 11050, krw: 238627 }],
+    'cn-shanghai': [
+      { n: 'Pudong Shangri-La, Shanghai', star: 5, score: 9.5, reviews: 32076, krw: 235548 },
+      { n: '페어몬트 피스 호텔', star: 5, score: 9.7, reviews: 23876, krw: 470093 },
+      { n: 'SSAW Boutique Hotel Shanghai Bund', star: 4, score: 8.6, reviews: 21096, krw: 111014 }],
+    'cn-beijing': [
+      { n: '하워드 존슨 파라곤 호텔 베이징', star: 4, score: 8.5, reviews: 16076, krw: 117634 },
+      { n: 'Sunworld Dynasty Hotel Beijing Wangfujing', star: 5, score: 8.8, reviews: 14823, krw: 148249 },
+      { n: 'Regent Beijing By Ihg', star: 5, score: 9.2, reviews: 14526, krw: 234626 }],
+    'hk-hkmo': [
+      { n: 'Eaton Hk', star: 4, score: 8.6, reviews: 31777, krw: 173344 },
+      { n: '코디스 홍콩 앳 랭함 플레이스', star: 5, score: 9.1, reviews: 31719, krw: 278112 },
+      { n: 'The Royal Garden', star: 5, score: 8.8, reviews: 30799, krw: 168307 }],
+    'tw-taipei': [
+      { n: 'Regent Taipei By Ihg', star: 5, score: 9.1, reviews: 37565, krw: 417513 },
+      { n: '코스모스 호텔 타이베이', star: 5, score: 8.5, reviews: 27679, krw: 162867 },
+      { n: '쉐라톤 그랜드 타이베이 호텔', star: 5, score: 8.6, reviews: 20057, krw: 335261 }],
+    'vn-danang': [
+      { n: 'Parosand Danang Hotel', star: 4, score: 9.5, reviews: 13130, krw: 109051 },
+      { n: '풀먼 다낭 비치 리조트', star: 5, score: 9.3, reviews: 10628, krw: 226780 },
+      { n: 'Paris Deli Danang Beach Hotel', star: 4, score: 9.1, reviews: 9917, krw: 99131 }],
+    'vn-nhatrang': [
+      { n: 'Vinpearl Beachfront Nha Trang', star: 5, score: 9.6, reviews: 32552, krw: 97450 },
+      { n: '하바나 냐짱 호텔', star: 5, score: 9.1, reviews: 11467, krw: 90409 },
+      { n: '쉐라톤 냐짱 호텔 & 스파', star: 5, score: 9.2, reviews: 11466, krw: 217412 }],
+    'th-bangkok': [
+      { n: '더 버클리 호텔 프라투남', star: 5, score: 8.7, reviews: 81883, krw: 100180 },
+      { n: 'Amari Bangkok', star: 5, score: 9.1, reviews: 35532, krw: 222339 },
+      { n: 'Novotel Bangkok on Siam Square', star: 4, score: 8.6, reviews: 35265, krw: 187001 }],
+    'th-phuket': [
+      { n: '반라이마이 비치리조트', star: 4, score: 8.7, reviews: 31721, krw: 255914 },
+      { n: '아마리 푸켓', star: 5, score: 9.0, reviews: 23942, krw: 349676 },
+      { n: 'Holiday Inn Resort Phuket By Ihg', star: 4, score: 9.0, reviews: 21851, krw: 281035 }],
+    'ph-cebu': [
+      { n: 'Sempre Premier Inn - Mactan airport hotel', star: 3, score: 8.6, reviews: 3354, krw: 55072 },
+      { n: 'Mactan Grand Golden Hotel near Airport', star: 4, score: 8.6, reviews: 953, krw: 69440 },
+      { n: '워터프런트 에어포트 호텔 & 카지노', star: 4, score: 8.0, reviews: 15296, krw: 116232 }],
+    'my-kk': [
+      { n: '더 마젤란 수테라 리조트', star: 5, score: 8.8, reviews: 15458, krw: 203633 },
+      { n: 'Le Méridien Kota Kinabalu', star: 5, score: 8.9, reviews: 12615, krw: 141133 },
+      { n: '하얏트 리젠시 키나발루', star: 5, score: 8.6, reviews: 12380, krw: 136711 }],
+    'sg-singapore': [
+      { n: 'Marina Bay Sands', star: 5, score: 9.4, reviews: 112999, krw: 1223742 },
+      { n: '스위소텔 스탬포드 싱가포르', star: 5, score: 8.9, reviews: 37240, krw: 685479 },
+      { n: 'PARKROYAL COLLECTION Marina Bay, Singapore', star: 5, score: 9.0, reviews: 37143, krw: 507194 }]
   };
+
 
   const AIRPORTS = [
     ['ICN', '인천'], ['GMP', '김포'], ['PUS', '김해(부산)'], ['CJU', '제주'], ['TAE', '대구'], ['CJJ', '청주'], ['MWX', '무안']
