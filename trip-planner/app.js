@@ -123,6 +123,7 @@
 
   /* ── 새 여행 (5단계) ── */
   let W = null;
+  let rankSort = 'pop'; // TOP 10 기준: pop 인기순, price 가격순
   const newW = () => ({ step: 1, region: '일본', c: '', courseId: '', start: E.addDays(E.today(), 60), nights: 0, from: 'ICN', members: [] });
   function viewNew() {
     if (!W) W = newW();
@@ -132,14 +133,24 @@
     let body = '';
     if (W.step === 1) {
       const regions = [...new Set(Object.values(COUNTRIES).map((k) => k.region))];
-      const ranked = COURSES.filter((c) => RANK[c.id]).sort((a, b) => RANK[a.id][0] - RANK[b.id][0]);
+      const fam = [{ type: 'adult' }, { type: 'adult' }, { type: 'child' }];
+      const est = (c) => E.cost({ courseId: c.id, nights: c.nights, members: fam }).total;
+      const byPrice = rankSort === 'price';
+      const ranked = byPrice
+        ? COURSES.filter((c) => FARE[c.id]).sort((a, b) => est(a)[0] - est(b)[0]).slice(0, 10)
+        : COURSES.filter((c) => RANK[c.id]).sort((a, b) => RANK[a.id][0] - RANK[b.id][0]);
       body = `<h2 class="q">어느 나라로 가요?</h2>
         <details class="top10" open><summary>아이 동반 추천 TOP 10 <small>겨울방학 · 인천 출발 기준</small></summary>
-          <ol class="rank-list">${ranked.map((c) => `<li><button class="rank-row" data-act="pick-ranked" data-id="${c.id}">
-            <span class="rk">${RANK[c.id][0]}</span>
-            <span class="rk-main"><strong>${esc(c.name)}</strong><small>${esc(COUNTRIES[c.c].name)} · ${c.nights}박 · ${esc(RANK[c.id][1])}</small></span>
-            ${FARE[c.id] ? `<span class="rk-price">항공 ${FARE[c.id][0]}만~</span>` : ''}</button></li>`).join('')}</ol>
-          <p class="note">순위는 비행시간·렌터카 필요 여부·계절·치안·아이 즐길 거리로 매겼어요. 시기가 바뀌면 순위도 달라져요.</p></details>
+          <div class="seg-tabs" role="tablist" aria-label="순위 기준">
+            <button role="tab" aria-selected="${!byPrice}" data-act="rank-sort" data-v="pop">인기순</button>
+            <button role="tab" aria-selected="${byPrice}" data-act="rank-sort" data-v="price">가격순</button></div>
+          <ol class="rank-list">${ranked.map((c, i) => `<li><button class="rank-row" data-act="pick-ranked" data-id="${c.id}">
+            <span class="rk">${i + 1}</span>
+            <span class="rk-main"><strong>${esc(c.name)}</strong><small>${esc(COUNTRIES[c.c].name)} · ${c.nights}박${!byPrice ? ` · ${esc(RANK[c.id][1])}` : RANK[c.id] ? ` · 인기 ${RANK[c.id][0]}위` : ''}</small></span>
+            <span class="rk-price">${byPrice ? `<b>${won(est(c)[0])}~</b>` : `${won(est(c)[0])}~`}</span></button></li>`).join('')}</ol>
+          <p class="note">${byPrice
+            ? '가격은 어른 2명 + 아이 1명이 추천 박 수로 갈 때의 항공(비수기 대략) + 인기 숙소 최저가 합계예요. 식비·입장료는 빠져 있어요.'
+            : '인기 순위는 비행시간·렌터카 필요 여부·계절·치안·아이 즐길 거리로 매겼어요. 금액은 어른 2 + 아이 1 기준 항공+숙소 최저 예상이에요.'}</p></details>
         ${regions.map((r) => `<h3 class="region">${esc(r)}</h3><div class="chips">${Object.entries(COUNTRIES).filter(([, k]) => k.region === r).map(([id, k]) => {
           const n = COURSES.filter((c) => c.c === id).length;
           return `<button class="chip${W.c === id ? ' on' : ''}" data-act="pick-country" data-id="${id}">${esc(k.name)}<small>코스 ${n}</small></button>`;
@@ -368,6 +379,7 @@
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
     const a = b.dataset.act;
     if (a === 'pick-country') { W.c = b.dataset.id; W.courseId = ''; W.step = 2; render(); }
+    if (a === 'rank-sort') { rankSort = b.dataset.v; render(); }
     if (a === 'pick-ranked') { W.c = E.course(b.dataset.id).c; W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); window.scrollTo(0, 0); }
     if (a === 'pick-course') { W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); }
     if (a === 'nights') { W.nights = Math.min(14, Math.max(1, W.nights + Number(b.dataset.d))); render(); }
