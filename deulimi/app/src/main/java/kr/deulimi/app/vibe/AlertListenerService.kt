@@ -25,6 +25,12 @@ class AlertListenerService : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val main = Handler(Looper.getMainLooper())
     private val deduper = Deduper(2000)
+    // 지금 올라와 있는 알림 key (내용은 저장하지 않는다). 지워지면 뺀다.
+    private val seenKeys = LinkedHashSet<String>()
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        synchronized(seenKeys) { seenKeys.remove(sbn.key) }
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
@@ -35,11 +41,18 @@ class AlertListenerService : NotificationListenerService() {
         // 시스템이 조용히 두는 알림·갱신은 "기타 앱" 진동을 울리지 않는다 (중복 막기 창도 쓰지 않게 먼저 거른다).
         val ranking = Ranking()
         val known = runCatching { currentRanking?.getRanking(sbn.key, ranking) == true }.getOrDefault(false)
+        // 같은 알림(key)을 처음 보는지: "한 번만 알림" 앱도 첫 알림은 울리고, 그 뒤 갱신만 거른다.
+        val seenBefore = synchronized(seenKeys) {
+            val had = !seenKeys.add(sbn.key)
+            if (seenKeys.size > MAX_SEEN) seenKeys.remove(seenKeys.first())
+            had
+        }
         val wanted = shouldRelay(
             situation,
             importance = if (known) ranking.importance else null,
             flags = sbn.notification.flags,
             ambient = known && ranking.isAmbient,
+            seenBefore = seenBefore,
         )
         if (!wanted) return
         val now = System.currentTimeMillis()
@@ -89,6 +102,7 @@ class AlertListenerService : NotificationListenerService() {
     }
 
     private companion object {
+        const val MAX_SEEN = 500
         const val ID_SMS = 9101
         const val ID_KAKAO = 9102
         const val ID_OTHER = 9103

@@ -25,6 +25,10 @@ class RelayFilterTest {
         assertFalse(shouldRelay(Situation.OTHER, high, Notification.FLAG_ONLY_ALERT_ONCE, false))
     }
 
+    @Test fun otherOnlyAlertOnceFirstPostRelayed() {
+        assertTrue(shouldRelay(Situation.OTHER, high, Notification.FLAG_ONLY_ALERT_ONCE, false, seenBefore = false))
+    }
+
     @Test fun otherAmbientSkipped() {
         assertFalse(shouldRelay(Situation.OTHER, high, 0, true))
     }
