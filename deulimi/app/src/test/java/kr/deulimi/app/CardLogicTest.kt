@@ -22,9 +22,9 @@ class CardLogicTest {
         assertEquals(listOf("a", "c"), list.filteredBy(CardCategory.DAILY).map { it.id })
     }
 
-    @Test fun moveInFilteredViewSwapsWithVisibleNeighbour() {
+    @Test fun moveInFilteredViewPassesVisibleNeighbour() {
         val r = list.movedInView("c", -1, CardCategory.DAILY)
-        assertEquals(listOf("c", "b", "a", "d"), r.map { it.id })
+        assertEquals(listOf("c", "a", "b", "d"), r.map { it.id })
     }
 
     @Test fun moveAtEdgeOrUnknownUnchanged() {

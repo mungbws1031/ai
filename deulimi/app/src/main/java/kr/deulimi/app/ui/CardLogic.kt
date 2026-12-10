@@ -10,7 +10,7 @@ fun List<Card>.filteredBy(category: CardCategory?): List<Card> =
 
 /**
  * 현재 탭에서 보이는 순서 기준으로 카드를 위(-1)/아래(+1)로 옮긴다.
- * 전체 목록에서는 보이는 이웃 카드의 자리와 맞바꾼다. 끝이거나 없는 id면 그대로.
+ * 전체 목록에서는 보이는 이웃 카드의 자리로 끼워 넣는다. 끝이거나 없는 id면 그대로.
  */
 fun List<Card>.movedInView(id: String, delta: Int, category: CardCategory?): List<Card> {
     val view = filteredBy(category)
