@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kr.deulimi.app.data.SettingsRepo
 import kr.deulimi.app.ui.CaptionsScreen
+import kr.deulimi.app.ui.CardsScreen
 import kr.deulimi.app.ui.HomeScreen
 import kr.deulimi.app.ui.OnboardingScreen
 
@@ -63,8 +64,9 @@ fun AppNav(settings: SettingsRepo, openOnboarding: Boolean = false, focusKey: St
         composable(Routes.CAPTIONS) {
             CaptionsScreen(settings, onNeedPermission = { nav.navigate(Routes.onboardingFor(it)) })
         }
+        composable(Routes.CARDS) { CardsScreen(settings) }
         // 아래 화면은 이후 작업에서 교체된다.
-        for (r in listOf(Routes.CARDS, Routes.VIBRATION, Routes.SAMSUNG)) {
+        for (r in listOf(Routes.VIBRATION, Routes.SAMSUNG)) {
             composable(r) { Placeholder() }
         }
     }
