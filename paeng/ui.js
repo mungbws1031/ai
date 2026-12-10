@@ -136,7 +136,14 @@
     jung: '짧은 검은 머리, 안경, 조끼', song: '웨이브 머리, 수줍은 미소',
     han: '긴 머리, 안경, 차분한 미소', noh: '곱슬머리, 눈웃음'
   };
+  // 로판 웹툰 스타일 허리 위 포즈 그림(GPT로 생성, img/v2/<id>.webp). 핵심 5명과 주인공 2명.
+  // 표정 그림이 로판 스타일로 다시 오기 전까지는 기존 반실사 표정(img/npc/expr)을 섞지 않는다.
+  const V2 = { kim: 1, park: 1, lee: 1, choi: 1, yoon: 1 };
+  const V2_EXPR = {};
   function portrait(n) {
+    if (V2[n.id]) {
+      return '<img class="pt pi v2" src="img/v2/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" style="background:' + lanOf(n) + '" loading="lazy" decoding="async">';
+    }
     if (LOOK[n.id]) {
       return '<img class="pt pi" src="img/npc/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" style="background:' + lanOf(n) + '" loading="lazy" decoding="async">';
     }
@@ -175,12 +182,12 @@
     av = S.normAvatar(av);
     const lan = RANK_LAN[mood.rank || 0] || RANK_LAN[0];
     return '<img class="pt pi me' + (cls ? ' ' + cls : '') + (mood.ending === 'ceo' ? ' gold' : '') + (isTired(mood) ? ' tired' : '') + '" data-me data-hero="' + av.hero
-      + '" src="img/hero/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, mood, name)) + '" style="background:' + lan + '" decoding="async">';
+      + '" src="img/v2/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, mood, name)) + '" style="background:' + lan + '" decoding="async">';
   }
   // 대화 장면의 큰 내 초상(말하는 사람이 나일 때)
   function bigHero(st, cls) {
     const m = moodOf(st), av = S.normAvatar(st.avatar);
-    return '<img class="vn-pt hero' + cls + (isTired(m) ? ' tired' : '') + '" data-me data-hero="' + av.hero + '" src="img/hero/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, m, st.name)) + '" decoding="async">';
+    return '<img class="vn-pt hero' + cls + (isTired(m) ? ' tired' : '') + '" data-me data-hero="' + av.hero + '" src="img/v2/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, m, st.name)) + '" decoding="async">';
   }
   // 내 사원증: 사진·부서·이름·직급 (+ 도장)
   function myBadge(av, mood, name, opts) {
@@ -222,7 +229,7 @@
       + '<fieldset class="heroes"><legend>나는 어떤 신입인가요?</legend><div class="hero-row">';
     Object.keys(HEROES).forEach(function (k) {
       h += '<label class="hero-card"><input type="radio" name="av-hero" value="' + k + '"' + (ui.avatar.hero === k ? ' checked' : '') + ' data-fk="av-hero-' + k + '">'
-        + '<img src="img/hero/' + k + '.webp" alt="" decoding="async"><b>' + HEROES[k][0] + '</b><span>' + HEROES[k][1] + '</span></label>';
+        + '<img src="img/v2/' + k + '.webp" alt="" decoding="async"><b>' + HEROES[k][0] + '</b><span>' + HEROES[k][1] + '</span></label>';
     });
     h += '</div></fieldset>'
       + '<fieldset><legend>일하는 스타일은요?</legend><div class="traits">';
@@ -403,6 +410,10 @@
   const EXPR_WORD = { angry: '화난 표정', flustered: '당황한 표정' };
   function bigPortrait(n, cls) {
     const m = /mood-(\w+)/.exec(cls || ''), ex = m && EXPR[n.id] && EXPR_OF[m[1]];
+    if (V2[n.id]) {
+      const ex2 = m && V2_EXPR[n.id + '-' + (m[1] === 'sad' ? 'flustered' : m[1])] && (m[1] === 'sad' ? 'flustered' : m[1]);
+      return '<img class="vn-pt v2' + (ex2 ? ' expr' : '') + cls + '" src="img/v2/' + n.id + (ex2 ? '-' + ex2 : '') + '.webp" alt="' + esc(n.name + ' 초상: ' + (ex2 ? EXPR_WORD[ex2] || ex2 : LOOK[n.id])) + '" decoding="async">';
+    }
     if (ex) return '<img class="vn-pt expr' + cls + '" src="img/npc/expr/' + n.id + '-' + ex + '.webp" alt="' + esc(n.name + ' 초상: ' + EXPR_WORD[ex]) + '" decoding="async">';
     if (LOOK[n.id]) return '<img class="vn-pt' + cls + '" src="img/npc/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" decoding="async">';
     return '<svg class="vn-pt svgp' + cls + '" viewBox="0 0 104 121" role="img" aria-label="' + esc(n.name + ' 초상') + '">' + (n.svg || genPortrait(n)) + '</svg>';
