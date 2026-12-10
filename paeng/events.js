@@ -1,7 +1,8 @@
 /*
  * events.js — 사건 카드 데이터 (UMD: window.PaengEvents / require)
  * 카드: {id, rank:0..4|'any', who?, text, choices:[{label, fx, later?:{weeks,fx,text}, history?, tag?, betray?}], once?}
- *  · 덱: 사원 9 · 대리 9 · 과장 4 · 팀장 3 · 임원 3(shadow 포함) · 공용(any) 11 + 특수 expose·betray
+ *  · 덱: 사원 9 · 대리 9 · 과장 5 · 팀장 4 · 임원 3(shadow 포함) · 공용(any) 12 + 특수 expose·betray
+ *    (설태하 본부장 카드 3장: r2_duke_three_sec · r3_duke_or_yoon · any_duke_night)
  *    (운동 카드 4장: any_gym · any_futsal · r2_hiking · any_marathon)
  *  · 0번 선택지는 늘 "참는다/묵묵히 일한다" 계열(일벌레 전략이 고르는 쪽)이고 tag가 없다.
  *  · tag: 'flatter'(아부) · 'steal'(가로채기) · 'betray'(배신·윗선에 흘리기) · 'lie'(거짓말·험담) → 엔진이 뒷말 +15
@@ -15,7 +16,8 @@
  * 대화 장면(화면 전용 데이터 — 엔진 sim.js는 읽지 않는다):
  *  · lines: [{who, text, mood?}] 선택지 앞에 한 줄씩 보여 주는 대사. 없으면 text에서 만든다(sceneLines).
  *  · choices[i].reply: [{who, text, mood?}] 고른 뒤 그 사람의 반응 1~2줄.
- *  · who: npc id | 'me'(나) | 'narr'(지문). mood: 'angry'|'happy'|'sad'(초상화 표정 연출).
+ *  · who: npc id | 'me'(나) | 'narr'(지문). mood: 'angry'|'happy'|'sad'(초상화 표정 연출: 화남·기쁨·당황 그림).
+ *    'me' 줄의 mood는 내 주인공(m1/f1) 표정 그림으로 나온다.
  *  · betray 카드의 대사는 {who}(배신자 이름)와 {who}이(가)·은(는)·을(를)을 화면이 바꿔 쓴다.
  */
 (function (root) {
@@ -26,7 +28,7 @@
       lines: [
         { who: 'narr', text: '월요일 주간 회의. 화면에 내 기획서가 떴다. 작성자 칸엔 김팀장 이름.' },
         { who: 'kim', text: '이번 건은 제가 예전부터 구상해 온 건데요, 실무 친구들이 잘 받쳐 줬습니다.' },
-        { who: 'me', text: '(실무 친구들… 그게 나다.)' },
+        { who: 'me', text: '(실무 친구들… 그게 나다.)', mood: 'angry' },
         { who: 'kim', text: '그거, 내가 예전에 얘기했던 거잖아. 그치?' },
       ],
       choices: [
@@ -56,7 +58,7 @@
         { who: 'narr', text: '퇴근 10분 전. 가방 지퍼를 반쯤 열었을 때, 김팀장이 다가온다.' },
         { who: 'kim', text: '내일 아침까지만. 별거 아니야.' },
         { who: 'narr', text: '별거 아닌 자료가 87장이다.' },
-        { who: 'me', text: '(저녁 약속, 또 취소인가.)' },
+        { who: 'me', text: '(저녁 약속, 또 취소인가.)', mood: 'sad' },
       ],
       choices: [
         { label: '묵묵히 야근한다',
@@ -244,7 +246,7 @@
         { who: 'narr', text: '월요일 아침, 우리 팀에 신입이 왔다. 사원증 끈이 아직 빳빳하다.' },
         { who: 'song', text: '선배, 오늘 점심 뭐 드세요?' },
         { who: 'song', text: '그리고… 제 사수 해 주실 수 있어요? 팀장님이 선배한테 물어보래요.' },
-        { who: 'me', text: '(내가 사수라니. 나도 아직 사수가 필요한데.)' },
+        { who: 'me', text: '(내가 사수라니. 나도 아직 사수가 필요한데.)', mood: 'sad' },
       ],
       choices: [
         { label: '"내가 좀 바빠서…" 일만 한다',
@@ -268,7 +270,7 @@
         { who: 'narr', text: '프로젝트가 엎어졌다. 회의실 공기가 무겁다.' },
         { who: 'kim', text: '이건 실무에서 디테일을 못 챙긴 거지.' },
         { who: 'kim', text: '나는 분명히 방향을 줬어. 그거, 내가 예전에 얘기했던 거잖아.' },
-        { who: 'me', text: '(그 방향은 "알아서 잘"이었다.)' },
+        { who: 'me', text: '(그 방향은 "알아서 잘"이었다.)', mood: 'angry' },
       ],
       choices: [
         { label: '고개 숙이고 듣는다',
@@ -325,7 +327,7 @@
       lines: [
         { who: 'narr', text: '마감 전날 밤 11시. 공유 폴더를 연다. 박대리 파트가 통째로 비어 있다.' },
         { who: 'park', text: '(메신저) 미안 ㅠㅠ 나 지금 거래처 접대 끝나서… 내일 아침에 하면 안 될까~?' },
-        { who: 'me', text: '(마감은 내일 아침 9시다.)' },
+        { who: 'me', text: '(마감은 내일 아침 9시다.)', mood: 'sad' },
       ],
       choices: [
         { label: '내 몫만 끝내고 퇴근한다',
@@ -398,7 +400,7 @@
       lines: [
         { who: 'narr', text: '법인카드 정산 마감일. 영수증 한 장이 아무리 찾아도 없다.' },
         { who: 'oh', text: '영수증 없으면 처리 못 해 드려요.' },
-        { who: 'me', text: '분명히 받았는데… 지갑에도, 가방에도…' },
+        { who: 'me', text: '분명히 받았는데… 지갑에도, 가방에도…', mood: 'sad' },
         { who: 'oh', text: '규정은 규정이라서요. 죄송해요.' },
       ],
       choices: [
@@ -440,7 +442,7 @@
       lines: [
         { who: 'narr', text: '옆자리 한대리가 모니터 너머로 고개를 내민다.' },
         { who: 'han', text: '그 건은 제가 먼저 잡았던 건데요.' },
-        { who: 'me', text: '거래처에서 저한테 먼저 연락이 왔는데요.' },
+        { who: 'me', text: '거래처에서 저한테 먼저 연락이 왔는데요.', mood: 'angry' },
         { who: 'han', text: '연락은 거기서 왔어도, 미팅은 제가 먼저 했어요. 기록도 있고요.' },
       ],
       choices: [
@@ -463,13 +465,13 @@
           later: { weeks: 2, fx: { gossip: 4, like: { kim: -3 } }, text: '"남의 거래처 채 갔다며?" 소문이 김팀장 귀까지 갔다.' } },
       ] },
 
-    // ================= 과장 (3) =================
+    // ================= 과장 (5) =================
     { id: 'r2_ally_credit', rank: 2, who: 'noh',
       text: '노사원이 밤새 만든 분석. 윤상무 보고에 내 이름만 넣으면 딱인데.',
       lines: [
         { who: 'narr', text: '새벽 2시에 저장된 파일. 노사원이 밤새 만든 분석이다.' },
         { who: 'noh', text: '숫자는 거짓말을 안 하잖아요. 이번 건 진짜 깔끔하게 나왔어요.' },
-        { who: 'me', text: '(윤상무 보고에 내 이름만 넣으면, 딱인데.)' },
+        { who: 'me', text: '(윤상무 보고에 내 이름만 넣으면, 딱인데.)', mood: 'happy' },
       ],
       choices: [
         { label: '노사원 이름을 넣어 올린다',
@@ -492,7 +494,7 @@
       lines: [
         { who: 'narr', text: '상무실. 20장짜리 보고서가 손에서 무겁다.' },
         { who: 'yoon', text: '결론부터.' },
-        { who: 'me', text: '(결론은 19페이지에 있다.)' },
+        { who: 'me', text: '(결론은 19페이지에 있다.)', mood: 'sad' },
       ],
       choices: [
         { label: '준비한 대로 1장부터 넘긴다',
@@ -556,7 +558,38 @@
           later: { weeks: 3, fx: { vis: 0.04, like: { park: -4 } }, text: '이과장이 그날 이후 상무 라인이라고 떠들고 다닌다. 내 이름도 같이.' } },
       ] },
 
-    // ================= 팀장 (3) =================
+    // ================= 팀장 (4) =================
+    { id: 'r2_duke_three_sec', rank: 2, who: 'duke',
+      text: '설태하 본부장이 내 보고서를 3초 보고 덮었다. "다음."',
+      lines: [
+        { who: 'narr', text: '북부사업본부 회의실. 모피 깃 코트가 의자 등받이에 걸려 있다.' },
+        { who: 'narr', text: '본부장이 내 보고서를 넘긴다. 한 장, 두 장. 3초 만에 덮었다.' },
+        { who: 'duke', text: '다음.' },
+        { who: 'me', text: '(석 달 걸린 보고서다. 3초.)', mood: 'sad' },
+      ],
+      choices: [
+        { label: '하던 대로, 말없이 다음 장표를 꺼낸다',
+          reply: [{ who: 'duke', text: '…그건 5초 볼 만하네.' }],
+          fx: { hp: -3, perf: 3, like: { duke: 3 } } },
+        { label: '"어디가 틀렸는지만 말씀해 주십시오"',
+          reply: [
+            { who: 'duke', text: '3페이지. 2분기 합계. 틀렸어.' },
+            { who: 'me', text: '(3초 동안 그걸 봤다고?)', mood: 'sad' },
+          ],
+          fx: { hp: -2, perf: 5, vis: 0.03, like: { duke: 5 } },
+          later: { weeks: 3, fx: { vis: 0.05, like: { duke: 3 } }, text: '고친 보고서가 본부장 결재함을 3초 만에 통과했다. 이번엔 칭찬이었다.' } },
+        { label: '"김팀장님 지시대로 한 건데요"',
+          reply: [{ who: 'duke', text: '누가 시켰는지는 안 물었어.', mood: 'angry' }],
+          fx: { like: { duke: -6, kim: -3 } }, tag: 'lie',
+          later: { weeks: 2, fx: { gossip: 3, like: { kim: -5 } }, text: '"본부장 앞에서 내 이름을 팔았다며?" 김팀장 귀에도 들어갔다.' } },
+        { label: '덮인 보고서를 윤상무에게 들고 간다',
+          reply: [
+            { who: 'yoon', text: '설 본부장이 덮은 걸 나한테? …재미있군. 두고 가게.' },
+            { who: 'narr', text: '같은 보고서가 두 번째 책상에서는 끝까지 읽혔다.' },
+          ],
+          fx: { vis: 0.05, like: { yoon: 5, duke: -10 } }, tag: 'betray',
+          later: { weeks: 3, fx: { paengRisk: 5, like: { duke: -5 } }, text: '설 본부장이 결재 라인을 확인했다. 아무 말도 안 했다. 그게 더 무서웠다.' } },
+      ] },
     { id: 'r3_cut_list', rank: 3, who: 'shin',
       text: '구조조정안을 짜라는 지시. 설계는 내가, 칼은 내 이름으로. 신차장: "회사는 버티는 사람이 이겨."',
       lines: [
@@ -606,7 +639,7 @@
         { who: 'narr', text: '인사 발령. 박대리가 옆 팀 팀장이 됐다. 동기가 동급이 됐다.' },
         { who: 'park', text: '우리 동기끼리 잘해 보자~ 이제 팀장끼리네?' },
         { who: 'park', text: '아, 한대리님! 요즘 고생 많죠? 언제 커피 한잔해요~' },
-        { who: 'me', text: '(내 팀원에게 웃는다. 저 웃음, 예전에 많이 봤다.)' },
+        { who: 'me', text: '(내 팀원에게 웃는다. 저 웃음, 예전에 많이 봤다.)', mood: 'angry' },
       ],
       choices: [
         { label: '내 팀 일에만 집중한다',
@@ -626,6 +659,35 @@
           ],
           fx: { like: { yoon: 3, park: -12 } }, tag: 'betray',
           later: { weeks: 2, fx: { gossip: 5, like: { lee: -3 } }, text: '"동기를 판다더라." 소문은 박대리보다 빨랐다.' } },
+      ] },
+
+    { id: 'r3_duke_or_yoon', rank: 3, who: 'duke',
+      text: '인사 개편 발표 전날. 윤상무와 설태하 본부장이 같은 날 나를 불렀다.',
+      lines: [
+        { who: 'narr', text: '인사 개편 발표 전날. 같은 날, 두 방에서 호출이 왔다.' },
+        { who: 'yoon', text: '결론부터. 자네, 이번엔 어느 줄인가?' },
+        { who: 'duke', text: '윤상무 줄은 길어. 내 줄은 짧고. 대신 빨라.' },
+        { who: 'me', text: '(줄이 길면 늦고, 짧으면 끊긴다.)', mood: 'sad' },
+      ],
+      choices: [
+        { label: '하던 대로, 어느 줄에도 서지 않는다',
+          reply: [{ who: 'duke', text: '안 서겠다. …그것도 선택이지. 숫자로 보여.' }],
+          fx: { hp: -2, like: { yoon: -2, duke: -2 } }, history: 'hwanghui' },
+        { label: '윤상무 라인에 남는다',
+          reply: [
+            { who: 'yoon', text: '좋아. 같이 올라가는 거지.', mood: 'happy' },
+            { who: 'narr', text: '복도 끝에서 설 본부장이 장갑을 고쳐 꼈다. 한 짝만.' },
+          ],
+          fx: { like: { yoon: 8, duke: -8 } },
+          later: { weeks: 4, fx: { paengRisk: 4 }, text: '윤상무 라인은 굵었다. 그만큼 무거웠다.' } },
+        { label: '설 본부장 쪽으로 간다',
+          reply: [{ who: 'duke', text: '내일부터 내 숫자가 네 숫자야. 틀리면 둘 다 끝.', mood: 'happy' }],
+          fx: { vis: 0.05, like: { duke: 10, yoon: -10 } },
+          later: { weeks: 3, fx: { perf: 6, like: { lee: -3 } }, text: '북부사업본부 숫자가 내 보고서에 찍혔다. 이과장은 바람 방향을 다시 쟀다.' } },
+        { label: '양쪽 모두에게 "네"라고 한다',
+          reply: [{ who: 'duke', text: '나한테도 네? 윤상무도 방금 같은 대답을 들었다던데.', mood: 'angry' }],
+          fx: { like: { yoon: 4, duke: 4 } }, tag: 'lie',
+          later: { weeks: 2, fx: { paengRisk: 6, like: { yoon: -8, duke: -8 } }, text: '상무실과 본부장실 사이 복도는 생각보다 짧았다.' } },
       ] },
 
     // ================= 임원 (3) =================
@@ -692,7 +754,7 @@
           fx: { hp: -2, like: { yoon: 5, kim: 2, lee: 2 } } },
       ] },
 
-    // ================= 공용 (11) =================
+    // ================= 공용 (12) =================
     // ---- 운동 ----
     { id: 'any_gym', rank: 'any', who: 'park',
       text: '새벽 6시 헬스장. 박대리가 거울 앞에서 셀카를 찍고 있다. 눈이 마주쳤다.',
@@ -764,7 +826,7 @@
       lines: [
         { who: 'narr', text: '탕비실. 커피머신이 원두를 가는 소리 사이로 속삭임이 섞인다.' },
         { who: 'narr', text: '"이번에 누가 날아간대…"' },
-        { who: 'me', text: '(누가? 설마…)' },
+        { who: 'me', text: '(누가? 설마…)', mood: 'sad' },
       ],
       choices: [
         { label: '조용히 커피만 탄다',
@@ -811,7 +873,7 @@
       lines: [
         { who: 'narr', text: '건강검진 결과지가 왔다. 봉투가 묘하게 두껍다.' },
         { who: 'narr', text: '\'스트레스 지수: 매우 높음\'' },
-        { who: 'me', text: '(매우 높음. 이것도 성과라면 성과다.)' },
+        { who: 'me', text: '(매우 높음. 이것도 성과라면 성과다.)', mood: 'happy' },
       ],
       choices: [
         { label: '결과지를 서랍에 넣는다',
@@ -918,7 +980,7 @@
       lines: [
         { who: 'narr', text: '토요일 아침 9시. 휴대폰 화면에 \'김팀장\'이 뜬다.' },
         { who: 'kim', text: '(문자) 잠깐 통화 가능?' },
-        { who: 'me', text: '(잠깐. 지난번 그 잠깐은 세 시간이었다.)' },
+        { who: 'me', text: '(잠깐. 지난번 그 잠깐은 세 시간이었다.)', mood: 'sad' },
       ],
       choices: [
         { label: '받는다',
@@ -931,6 +993,37 @@
           reply: [{ who: 'kim', text: '산? 좋지! 공기 좋은 데서 하는 통화가 제일 잘 들리더라. 그럼 5분만…' }],
           fx: { hp: 1 }, tag: 'lie',
           later: { weeks: 2, fx: { like: { kim: -4 } }, text: '그날 SNS에 올린 소파 사진에 김팀장이 \'좋아요\'를 눌렀다.' } },
+      ] },
+
+    { id: 'any_duke_night', rank: 'any', who: 'duke',
+      text: '밤 11시 사무실. 불 켜진 자리는 둘. 내 자리, 그리고 설태하 본부장.',
+      lines: [
+        { who: 'narr', text: '밤 11시. 불 켜진 자리는 둘. 내 자리, 그리고 본부장실.' },
+        { who: 'narr', text: '가죽 장갑 낀 한 손이 탕비실 커피 머신 버튼을 누른다.' },
+        { who: 'duke', text: '아직 있었나.' },
+        { who: 'me', text: '(퇴근을 놓친 건지, 퇴근이 날 놓친 건지.)', mood: 'sad' },
+      ],
+      choices: [
+        { label: '하던 대로, 고개 숙이고 마저 일한다',
+          reply: [{ who: 'duke', text: '…나갈 때 불은 끄고.' }],
+          fx: { hp: -4, perf: 5, like: { duke: 2 } } },
+        { label: '커피 한 잔 같이 하자고 한다',
+          reply: [
+            { who: 'duke', text: '커피는 혼자 마셔. …오늘만.', mood: 'happy' },
+            { who: 'narr', text: '3분 동안 아무 말도 없었다. 그게 대화였다.' },
+          ],
+          fx: { hp: -2, like: { duke: 6 } } },
+        { label: '"본부장님은 집에 안 가세요?"',
+          reply: [
+            { who: 'duke', text: '집에도 일은 없어.', mood: 'sad' },
+            { who: 'me', text: '(방금 그건 농담인가, 고백인가.)', mood: 'sad' },
+          ],
+          fx: { hp: -3, like: { duke: 3 } },
+          later: { weeks: 4, fx: { like: { duke: 4 } }, text: '다음 날 아침, 내 책상에 커피가 한 잔 있었다. 메모는 없었다.' } },
+        { label: '본부장 야근 목격담을 단톡방에 푼다',
+          reply: [{ who: 'narr', text: '"북부대공 야근 목격담" 단톡방이 밤새 뜨거웠다.' }],
+          fx: { like: { choi: 3, duke: -8 } }, tag: 'lie',
+          later: { weeks: 2, fx: { paengRisk: 3, like: { duke: -6 } }, text: '"누가 퍼뜨렸지." 본부장은 묻지 않았다. 이미 알고 있었다.' } },
       ] },
 
     // ================= 특수 =================
@@ -953,7 +1046,7 @@
       lines: [
         { who: 'narr', text: '월요일 아침. {who}의 책상이 이상하게 깨끗하다.' },
         { who: 'narr', text: '{who}이(가) 등을 돌렸다. 우리 팀 성과를 들고 박대리 쪽에 줄을 대려 한다.' },
-        { who: 'me', text: '(내 사람이라고 믿었던 사람이다.)' },
+        { who: 'me', text: '(내 사람이라고 믿었던 사람이다.)', mood: 'angry' },
       ],
       choices: [
         // 공을 내주고 조용히 정리: 성과를 잃지만 박대리 세력은 안 커진다
@@ -963,7 +1056,7 @@
         // 공은 지키고 공개적으로 선을 긋는다: 성과·가시성은 지키지만 그 사람은 박대리 편이 된다
         { label: '내 공은 지키고, 박대리에게 가라고 한다',
           reply: [
-            { who: 'me', text: '가요, 박대리한테. 내 공은 두고.' },
+            { who: 'me', text: '가요, 박대리한테. 내 공은 두고.', mood: 'angry' },
             { who: 'narr', text: '{who}이(가) 박대리 자리로 걸어갔다. 박대리가 손을 흔든다.' },
           ],
           fx: { hp: -4, vis: 0.06 }, betray: 'rival' },

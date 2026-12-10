@@ -95,7 +95,7 @@
   function peersOf(s) { const b = bossOf(s); return PEER_POOL.filter(function (id) { return id !== b; }); }
   function peerAvg(s) { const p = peersOf(s); return p.reduce(function (t, id) { return t + s.npcs[id].like; }, 0) / p.length; }
   function lanOf(n) { return n.lan || DEPT_COLOR[n.dept] || '#8fa3b8'; }
-  function roleOf(n) { return '<span>' + esc(RANKS[n.rank]) + '</span><span class="dp">' + esc(n.dept) + '</span>'; }
+  function roleOf(n) { return '<span>' + esc(n.title || RANKS[n.rank]) + '</span><span class="dp">' + esc(n.dept) + '</span>' + (n.nick ? '<span class="dp">"' + esc(n.nick) + '"</span>' : ''); }
 
   // ---------- 초상화 ----------
   // 핵심 5명: npcs.js의 svg. 일반 직원: id로 정하는 단순한 얼굴(같은 그림체).
@@ -136,12 +136,28 @@
     park: '넘긴 검은 머리, 큰 미소', seo: '올림머리, 밝은 미소', oh: '긴 생머리, 잔잔한 미소',
     jang: '갈색 웨이브 머리, 능청스러운 미소', choi: '앞머리 단발, 동그란 안경, 크게 웃음',
     jung: '짧은 검은 머리, 안경, 조끼', song: '웨이브 머리, 수줍은 미소',
-    han: '긴 머리, 안경, 차분한 미소', noh: '곱슬머리, 눈웃음'
+    han: '긴 머리, 안경, 차분한 미소', noh: '곱슬머리, 눈웃음',
+    duke: '검은 머리, 은회색 눈, 검은 정장에 모피 깃 롱코트, 한 손에만 가죽 장갑'
   };
-  // 로판 웹툰 스타일 허리 위 포즈 그림(GPT로 생성, img/v2/<id>.webp). 핵심 5명과 주인공 2명.
-  // 표정 그림이 로판 스타일로 다시 오기 전까지는 기존 반실사 표정(img/npc/expr)을 섞지 않는다.
-  const V2 = { kim: 1, park: 1, lee: 1, choi: 1, yoon: 1 };
-  const V2_EXPR = {};
+  // 로판 웹툰 스타일 허리 위 포즈 그림(GPT로 생성, img/v2/<id>.webp). 핵심 5명 + 설태하 본부장(duke) + 주인공 2명(m1·f1).
+  // 표정 그림: img/v2/<id>-angry|flustered|happy.webp — V2_EXPR에 있는 사람은 대사 기분에 맞는 진짜 표정 그림을 쓰고,
+  // 없는 사람(일반 직원)은 기본 그림 + CSS 필터 연출(index.html .vn-pt.mood-*)을 쓴다.
+  const V2 = { kim: 1, park: 1, lee: 1, choi: 1, yoon: 1, duke: 1 };
+  const V2_EXPR = { kim: 1, park: 1, lee: 1, choi: 1, yoon: 1, duke: 1, m1: 1, f1: 1 };
+  // 대사 기분(events.js mood) → 표정 그림 이름. sad는 '당황' 그림으로.
+  const EXPR_OF = { angry: 'angry', sad: 'flustered', happy: 'happy' };
+  const EXPR_WORD = { angry: '화난 표정', flustered: '당황한 표정', happy: '기쁜 표정' };
+  // 대체 문구는 그림의 포즈대로(윤상무: 팔짱·셔츠 깃·박수 — 처음 계획과 다른 포즈지만 그대로 쓴다). 없으면 EXPR_WORD
+  const EXPR_ALT = {
+    'yoon-angry': '팔짱을 끼고 화난 표정', 'yoon-flustered': '셔츠 깃을 움켜쥔 당황한 표정', 'yoon-happy': '박수 치며 활짝 웃는 얼굴',
+    'duke-angry': '턱을 들고 차갑게 내려다보는 화난 표정', 'duke-flustered': '장갑 낀 손으로 입을 가리고 얼굴을 붉힌 당황한 표정',
+    'duke-happy': '머리를 쓸어 넘기며 입꼬리만 올린 미소',
+    'm1-angry': '주먹을 쥐고 굳은 화난 표정', 'm1-flustered': '서류 더미를 쏟을 듯 당황한 표정', 'm1-happy': '주먹을 치켜들고 활짝 웃는 얼굴',
+    'f1-angry': '사원증 끈을 움켜쥐고 입술을 깨문 표정', 'f1-flustered': '서류 더미를 안고 당황한 표정', 'f1-happy': '두 손을 모으고 활짝 웃는 얼굴',
+  };
+  // id와 기분('angry'|'sad'|'happy')으로 표정 그림 이름. 표정 그림이 없으면 ''.
+  function exprOf(id, mood) { return V2_EXPR[id] && EXPR_OF[mood] || ''; }
+  function exprAlt(id, ex) { return EXPR_ALT[id + '-' + ex] || EXPR_WORD[ex]; }
   function portrait(n) {
     if (V2[n.id]) {
       return '<img class="pt pi v2" src="img/v2/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" style="--lan:' + lanOf(n) + '" loading="lazy" decoding="async">';
@@ -160,6 +176,7 @@
     if (id === 'yoon') return '윗선 · 인사권자';
     if (id === 'lee') return '줄 잘 서는 선배';
     if (id === 'choi') return '인사팀 동기 · 정보통';
+    if (id === 'duke') return '본부장 · 북부대공';
     return RANKS[n.rank];
   }
 
@@ -187,9 +204,12 @@
       + '" src="img/v2/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, mood, name)) + '" style="--lan:' + lan + '" decoding="async">';
   }
   // 대화 장면의 큰 내 초상(말하는 사람이 나일 때)
-  function bigHero(st, cls) {
-    const m = moodOf(st), av = S.normAvatar(st.avatar);
-    return '<img class="vn-pt hero' + cls + (isTired(m) ? ' tired' : '') + '" data-me data-hero="' + av.hero + '" src="img/v2/' + av.hero + '.webp" alt="' + esc(avatarLabel(av, m, st.name)) + '" decoding="async">';
+  // feel: 대사 기분('angry'|'sad'|'happy'|'') → 주인공 표정 그림(img/v2/m1-happy.webp 등)
+  function bigHero(st, cls, feel) {
+    const m = moodOf(st), av = S.normAvatar(st.avatar), ex = exprOf(av.hero, feel);
+    const alt = ex ? (st.name || '나') + ' 초상: ' + HEROES[av.hero][0] + ', ' + exprAlt(av.hero, ex) : avatarLabel(av, m, st.name);
+    return '<img class="vn-pt hero' + (ex ? ' expr' : '') + cls + (isTired(m) ? ' tired' : '') + '" data-me data-hero="' + av.hero + '"' + (ex ? ' data-expr="' + ex + '"' : '')
+      + ' src="img/v2/' + av.hero + (ex ? '-' + ex : '') + '.webp" alt="' + esc(alt) + '" decoding="async">';
   }
   // 인사철·결말 시트의 큰 그림: 노을 배경 + 내 초상 + 인장 + 이름표
   function heroArt(st, seal) {
@@ -414,17 +434,23 @@
     const d = sc.likes && sc.likes[line.who];
     return !d ? '' : d >= 5 ? 'happy' : d <= -8 ? 'angry' : d < 0 ? 'sad' : '';
   }
-  // 표정 그림(사용자가 ChatGPT로 만든 것, img/npc/expr/<id>-<표정>.webp): 대사 기분 angry → 화남, sad → 당황
-  const EXPR = { kim: 1, park: 1, lee: 1, choi: 1, yoon: 1 };
-  const EXPR_OF = { angry: 'angry', sad: 'flustered' };
-  const EXPR_WORD = { angry: '화난 표정', flustered: '당황한 표정' };
+  // 내 대사의 기분: 데이터의 mood가 먼저. 없으면 반응(reply) 단계에서만 고른 선택의 결과로 가늠한다
+  // (호감 합 +6 이상이면 기쁨, 호감 합 −8 이하이거나 체력 −5 이하면 당황). 그 밖엔 기본 그림.
+  function moodOfMe(line, sc, card) {
+    if (!line || line.who !== 'me') return '';
+    if (line.mood) return line.mood;
+    const ch = sc.step === 'reply' && card && card.choices[ui.choice];
+    if (!ch) return '';
+    const fx = ch.fx || {}, likes = Object.keys(fx.like || {}).reduce(function (t, id) { return t + fx.like[id]; }, 0);
+    return likes >= 6 ? 'happy' : likes <= -8 || (fx.hp || 0) <= -5 ? 'sad' : '';
+  }
+  // 큰 초상: 표정 그림이 있는 사람은 그 그림(필터 연출 없음, .expr), 없는 사람은 기본 그림 + mood-* 필터 연출
   function bigPortrait(n, cls) {
-    const m = /mood-(\w+)/.exec(cls || ''), ex = m && EXPR[n.id] && EXPR_OF[m[1]];
+    const m = /mood-(\w+)/.exec(cls || ''), ex = m ? exprOf(n.id, m[1]) : '';
     if (V2[n.id]) {
-      const ex2 = m && V2_EXPR[n.id + '-' + (m[1] === 'sad' ? 'flustered' : m[1])] && (m[1] === 'sad' ? 'flustered' : m[1]);
-      return '<img class="vn-pt v2' + (ex2 ? ' expr' : '') + cls + '" src="img/v2/' + n.id + (ex2 ? '-' + ex2 : '') + '.webp" alt="' + esc(n.name + ' 초상: ' + (ex2 ? EXPR_WORD[ex2] || ex2 : LOOK[n.id])) + '" decoding="async">';
+      return '<img class="vn-pt v2' + (ex ? ' expr' : '') + cls + '"' + (ex ? ' data-expr="' + ex + '"' : '') + ' src="img/v2/' + n.id + (ex ? '-' + ex : '') + '.webp" alt="'
+        + esc(n.name + ' 초상: ' + (ex ? exprAlt(n.id, ex) : LOOK[n.id])) + '" decoding="async">';
     }
-    if (ex) return '<img class="vn-pt expr' + cls + '" src="img/npc/expr/' + n.id + '-' + ex + '.webp" alt="' + esc(n.name + ' 초상: ' + EXPR_WORD[ex]) + '" decoding="async">';
     if (LOOK[n.id]) return '<img class="vn-pt' + cls + '" src="img/npc/' + n.id + '.webp" alt="' + esc(n.name + ' 초상: ' + LOOK[n.id]) + '" decoding="async">';
     return '<svg class="vn-pt svgp' + cls + '" viewBox="0 0 104 121" role="img" aria-label="' + esc(n.name + ' 초상') + '">' + (n.svg || genPortrait(n)) + '</svg>';
   }
@@ -446,13 +472,14 @@
     const speakerNpc = cur && BY[cur.who] ? cur.who : null;
     const meTalk = cur && cur.who === 'me';
     const mood = speakerNpc === npc ? moodOfLine(cur, sc) : '';
+    const meMood = meTalk ? moodOfMe(cur, sc, c) : '';
     let h = '<div class="scene">' + kicker([RANKS[st.rank], seasonLabel(st), '이번 주 사건']) + '<h1 class="sr" tabindex="-1">이번 주 사건</h1>'
       + '<p class="logline">' + esc(firstLine(cardText(c, st))) + '</p>';
     // 무대: 사무실 배경 + 말하는 사람 초상(없으면 지문 장면)
-    h += '<div class="stage' + (sc.step === 'line' && sc.i === 0 && !sc.typed ? ' enter' : '') + (npc || meTalk ? '' : ' empty') + (meTalk ? ' me-talk' : '') + (mood ? ' mood-' + mood : '') + '"' + (meTalk ? ' style="--lan:' + (RANK_LAN[st.rank] || RANK_LAN[0]) + '"' : npc ? ' style="--lan:' + lanOf(BY[npc]) + '"' : '') + '>'
+    h += '<div class="stage' + (sc.step === 'line' && sc.i === 0 && !sc.typed ? ' enter' : '') + (npc || meTalk ? '' : ' empty') + (meTalk ? ' me-talk' : '') + (mood || meMood ? ' mood-' + (mood || meMood) : '') + '"' + (meTalk ? ' style="--lan:' + (RANK_LAN[st.rank] || RANK_LAN[0]) + '"' : npc ? ' style="--lan:' + lanOf(BY[npc]) + '"' : '') + '>'
       + '<i class="win" aria-hidden="true"></i><i class="desk" aria-hidden="true"></i>';
     if (npc) h += bigPortrait(BY[npc], (mood ? ' mood-' + mood : '') + (meTalk ? ' behind' : '') + (cur && cur.who === 'narr' ? ' still' : ''));
-    if (meTalk) h += bigHero(st, '');
+    if (meTalk) h += bigHero(st, meMood ? ' mood-' + meMood : '', meMood);
     if (!npc && !meTalk) h += '<p class="stage-cap">' + (c.id === 'expose' ? '단톡방' : '사내 공기') + '</p>';
     if (c.id === 'betray') h += '<span class="stamp mini" aria-hidden="true">배신</span>';
     h += likeFloats(sc, npc) + '</div>';
