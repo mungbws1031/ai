@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kr.deulimi.app.data.SettingsRepo
+import kr.deulimi.app.ui.CaptionsScreen
 import kr.deulimi.app.ui.HomeScreen
 import kr.deulimi.app.ui.OnboardingScreen
 
@@ -30,7 +31,7 @@ object Routes {
 }
 
 @Composable
-fun AppNav(settings: SettingsRepo) {
+fun AppNav(settings: SettingsRepo, openOnboarding: Boolean = false) {
     // null = 아직 읽는 중. 첫 실행이면 onboarding에서 시작한다.
     val doneFlow = remember(settings) { settings.onboardingDone.map<Boolean, Boolean?> { it } }
     val done by doneFlow.collectAsState(initial = null)
@@ -38,7 +39,7 @@ fun AppNav(settings: SettingsRepo) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
 
-    NavHost(nav, startDestination = if (ready) Routes.HOME else Routes.ONBOARDING) {
+    NavHost(nav, startDestination = if (ready && !openOnboarding) Routes.HOME else Routes.ONBOARDING) {
         composable(Routes.HOME) { HomeScreen(onNavigate = { nav.navigate(it) }) }
         composable(Routes.ONBOARDING) {
             OnboardingScreen(onDone = {
@@ -48,8 +49,11 @@ fun AppNav(settings: SettingsRepo) {
                 }
             })
         }
+        composable(Routes.CAPTIONS) {
+            CaptionsScreen(settings, onNeedPermission = { nav.navigate(Routes.ONBOARDING) })
+        }
         // 아래 화면은 이후 작업에서 교체된다.
-        for (r in listOf(Routes.CAPTIONS, Routes.CARDS, Routes.VIBRATION, Routes.SAMSUNG)) {
+        for (r in listOf(Routes.CARDS, Routes.VIBRATION, Routes.SAMSUNG)) {
             composable(r) { Placeholder() }
         }
     }
