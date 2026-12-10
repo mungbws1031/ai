@@ -1,10 +1,16 @@
 /* 챙겨줘 트립 — 화면 · 저장 · 알림 */
 (function () {
-  const { COUNTRIES, COURSES, AIRPORTS } = window.TRIP_DATA;
+  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, HOTELS, HOTEL_QUERY } = window.TRIP_DATA;
   const E = window.TripEngine;
   const $ = (s) => document.querySelector(s);
   const app = $('#app');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const won = (n) => n >= 1e8 ? `${(n / 1e8).toFixed(1)}억원` : `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원`;
+  const wonRange = ([a, b]) => `${won(a)}~${won(b)}`;
+  const rankBadge = (id) => RANK[id] ? `<span class="rank${RANK[id][0] <= 3 ? ' top' : ''}">추천 ${RANK[id][0]}위</span>` : '';
+  const flights = (from, to, a, b) => `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${from} to ${to} on ${a} through ${b}`)}&hl=ko&curr=KRW`;
+  const hotelLink = (n, c) => `https://www.google.com/travel/hotels?q=${encodeURIComponent(`${n} ${c}`)}&hl=ko&curr=KRW`;
+  const cheapest = (id) => (HOTELS[id] || []).reduce((m, h) => Math.min(m, h.krw), Infinity);
   const uid = () => Math.random().toString(36).slice(2, 9);
   const maps = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
   const dir = (a, b) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a)}&destination=${encodeURIComponent(b)}&travelmode=transit`;
@@ -126,7 +132,14 @@
     let body = '';
     if (W.step === 1) {
       const regions = [...new Set(Object.values(COUNTRIES).map((k) => k.region))];
+      const ranked = COURSES.filter((c) => RANK[c.id]).sort((a, b) => RANK[a.id][0] - RANK[b.id][0]);
       body = `<h2 class="q">어느 나라로 가요?</h2>
+        <details class="top10" open><summary>아이 동반 추천 TOP 10 <small>겨울방학 · 인천 출발 기준</small></summary>
+          <ol class="rank-list">${ranked.map((c) => `<li><button class="rank-row" data-act="pick-ranked" data-id="${c.id}">
+            <span class="rk">${RANK[c.id][0]}</span>
+            <span class="rk-main"><strong>${esc(c.name)}</strong><small>${esc(COUNTRIES[c.c].name)} · ${c.nights}박 · ${esc(RANK[c.id][1])}</small></span>
+            ${FARE[c.id] ? `<span class="rk-price">항공 ${FARE[c.id][0]}만~</span>` : ''}</button></li>`).join('')}</ol>
+          <p class="note">순위는 비행시간·렌터카 필요 여부·계절·치안·아이 즐길 거리로 매겼어요. 시기가 바뀌면 순위도 달라져요.</p></details>
         ${regions.map((r) => `<h3 class="region">${esc(r)}</h3><div class="chips">${Object.entries(COUNTRIES).filter(([, k]) => k.region === r).map(([id, k]) => {
           const n = COURSES.filter((c) => c.c === id).length;
           return `<button class="chip${W.c === id ? ' on' : ''}" data-act="pick-country" data-id="${id}">${esc(k.name)}<small>코스 ${n}</small></button>`;
@@ -134,8 +147,9 @@
     }
     if (W.step === 2) {
       body = `<h2 class="q">${esc(COUNTRIES[W.c].name)} — 어떤 코스로 갈까요?</h2>
-        <ul class="courses">${COURSES.filter((c) => c.c === W.c).map((c) => `<li><button class="course${W.courseId === c.id ? ' on' : ''}" data-act="pick-course" data-id="${c.id}">
-          <strong>${esc(c.name)}</strong><span class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</span>
+        <ul class="courses">${COURSES.filter((c) => c.c === W.c).sort((a, b) => (RANK[a.id] ? RANK[a.id][0] : 99) - (RANK[b.id] ? RANK[b.id][0] : 99)).map((c) => `<li><button class="course${W.courseId === c.id ? ' on' : ''}" data-act="pick-course" data-id="${c.id}">
+          <strong>${rankBadge(c.id)}${esc(c.name)}</strong>
+          ${FARE[c.id] ? `<span class="c-price">항공 1인 왕복 약 ${FARE[c.id][0]}~${FARE[c.id][1]}만원${isFinite(cheapest(c.id)) ? ` · 인기 숙소 1박 ${won(cheapest(c.id))}부터` : ''}</span>` : ''}<span class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</span>
           <span class="c-days">${c.days.map((d) => esc(d.t)).join(' → ')}</span>
           <span class="c-tip">${esc(c.tip)}</span></button></li>`).join('')}</ul>`;
     }
@@ -166,6 +180,7 @@
           <li><b>${E.itinerary(trip).length}일</b> 일정, 장소 ${E.itinerary(trip).reduce((n, d) => n + d.s.length, 0)}곳</li>
           <li><b>${tk.length}개</b> 할 일 — 출발일에서 거꾸로 날짜를 잡았어요</li>
           <li><b>${E.packing(trip).reduce((n, g) => n + g.items.length, 0)}개</b> 준비물${cr.infant ? ' (아기 용품 포함)' : cr.child ? ' (아이 용품 포함)' : ''}</li>
+          <li><b>${wonRange(E.cost(trip).total)}</b> 예상 경비 (항공+숙소만 · 식비·입장료 제외)</li>
           ${late.length ? `<li class="warn"><b>${late.length}개</b>는 이미 날짜가 지났어요. 맨 위에 "지금 처리할 것"으로 모아 드릴게요.</li>` : ''}
         </ul>`;
     }
@@ -242,7 +257,20 @@
     const f = trip.filters || { k: cr.kids, v: cr.veg, nh: cr.nospicy };
     const wx = trip.weather || {};
     const foodOk = (tags) => (!f.k || tags.includes('k')) && (!f.v || tags.includes('v')) && (!f.nh || !tags.includes('h'));
-    return `<div class="filter" role="group" aria-label="맛집 필터">
+    const co = E.cost(trip), hs = HOTELS[trip.courseId] || [], back = E.addDays(trip.start, trip.nights);
+    const money = `<section class="money"><h2>예상 경비 <small>항공+숙소 · ${trip.members.length}명 · ${trip.nights}박</small></h2>
+        <p class="m-total">${wonRange(co.total)}</p>
+        <dl><dt>항공권</dt><dd>${co.air[1] ? `${wonRange(co.air)} <small>(왕복 1인 ${FARE[trip.courseId].join('~')}만원 기준${trip.members.some((m) => m.type === 'infant') ? ' · 아기는 약 10%' : ''})</small>` : '정보 없음'}</dd>
+          <dt>숙소</dt><dd>${co.hotel ? `${won(co.hotel)} <small>(1박 ${won(co.night)} × ${trip.nights}박${co.rooms > 1 ? ` × ${co.rooms}실` : ''})</small>` : '정보 없음'}</dd></dl>
+        <a class="btn small" href="${flights(trip.from, c.air, trip.start, back)}" target="_blank" rel="noopener">이 날짜 항공권 실시간 가격 보기</a>
+        <p class="note">항공권은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p></section>
+      ${hs.length ? `<section class="hotels"><h2>인기 숙소 <small>${esc(c.base)} 근처</small></h2>
+        <ul>${hs.map((h) => `<li class="hotel">
+          <div class="h-main"><a class="h-name" href="${maps(h.n)}" target="_blank" rel="noopener">${esc(h.n)}</a>
+            <span class="h-meta">${'★'.repeat(h.star)} · 평점 ${h.score} · 리뷰 ${h.reviews.toLocaleString('ko-KR')}개</span></div>
+          <div class="h-price"><b>${won(h.krw)}</b><small>1박부터</small><a href="${hotelLink(h.n, c.base)}" target="_blank" rel="noopener">가격 비교</a></div></li>`).join('')}</ul>
+        <p class="note">trivago에서 ${esc(HOTEL_QUERY.who)}, ${esc(E.label(HOTEL_QUERY.date))} 1박으로 조회한 최저가예요 (${esc(HOTEL_QUERY.checked)} 기준). 날짜·인원에 따라 달라지니 예약 전 "가격 비교"로 확인하세요.</p></section>` : ''}`;
+    return money + `<div class="filter" role="group" aria-label="맛집 필터">
         <span>맛집</span>
         ${[['k', '아이 동반'], ['v', '채식'], ['nh', '안 매운 것']].map(([key, n]) => `<label class="tag"><input type="checkbox" data-act="filter" data-trip="${trip.id}" data-key="${key}" ${f[key] ? 'checked' : ''}><span>${n}</span></label>`).join('')}
       </div>
@@ -340,6 +368,7 @@
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
     const a = b.dataset.act;
     if (a === 'pick-country') { W.c = b.dataset.id; W.courseId = ''; W.step = 2; render(); }
+    if (a === 'pick-ranked') { W.c = E.course(b.dataset.id).c; W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); window.scrollTo(0, 0); }
     if (a === 'pick-course') { W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); }
     if (a === 'nights') { W.nights = Math.min(14, Math.max(1, W.nights + Number(b.dataset.d))); render(); }
     if (a === 'w-back') { W.step--; render(); }

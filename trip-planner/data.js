@@ -445,6 +445,41 @@ window.TRIP_DATA = (function () {
       ] }
   ];
 
+
+  /* 아이 동반 · 겨울방학(인천 출발) 기준 추천 순위 — 직접 매긴 큐레이션 */
+  const RANK = {
+    'jp-tokyo': [1, '테마파크·박물관 많고 대중교통·치안 최상'],
+    'jp-kansai': [2, '유니버설 + 나라 사슴공원 + 먹거리, 예약 부담 적음'],
+    'jp-fukuoka': [3, '비행 1시간대, 공항이 도심과 가까워 첫 해외여행에 좋음'],
+    'tw-taipei': [4, '겨울에도 따뜻하고 야시장·동물원이 재밌음'],
+    'sg-singapore': [5, '치안·위생 최고, 비 와도 실내 갈 곳이 많음'],
+    'hk-hkmo': [6, '겨울 건기라 날씨 좋고 디즈니까지 한 번에'],
+    'vn-danang': [7, '가성비 리조트 + 바나힐, 1월 이후가 더 좋음'],
+    'jp-hokkaido': [8, '겨울에만 가능한 눈놀이 — 방한 준비 필수'],
+    'cn-shanghai': [9, '가깝고 디즈니가 있음, 무비자 유지 여부 확인'],
+    'ph-cebu': [10, '12~5월 건기, 리조트에서 쉬는 여행']
+  };
+
+  /* 왕복 항공권 1인 대략 범위 (만원, 인천 출발 이코노미·비수기 기준 직접 정한 참고값)
+   * 실제 가격은 시기·항공사마다 크게 달라서 화면에 실시간 검색 링크를 함께 보여준다. */
+  const FARE = {
+    'jp-kansai': [20, 40], 'jp-tokyo': [25, 45], 'jp-fukuoka': [15, 35], 'jp-okinawa': [25, 45], 'jp-hokkaido': [35, 60],
+    'cn-shanghai': [25, 45], 'cn-beijing': [25, 45], 'hk-hkmo': [30, 50], 'tw-taipei': [25, 45],
+    'vn-danang': [30, 55], 'vn-nhatrang': [35, 60], 'th-bangkok': [40, 65], 'th-phuket': [50, 80],
+    'ph-cebu': [35, 60], 'my-kk': [40, 65], 'sg-singapore': [50, 80]
+  };
+
+  /* 인기 숙소 — trivago 검색 결과 (평점 8.5+ · 리뷰 많은 순 · 4~5성)
+   * 가격은 아래 조건으로 조회한 1박 최저가(원). 날짜·인원이 바뀌면 달라진다. */
+  const HOTEL_QUERY = { date: '2027-01-20', checked: '2026-12-10', who: '어른 2 · 아이 1 · 객실 1' };
+  const HOTELS = {
+    'jp-tokyo': [
+      { n: '더 로얄 파크 호텔 도쿄 시오도메', star: 4, score: 8.8, reviews: 22629, krw: 447608 },
+      { n: '호텔 빌라 퐁텐 도쿄-시오도메', star: 4, score: 8.5, reviews: 14941, krw: 256438 },
+      { n: '파크 호텔 도쿄', star: 4, score: 9.0, reviews: 13040, krw: 483960 }
+    ]
+  };
+
   const AIRPORTS = [
     ['ICN', '인천'], ['GMP', '김포'], ['PUS', '김해(부산)'], ['CJU', '제주'], ['TAE', '대구'], ['CJJ', '청주'], ['MWX', '무안']
   ];
@@ -457,5 +492,5 @@ window.TRIP_DATA = (function () {
     r: { name: '덥고 비 잦음', items: ['우비·접이식 우산', '아쿠아슈즈·샌들', '여벌 신발', '선크림 (아이용)', '방수 가방'] }
   };
 
-  return { COUNTRIES, COURSES, AIRPORTS, CLIMATE };
+  return { COUNTRIES, COURSES, AIRPORTS, CLIMATE, RANK, FARE, HOTELS, HOTEL_QUERY };
 })();

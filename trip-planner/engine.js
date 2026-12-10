@@ -3,7 +3,7 @@
  * 출력: 일정(days), D-day 할 일(tasks), 준비물(packing)
  */
 window.TripEngine = (function () {
-  const { COUNTRIES, COURSES, CLIMATE } = window.TRIP_DATA;
+  const { COUNTRIES, COURSES, CLIMATE, FARE, HOTELS } = window.TRIP_DATA;
 
   /* ── 날짜 (현지 자정 기준, 'YYYY-MM-DD') ── */
   const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -141,5 +141,20 @@ window.TripEngine = (function () {
   /* 문 앞 체크 — 출발 당일 */
   const DOOR = ['가족 여권', '지갑·카드', '휴대폰', '충전기·보조배터리', '약'];
 
-  return { course, crew, itinerary, tasks, packing, DOOR, parse, fmt, addDays, today, diff, label };
+
+  /* ── 예상 경비 (항공 + 숙소만, 대략) ──
+   * 항공: 아기(0~1세)는 성인 요금의 약 10%, 나머지는 1인 요금으로 계산.
+   * 숙소: 인기 숙소 중 가장 싼 1박 가격 × 박 수 × 객실 수(4명당 1실). */
+  function cost(trip) {
+    const fare = FARE[trip.courseId], hs = HOTELS[trip.courseId] || [];
+    const ms = trip.members || [];
+    const seats = ms.reduce((n, m) => n + (m.type === 'infant' ? 0.1 : 1), 0) || 1;
+    const rooms = Math.max(1, Math.ceil(ms.length / 4));
+    const night = hs.length ? Math.min(...hs.map((h) => h.krw)) : 0;
+    const hotel = night * trip.nights * rooms;
+    const air = fare ? [fare[0] * 10000 * seats, fare[1] * 10000 * seats] : [0, 0];
+    return { air, hotel, night, rooms, total: [air[0] + hotel, air[1] + hotel] };
+  }
+
+  return { cost, course, crew, itinerary, tasks, packing, DOOR, parse, fmt, addDays, today, diff, label };
 })();

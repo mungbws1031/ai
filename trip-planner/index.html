@@ -154,6 +154,38 @@ details.t-sec .tasks { margin-top: 8px; }
 .c-meta { font-size: .8125rem; color: var(--muted); }
 .c-days { font-size: .875rem; }
 .c-tip { font-size: .8125rem; color: var(--muted); border-left: 3px solid var(--sign); padding-left: 8px; }
+.c-price { font-family: var(--mono); font-size: .8125rem; font-weight: 600; }
+.rank { display: inline-block; font-family: var(--mono); font-size: .75rem; font-weight: 700; border: 1.5px solid var(--ink); border-radius: 99px; padding: 1px 8px; margin-right: 6px; vertical-align: 2px; }
+.rank.top { background: var(--sign); border-color: var(--sign); color: #15233F; }
+.top10 { border: 1.5px solid var(--line); border-radius: var(--radius-l); background: var(--paper); padding: 12px 14px; margin: 0 0 18px; }
+.top10 summary { font-weight: 700; cursor: pointer; }
+.top10 summary small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.rank-list { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 2px; }
+.rank-row { appearance: none; width: 100%; display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; padding: 10px 2px; cursor: pointer; }
+.rank-list li:first-child .rank-row { border-top: 0; }
+.rank-row:hover strong { text-decoration: underline; }
+.rk { font-family: var(--mono); font-weight: 700; font-size: 1.125rem; text-align: center; border-radius: var(--radius-s); background: var(--ink); color: var(--board-text); padding: 3px 0; }
+.rk-main { display: grid; min-width: 0; }
+.rk-main small { color: var(--muted); font-size: .8125rem; }
+.rk-price { font-family: var(--mono); font-size: .75rem; color: var(--muted); white-space: nowrap; }
+.money, .hotels { background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--radius-l); padding: 14px 16px; margin-bottom: 14px; }
+.money h2, .hotels h2 { font-size: 1rem; margin: 0 0 6px; }
+.money h2 small, .hotels h2 small { font-weight: 400; color: var(--muted); font-size: .8125rem; margin-left: 4px; }
+.m-total { font-family: var(--mono); font-size: 1.5rem; font-weight: 700; margin: 0 0 8px; }
+.money dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: .9375rem; }
+.money dt { color: var(--muted); }
+.money dd { margin: 0; font-family: var(--mono); }
+.money dd small { font-family: var(--sans); color: var(--muted); }
+.hotels ul { list-style: none; margin: 0; padding: 0; }
+.hotel { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.hotel:first-child { border-top: 0; }
+.h-main { display: grid; gap: 2px; min-width: 0; }
+.h-name { font-weight: 600; color: var(--ink); }
+.h-meta { font-size: .8125rem; color: var(--muted); }
+.h-price { display: grid; justify-items: end; align-content: start; text-align: right; }
+.h-price b { font-family: var(--mono); }
+.h-price small { font-size: .75rem; color: var(--muted); }
+.h-price a { font-size: .8125rem; }
 .wiz-foot { position: fixed; left: 0; right: 0; bottom: 0; background: var(--sky); border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; gap: 12px; max-width: 560px; margin: 0 auto; }
 .wiz-foot .btn.primary { flex: 1; }
 .summary { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
