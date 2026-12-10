@@ -109,11 +109,22 @@ object CallAlertController {
             main.postDelayed({ doStartService(app, gen, canRetry = false) }, RETRY_MS)
             return
         }
-        // 서비스가 거절됐다: 알림은 직접 띄우고, 전화가 끝나는 것은 프로세스 안에서 직접 지켜본다.
+        fallBackWithoutService(app)
+    }
+
+    /** 서비스가 거절됐다: 알림은 직접 띄우고, 전화가 끝나는 것은 프로세스 안에서 직접 지켜본다. */
+    private fun fallBackWithoutService(app: Context) {
+        serviceStarted = false
         foregroundNotification?.let {
             runCatching { app.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, it) }
         }
         watchCallState(app)
+    }
+
+    /** 서비스가 떴지만 startForeground가 예외로 실패했다. 아직 울리는 중이면 거절 경로로 넘어간다. */
+    fun onServiceRefused(context: Context) {
+        val app = context.applicationContext
+        runOnMain { if (active) fallBackWithoutService(app) }
     }
 
     /** 수신기가 늦거나 막혀도 전화가 끝나면(IDLE/OFFHOOK) 알림을 끈다. */
@@ -159,7 +170,11 @@ object CallAlertController {
         runCatching { overlay?.hide() }
         runCatching { (torch ?: Torch(app)).stop(restoreOff = wasActive) }
         runCatching { app.getSystemService(VibratorManager::class.java).defaultVibrator.cancel() }
-        runCatching { app.stopService(Intent(app, CallAlertService::class.java)) }
+        // 포그라운드가 된 서비스만 멈춘다. 시작 요청만 하고 아직 onStartCommand 전이면 여기서 멈추면 앱이 꺼진다
+        // ("did not then call startForeground"). 그 경우 서비스가 곧 isActive=false를 보고 스스로 멈춘다.
+        if (CallAlertService.inForeground) {
+            runCatching { app.stopService(Intent(app, CallAlertService::class.java)) }
+        }
         runCatching { app.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID) }
     }
 
