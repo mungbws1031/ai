@@ -2773,6 +2773,8 @@ function overWarn(text,sec,overSec){
   return {lv,kind:r.kind,msg:lv?r.w[lv-1]:""};
 }
 async function cookWake(on){
+  const KA=nativePlugin("KeepAwake"); // 앱: 휴대폰 기능으로 화면 켜 두기(웹 Wake Lock 은 앱 화면에서 잘 안 됨)
+  if(KA){ try{ await (on?KA.keepAwake():KA.allowSleep()); }catch(e){} return; }
   try{
     if(on&&"wakeLock" in navigator&&!(_cook&&_cook.lock)){ const l=await navigator.wakeLock.request("screen"); if(_cook) _cook.lock=l; else l.release(); }
     if(!on&&_cook&&_cook.lock){ _cook.lock.release(); _cook.lock=null; }

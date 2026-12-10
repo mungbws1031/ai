@@ -144,4 +144,27 @@ test("냉장고 알림도 휴대폰 알림으로", () => withNative(async page =
   assert.deepStrictEqual(page.__dialogs, []);
 }));
 
+
+/* ── Task 2: 화면 꺼짐 방지 ── */
+const wake = page => calls(page, "KeepAwake");
+test("요리 모드에서 화면을 켜 둔다, 나가면 풀어 준다", () => withNative(async page => {
+  await openCook(page, DISH); await tick(page);
+  assert.ok((await wake(page)).some(c => c.fn === "keepAwake"));
+  await page.click('#dishSheet [data-ck="exit"]'); await tick(page);
+  const w = await wake(page);
+  assert.strictEqual(w[w.length - 1].fn, "allowSleep");
+}));
+
+test("화면이 다시 켜지면 다시 요청", () => withNative(async page => {
+  await openCook(page, DISH); await tick(page);
+  const n = (await wake(page)).filter(c => c.fn === "keepAwake").length;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await tick(page);
+  assert.strictEqual((await wake(page)).filter(c => c.fn === "keepAwake").length, n + 1);
+}));
+
+test("KeepAwake 없음: 요리 모드 진입·종료 오류 없음", () => withNative(async page => {
+  await openCook(page, DISH);
+  await page.click('#dishSheet [data-ck="exit"]');
+}, { plugins: ["LocalNotifications"] }));
+
 module.exports = { withNative, openCook, toStep, calls };
