@@ -98,7 +98,8 @@
         <h2>어디로, 누구랑 가요?</h2>
         <p>나라와 코스, 함께 갈 가족만 고르면 준비물·일정·맛집·D-day 할 일을 한 번에 짜드려요. 할 일은 끝낼 때까지 계속 알려드려요.</p>
         <a class="btn primary wide" href="#/new">여행 만들기</a>
-      </section>`;
+      </section>
+      ${exploreBlock()}`;
     }
     return `<header class="top"><h1>챙겨줘 트립</h1><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></header>
       ${nt ? `<a class="board-link" href="#/trip/${nt.id}/tasks">${board(nt, true)}</a>` : ''}
@@ -113,7 +114,48 @@
         <ul class="trip-list">${S.trips.filter((t) => phase(t).kind !== 'after').sort((a, b) => a.start.localeCompare(b.start)).map((t) => tripLine(t)).join('')}</ul>
         ${past.length ? `<details class="past"><summary>다녀온 여행 ${past.length}개</summary><ul class="trip-list">${past.map((t) => tripLine(t)).join('')}</ul></details>` : ''}
         <a class="btn wide" href="#/new">새 여행 만들기</a>
-      </section>`;
+      </section>
+      ${exploreBlock()}`;
+  }
+
+  /* ── 나라별로 둘러보기 ── */
+  const FAM3 = [{ type: 'adult' }, { type: 'adult' }, { type: 'child' }];
+  const estOf = (c) => E.cost({ courseId: c.id, nights: c.nights, members: FAM3 }).total;
+  const countryIds = () => Object.keys(COUNTRIES).filter((id) => COURSES.some((c) => c.c === id));
+  function exploreBlock() {
+    const regions = [...new Set(countryIds().map((id) => COUNTRIES[id].region))];
+    return `<section class="explore"><h2>나라별로 둘러보기</h2>
+      <p class="note">여행을 만들기 전에 나라마다 코스·가격·숙소를 비교해 보세요.</p>
+      ${regions.map((r) => `<h3 class="region">${esc(r)}</h3><div class="x-grid">${countryIds().filter((id) => COUNTRIES[id].region === r).map((id) => {
+        const cs = COURSES.filter((c) => c.c === id), best = cs.filter((c) => RANK[c.id]).sort((a, b) => RANK[a.id][0] - RANK[b.id][0])[0];
+        const min = Math.min(...cs.map((c) => estOf(c)[0]));
+        return `<a class="x-card" href="#/explore/${id}"><strong>${esc(COUNTRIES[id].name)}</strong>
+          <span>코스 ${cs.length}개${best ? ` · 인기 ${RANK[best.id][0]}위` : ''}</span><span class="x-min">${won(min)}부터</span></a>`;
+      }).join('')}</div>`).join('')}</section>`;
+  }
+  function viewExplore(id) {
+    const ids = countryIds(); if (!COUNTRIES[id] || !ids.includes(id)) id = ids[0];
+    const k = COUNTRIES[id], cs = COURSES.filter((c) => c.c === id).sort((a, b) => (RANK[a.id] ? RANK[a.id][0] : 99) - (RANK[b.id] ? RANK[b.id][0] : 99));
+    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>나라별로 둘러보기</h1></header>
+      <nav class="x-tabs" aria-label="나라">${ids.map((x) => `<a href="#/explore/${x}" ${x === id ? 'aria-current="page"' : ''}>${esc(COUNTRIES[x].name)}</a>`).join('')}</nav>
+      <main class="x-body">
+        <section class="info"><h2>${esc(k.name)} 기본 정보</h2>
+          <dl><dt>비자</dt><dd>${esc(k.visa)}</dd><dt>돈</dt><dd>${esc(k.cur)}</dd><dt>전기</dt><dd>${esc(k.plug)}</dd></dl></section>
+        ${cs.map((c) => {
+          const hs = (HOTELS[c.id] || []).slice().sort((a, b) => b.reviews - a.reviews);
+          return `<article class="x-course">
+            <h2>${rankBadge(c.id)}${esc(c.name)}</h2>
+            <p class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</p>
+            <p class="x-price"><b>${wonRange(estOf(c))}</b><small>어른 2 + 아이 1 · 항공+숙소 예상</small></p>
+            ${RANK[c.id] ? `<p class="note">${esc(RANK[c.id][1])}</p>` : ''}
+            <ol class="x-days">${c.days.map((d, i) => `<li><b>${i + 1}일</b> ${esc(d.t)}</li>`).join('')}</ol>
+            <p class="c-tip">${esc(c.tip)}</p>
+            ${hs.length ? `<details class="x-hotels"><summary>인기 숙소 ${hs.length}곳 · 1박 ${won(Math.min(...hs.map((h) => h.krw)))}부터</summary><ul>${hs.map((h) => `<li><a href="${maps(h.n)}" target="_blank" rel="noopener">${esc(h.n)}</a> <small>${'★'.repeat(h.star)} · 평점 ${h.score} · ${won(h.krw)}</small></li>`).join('')}</ul></details>` : ''}
+            <button class="btn primary wide" data-act="start-course" data-id="${c.id}">이 코스로 여행 만들기</button>
+          </article>`;
+        }).join('')}
+        <p class="note">항공권은 비수기 대략 범위, 숙소는 trivago ${esc(HOTEL_QUERY.checked)} 조회 최저가예요. 식비·입장료는 빠져 있어요.</p>
+      </main>`;
   }
   function tripLine(t) {
     const c = E.course(t.courseId), ph = phase(t), tl = taskList(t), done = tl.filter((x) => x.done).length;
@@ -360,10 +402,12 @@
     if (h[0] === 'new') html = viewNew();
     else if (h[0] === 'trip') html = viewTrip(h[1], h[2] || 'tasks');
     else if (h[0] === 'settings') html = viewSettings();
+    else if (h[0] === 'explore') html = viewExplore(h[1]);
     else html = viewHome();
     app.innerHTML = html;
     flipOnce = false;
     if (h[0] === 'trip') maybeWeather(tripOf(h[1]));
+    if (h[0] === 'explore') { const cur = document.querySelector('.x-tabs [aria-current]'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   }
   window.addEventListener('hashchange', () => { flipOnce = true; render(); window.scrollTo(0, 0); });
 
@@ -379,6 +423,7 @@
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
     const a = b.dataset.act;
     if (a === 'pick-country') { W.c = b.dataset.id; W.courseId = ''; W.step = 2; render(); }
+    if (a === 'start-course') { const c = E.course(b.dataset.id); W = newW(); W.c = c.c; W.courseId = c.id; W.nights = c.nights; W.step = 3; location.hash = '#/new'; }
     if (a === 'rank-sort') { rankSort = b.dataset.v; render(); }
     if (a === 'pick-ranked') { W.c = E.course(b.dataset.id).c; W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); window.scrollTo(0, 0); }
     if (a === 'pick-course') { W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); }

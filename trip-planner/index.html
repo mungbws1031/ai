@@ -160,6 +160,28 @@ details.t-sec .tasks { margin-top: 8px; }
 .top10 { border: 1.5px solid var(--line); border-radius: var(--radius-l); background: var(--paper); padding: 12px 14px; margin: 0 0 18px; }
 .top10 summary { font-weight: 700; cursor: pointer; }
 .top10 summary small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.explore { margin-top: 28px; }
+.explore h2 { margin-bottom: 4px; }
+.x-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.x-card { display: grid; gap: 2px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: var(--radius-l); background: var(--paper); color: var(--ink); text-decoration: none; }
+.x-card:hover { border-color: var(--ink); }
+.x-card span { font-size: .8125rem; color: var(--muted); }
+.x-card .x-min { font-family: var(--mono); color: var(--ink); font-weight: 600; }
+.x-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 12px; scrollbar-width: none; }
+.x-tabs a { flex: none; padding: 8px 14px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); text-decoration: none; font-weight: 500; }
+.x-tabs a[aria-current] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.x-body { display: grid; gap: 14px; }
+.x-course { background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--radius-l); padding: 16px; display: grid; gap: 8px; }
+.x-course h2 { font-size: 1.125rem; margin: 0; }
+.x-course p { margin: 0; }
+.x-price { display: grid; }
+.x-price b { font-family: var(--mono); font-size: 1.25rem; }
+.x-price small { color: var(--muted); font-size: .75rem; }
+.x-days { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: .875rem; }
+.x-days b { font-family: var(--mono); color: var(--muted); font-weight: 600; margin-right: 6px; }
+.x-hotels summary { cursor: pointer; font-size: .875rem; font-weight: 600; }
+.x-hotels ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: .875rem; }
+.x-hotels small { color: var(--muted); }
 .seg-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--sky); border-radius: 99px; padding: 4px; margin: 12px 0 2px; }
 .seg-tabs button { appearance: none; border: 0; border-radius: 99px; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 8px 0; cursor: pointer; }
 .seg-tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
