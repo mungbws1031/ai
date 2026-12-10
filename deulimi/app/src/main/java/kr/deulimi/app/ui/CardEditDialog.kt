@@ -29,6 +29,7 @@ fun CardEditDialog(
     initialText: String,
     initialCategory: CardCategory,
     onSave: (String, CardCategory) -> Unit,
+    showCategory: Boolean = true,
     onDismiss: () -> Unit,
 ) {
     var text by remember { mutableStateOf(initialText) }
@@ -45,8 +46,8 @@ fun CardEditDialog(
                     label = { Text("카드에 쓸 말", fontSize = 18.sp) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("분류", fontSize = 20.sp)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showCategory) Text("분류", fontSize = 20.sp)
+                if (showCategory) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CardCategory.entries.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { c ->
@@ -54,7 +55,7 @@ fun CardEditDialog(
                                     selected = category == c,
                                     onClick = { category = c },
                                     label = { Text(c.label, fontSize = 20.sp, modifier = Modifier.padding(vertical = 10.dp)) },
-                                    modifier = Modifier.heightIn(min = 56.dp),
+                                    modifier = Modifier.heightIn(min = 64.dp),
                                 )
                             }
                         }

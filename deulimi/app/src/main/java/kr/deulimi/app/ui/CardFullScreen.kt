@@ -1,5 +1,6 @@
 package kr.deulimi.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ fun CardFullScreen(text: String, onClose: () -> Unit) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = old }
     }
+    BackHandler(onBack = onClose)
     var flipped by remember { mutableStateOf(false) }
 
     Box(

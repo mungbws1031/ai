@@ -63,6 +63,7 @@ fun CardsScreen(settings: SettingsRepo) {
     var shown by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<Card?>(null) }
     var editing by remember { mutableStateOf<Editing?>(null) }
+    var confirmDelete by remember { mutableStateOf<Card?>(null) }
 
     fun save(list: List<Card>) { scope.launch { settings.setCardsJson(CardCodec.encode(list)) } }
 
@@ -84,7 +85,7 @@ fun CardsScreen(settings: SettingsRepo) {
                     }
                     if (visible.isEmpty()) {
                         Text(
-                            "카드가 없어요. + 를 눌러 만들어 보세요",
+                            "카드가 없어요. 아래의 '+ 카드 추가'를 눌러 만들어 보세요",
                             fontSize = 22.sp, color = InkColor, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                         )
@@ -120,13 +121,27 @@ fun CardsScreen(settings: SettingsRepo) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MenuItem("수정") { editing = Editing.Edit(card); menuFor = null }
-                    MenuItem("삭제") { save(cards.removed(card.id)); menuFor = null }
+                    MenuItem("삭제") { confirmDelete = card; menuFor = null }
                     MenuItem("위로") { save(cards.movedInView(card.id, -1, tab)); menuFor = null }
                     MenuItem("아래로") { save(cards.movedInView(card.id, 1, tab)); menuFor = null }
                 }
             },
             confirmButton = {},
             dismissButton = { TextButton(onClick = { menuFor = null }, modifier = Modifier.heightIn(min = 64.dp)) { Text("닫기", fontSize = 22.sp) } },
+        )
+    }
+
+    confirmDelete?.let { card ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("이 카드를 지울까요?", fontSize = 24.sp) },
+            text = { Text(card.text, fontSize = 22.sp) },
+            confirmButton = {
+                TextButton(onClick = { save(cards.removed(card.id)); confirmDelete = null }, modifier = Modifier.heightIn(min = 64.dp)) { Text("지우기", fontSize = 22.sp) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }, modifier = Modifier.heightIn(min = 64.dp)) { Text("취소", fontSize = 22.sp) }
+            },
         )
     }
 
@@ -144,6 +159,7 @@ fun CardsScreen(settings: SettingsRepo) {
                 }
                 editing = null
             },
+            showCategory = e != Editing.Quick,
             onDismiss = { editing = null },
         )
     }
@@ -155,7 +171,7 @@ private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
         selected = selected,
         onClick = onClick,
         label = { Text(label, fontSize = 20.sp, modifier = Modifier.padding(vertical = 12.dp)) },
-        modifier = Modifier.heightIn(min = 56.dp),
+        modifier = Modifier.heightIn(min = 64.dp),
     )
 }
 
