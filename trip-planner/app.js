@@ -103,11 +103,37 @@
     </li>`;
   }
 
+  /* ── 소개 (첫 방문) ── */
+  const INTRO = [
+    ['🗺', '코스만 고르면 일정 완성', '나라·코스를 고르면 하루하루 갈 곳과 이동 방법, 점심·저녁 맛집까지 짜드려요. 지도에서 이동경로가 움직이며 보여요.'],
+    ['👨‍👩‍👧', '함께 가는 사람에 맞춰서', '아이·아기·부모님·친구, 남녀 인원만 넣으면 준비물과 할 일이 사람에 맞게 바뀌어요.'],
+    ['⏰', 'D-day 거꾸로 할 일 알림', '여권 확인, 항공·배편 예약, 환전까지 출발일에서 거꾸로 날짜를 잡고 끝낼 때까지 알려드려요.'],
+    ['🏆', '추천 순위·인기 숙소·예상 경비', '인기순·가격순 TOP 10, 코스별 인기 숙소와 항공(배)+숙소 예상 경비를 한눈에 비교해요.'],
+    ['⛴', '비행기 말고 배로도', '부산→후쿠오카·오사카, 인천→톈진처럼 배로 가는 길도 골라요.']
+  ];
+  function viewIntro() {
+    const again = !!S.settings.introSeen;
+    return `<main class="intro">
+      <div class="intro-hero">
+        <p class="intro-gate"><span>ICN</span> 탑승 안내</p>
+        <div class="board big flip" aria-hidden="true"><div class="flaps">${'출발!'.split('').map((ch, i) => `<span class="flap" style="--i:${i}">${ch}</span>`).join('')}</div></div>
+        <h1>챙겨줘 트립</h1>
+        <p class="intro-lead">아이랑, 부모님이랑, 친구랑 떠나는 여행.<br>일정·맛집·준비물·할 일을 한 번에 챙겨드려요.</p>
+      </div>
+      <ul class="intro-list">${INTRO.map(([ic, t, d]) => `<li><span class="i-ic" aria-hidden="true">${ic}</span><div><strong>${t}</strong><p>${d}</p></div></li>`).join('')}</ul>
+      <p class="note intro-note">가입 없이 바로 써요. 입력한 내용은 이 기기에만 저장돼요.</p>
+      <div class="intro-cta">
+        <button class="btn primary wide" data-act="intro-start" data-to="new">${again ? '여행 만들기' : '시작하기'}</button>
+        <button class="btn ghost wide" data-act="intro-start" data-to="explore">먼저 나라별로 둘러보기</button>
+        ${again ? '<a class="btn ghost wide" href="#/">첫 화면으로</a>' : ''}
+      </div></main>`;
+  }
+
   /* ── 홈 ── */
   function viewHome() {
     const nt = nextTrip(), due = dueTasks(), past = S.trips.filter((t) => phase(t).kind === 'after');
     if (!S.trips.length) {
-      return `<header class="top"><h1>챙겨줘 트립</h1><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></header>
+      return `<header class="top"><h1>챙겨줘 트립</h1><span class="top-links"><a class="icon-link" href="#/intro" aria-label="앱 소개">ⓘ</a><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></span></header>
       <section class="empty">
         <div class="board big demo" aria-hidden="true"><div class="flaps">${'D-60'.split('').map((c, i) => `<span class="flap" style="--i:${i}">${c}</span>`).join('')}</div></div>
         <h2>어디로, 누구랑 가요?</h2>
@@ -116,7 +142,7 @@
       </section>
       ${exploreBlock()}`;
     }
-    return `<header class="top"><h1>챙겨줘 트립</h1><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></header>
+    return `<header class="top"><h1>챙겨줘 트립</h1><span class="top-links"><a class="icon-link" href="#/intro" aria-label="앱 소개">ⓘ</a><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></span></header>
       ${nt ? `<a class="board-link" href="#/trip/${nt.id}/tasks">${board(nt, true)}</a>` : ''}
       <section class="today">
         <h2>오늘 할 일 <span class="count">${due.length}</span></h2>
@@ -506,6 +532,7 @@
     else if (h[0] === 'trip') html = viewTrip(h[1], h[2] || 'tasks');
     else if (h[0] === 'settings') html = viewSettings();
     else if (h[0] === 'explore') html = viewExplore(h[1]);
+    else if (h[0] === 'intro' || (!S.settings.introSeen && !S.trips.length && !h[0])) html = viewIntro();
     else html = viewHome();
     app.innerHTML = html;
     flipOnce = false;
@@ -574,6 +601,7 @@
       trip.members = trip.members.filter((m) => m.id !== b.dataset.id); save(); render(); toast('빼고 할 일·준비물을 다시 짰어요.');
     }
     if (a === 'fam-remove') { S.family = S.family.filter((m) => m.id !== b.dataset.id); save(); render(); }
+    if (a === 'intro-start') { S.settings.introSeen = true; save(); location.hash = b.dataset.to === 'explore' ? '#/explore/' : '#/new'; }
     if (a === 'reset') { if (confirm('모든 여행과 가족 정보가 지워져요. 지울까요?')) { S = { trips: [], family: [], settings: { intensity: 'normal' } }; save(); location.hash = '#/'; render(); } }
   });
 
