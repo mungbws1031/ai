@@ -1,0 +1,16 @@
+# 전자혀 레시피 서버 (Cloudflare Worker). 비밀 키는 여기에 쓰지 않는다 —
+# ANTHROPIC_API_KEY, YOUTUBE_API_KEY 는 Cloudflare 대시보드의 "비밀"로만 넣는다.
+name = "jeonjahyeo-recipe"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+MODEL = "claude-haiku-5-5"
+DEVICE_DAILY = "10"
+GLOBAL_DAILY = "300"
+
+# 하루 사용 횟수만 세는 저장소. id 는 앱 주인이 Cloudflare 에서 만든 KV 의 ID(비밀 아님).
+[[kv_namespaces]]
+binding = "QUOTA"
+id = "{{KV_ID}}"
