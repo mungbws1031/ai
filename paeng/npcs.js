@@ -12,7 +12,7 @@
  */
 (function (root) {
   const NPCS = [
-    { id: 'kim', name: '김팀장', dept: '영업기획팀', age: 45, faction: 'A',
+    { id: 'kim', name: '김팀장', dept: '영업기획팀', age: 39, faction: 'A',
       rank: 3, stats: { work: 45, talk: 60, net: 70, ambition: 80 },
       quote: '그거, 내가 예전에 얘기했던 거잖아.',
       memo: { 성격: '위에는 순한 양, 아래로는 공 가로채기 장인',
@@ -80,7 +80,7 @@
         <ellipse cx="52" cy="79" rx="5" ry="3.5" fill="#1f2733"/>
         <rect x="74" y="88" width="16" height="22" rx="3" fill="#fff" stroke="#1f2733" stroke-width="2"/>
         <rect x="74" y="94" width="16" height="6" fill="#a05195"/>` },
-    { id: 'yoon', name: '윤상무', dept: '사업본부', age: 54, faction: 'B',
+    { id: 'yoon', name: '윤상무', dept: '사업본부', age: 43, faction: 'B',
       rank: 4, stats: { work: 80, talk: 60, net: 85, ambition: 85 },
       quote: '결론부터.',
       memo: { 성격: '숫자로 말하고, 첫인상으로 사람을 판단함',
