@@ -1,0 +1,24 @@
+// 하루 사용 횟수 세기. 날짜는 한국 시간(UTC+9) 기준, KV 키는 이틀 뒤 저절로 지워진다.
+// KV는 원자적이지 않아 같은 순간에 몰리면 한도를 몇 번 넘길 수 있다.
+// 괜찮다 — Anthropic 콘솔의 월 지출 상한이 마지막 안전판이다.
+const TTL = 172800;
+
+export function kstDay(nowMs) {
+  return new Date(nowMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+export async function takeQuota(kv, deviceId, nowMs, limits) {
+  const day = kstDay(nowMs);
+  const dKey = `d:${day}:${deviceId}`;
+  const gKey = `g:${day}`;
+  const [d, g] = await Promise.all([kv.get(dKey), kv.get(gKey)]);
+  const dn = parseInt(d, 10) || 0;
+  const gn = parseInt(g, 10) || 0;
+  if (dn >= limits.device) return "device_limit";
+  if (gn >= limits.global) return "global_limit";
+  await Promise.all([
+    kv.put(dKey, String(dn + 1), { expirationTtl: TTL }),
+    kv.put(gKey, String(gn + 1), { expirationTtl: TTL }),
+  ]);
+  return "ok";
+}
