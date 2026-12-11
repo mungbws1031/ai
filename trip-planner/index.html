@@ -200,7 +200,7 @@ details.t-sec .tasks { margin-top: 8px; }
 .r-pin.meal { background: #FFC629; color: #15233F; font-size: 13px; }
 .seg-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--sky); border-radius: 99px; padding: 4px; margin: 12px 0 2px; }
 .seg-tabs button { appearance: none; border: 0; border-radius: 99px; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 8px 0; cursor: pointer; }
-.seg-tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.seg-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .rk-price b { color: var(--ink); }
 .rank-list { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 2px; }
 .rank-row { appearance: none; width: 100%; display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; padding: 10px 2px; cursor: pointer; }
@@ -531,10 +531,51 @@ legend { font-size: var(--fs-s); }
 .intro-lead { max-width: none; }
 .intro-cta { background: var(--sky); box-shadow: 0 -1px 0 var(--line); }
 @media (prefers-color-scheme: dark) { .board { box-shadow: 0 0 0 1px var(--line); } .intro-hero { box-shadow: 0 1px 0 var(--line); } }
+
+/* ── 접근성 보강 (WCAG 2.2 AA) ── */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* 포커스 링: 어떤 배경(흰색·노란 버튼·남색 보드)에서도 보이도록 남색 링 + 노란 후광 */
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--sign); border-radius: 6px; }
+.check input:focus-visible + .box, .tag input:focus-visible + span, .door-item input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--sign); }
+h1[tabindex="-1"]:focus { outline: none; box-shadow: none; }
+/* 입력칸 테두리 3:1 이상 */
+:root { --field-line: #848D9B; }
+@media (prefers-color-scheme: dark) { :root { --field-line: #74839E; } }
+.form input:not([type=checkbox]):not([type=radio]), .form select, .form textarea, .date-edit input, .owner select { border: 1px solid var(--field-line); box-shadow: none; }
+.form input:focus, .form select:focus, .form textarea:focus, .date-edit input:focus { border-color: var(--ink); }
+.stepper { box-shadow: 0 0 0 1px var(--field-line); }
+/* 다크 모드 순위 번호 대비 */
+.rk { background: var(--board); color: var(--sign); }
+/* 터치 타깃 44px */
+.home-btn { min-height: 44px; }
+summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
+.top10 summary small { margin-left: 0; }
+.btn.small { min-height: 44px; }
+.owner select { min-height: 44px; padding: 0 10px; }
+.stepper button { width: 44px; height: 44px; }
+.leg a, .h-price a, .more-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+.sp-name { display: inline-flex; align-items: center; min-height: 44px; }
+.headcount table { width: 100%; }
+.x-hotels li a { display: inline-flex; align-items: center; min-height: 44px; }
+.seg-tabs button, .rank-sort button { min-height: 44px; }
+/* 200% 확대(좁은 화면)에서도 가로 스크롤 없이 */
+@media (max-width: 359px) {
+  .intro-hero .flap, .board.big .flap { font-size: 2.2rem; }
+  .intro-hero h1 { font-size: 1.6rem; word-break: keep-all; }
+  .intro-gate, .intro-lead { overflow-wrap: anywhere; }
+  .headcount table, .headcount tbody, .headcount tr { display: block; }
+  .headcount thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .headcount tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .headcount tbody th { display: block; text-align: left; }
+  .headcount td { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
+  .form input, .form select, .form textarea, .tags { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .form, .form label, .member-form, .detail-add { min-width: 0; }
+  .headcount td::before { content: attr(data-l); color: var(--muted); font-weight: 600; }
+}
 </style>
 </head>
 <body>
-<div id="app" aria-live="polite"></div>
+<div id="app"></div>
 <noscript>자바스크립트를 켜야 쓸 수 있어요.</noscript>
 <script src="data.js"></script>
 <script src="engine.js"></script>

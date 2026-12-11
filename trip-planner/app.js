@@ -134,16 +134,16 @@
     const nt = nextTrip(), due = dueTasks(), past = S.trips.filter((t) => phase(t).kind === 'after');
     if (!S.trips.length) {
       return `<header class="top"><h1>챙겨줘 트립</h1><span class="top-links"><a class="icon-link" href="#/intro" aria-label="앱 소개">ⓘ</a><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></span></header>
-      <section class="empty">
+      <main class="home"><section class="empty">
         <div class="board big demo" aria-hidden="true"><div class="flaps">${'D-60'.split('').map((c, i) => `<span class="flap" style="--i:${i}">${c}</span>`).join('')}</div></div>
         <h2>어디로, 누구랑 가요?</h2>
         <p>나라와 코스, 함께 갈 가족만 고르면 준비물·일정·맛집·D-day 할 일을 한 번에 짜드려요. 할 일은 끝낼 때까지 계속 알려드려요.</p>
         <a class="btn primary wide" href="#/new">여행 만들기</a>
       </section>
-      ${exploreBlock()}`;
+      ${exploreBlock()}</main>`;
     }
     return `<header class="top"><h1>챙겨줘 트립</h1><span class="top-links"><a class="icon-link" href="#/intro" aria-label="앱 소개">ⓘ</a><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></span></header>
-      ${nt ? `<a class="board-link" href="#/trip/${nt.id}/tasks">${board(nt, true)}</a>` : ''}
+      <main class="home">${nt ? `<a class="board-link" href="#/trip/${nt.id}/tasks">${board(nt, true)}</a>` : ''}
       <section class="today">
         <h2>오늘 할 일 <span class="count">${due.length}</span></h2>
         ${due.length ? `<ul class="tasks">${due.slice(0, 3).map((x) => taskRow(x, { trip: x.trip, showTrip: S.trips.length > 1 })).join('')}</ul>
@@ -156,7 +156,7 @@
         ${past.length ? `<details class="past"><summary>다녀온 여행 ${past.length}개</summary><ul class="trip-list">${past.map((t) => tripLine(t)).join('')}</ul></details>` : ''}
         <a class="btn wide" href="#/new">새 여행 만들기</a>
       </section>
-      ${exploreBlock()}`;
+      ${exploreBlock()}</main>`;
   }
 
   /* ── 나라별로 둘러보기 ── */
@@ -211,8 +211,8 @@
   function viewNew() {
     if (!W) W = newW();
     const steps = ['나라', '코스', '날짜', '가족', '확인'];
-    const head = `<header class="top sub"><a class="icon-link" href="#/" aria-label="닫기">✕</a><h1>여행 만들기</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>
-      <ol class="steps" aria-label="진행 단계">${steps.map((s, i) => `<li class="${i + 1 === W.step ? 'on' : i + 1 < W.step ? 'past' : ''}" ${i + 1 === W.step ? 'aria-current="step"' : ''}>${s}</li>`).join('')}</ol>`;
+    const head = `<header class="top sub"><a class="icon-link" href="#/" aria-label="닫기">✕</a><h1>여행 만들기</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>`;
+    const stepsBar = `<ol class="steps" aria-label="진행 단계">${steps.map((s, i) => `<li class="${i + 1 === W.step ? 'on' : i + 1 < W.step ? 'past' : ''}" ${i + 1 === W.step ? 'aria-current="step"' : ''}>${s}</li>`).join('')}</ol>`;
     let body = '';
     if (W.step === 1) {
       const regions = [...new Set(Object.values(COUNTRIES).map((k) => k.region))];
@@ -224,9 +224,9 @@
         : COURSES.filter((c) => RANK[c.id]).sort((a, b) => RANK[a.id][0] - RANK[b.id][0]);
       body = `<h2 class="q">어느 나라로 가요?</h2>
         <details class="top10" open><summary>아이 동반 추천 TOP 10 <small>겨울방학 · 인천 출발 기준</small></summary>
-          <div class="seg-tabs" role="tablist" aria-label="순위 기준">
-            <button role="tab" aria-selected="${!byPrice}" data-act="rank-sort" data-v="pop">인기순</button>
-            <button role="tab" aria-selected="${byPrice}" data-act="rank-sort" data-v="price">가격순</button></div>
+          <div class="seg-tabs" role="group" aria-label="순위 기준">
+            <button type="button" aria-pressed="${!byPrice}" data-act="rank-sort" data-v="pop">인기순</button>
+            <button type="button" aria-pressed="${byPrice}" data-act="rank-sort" data-v="price">가격순</button></div>
           <ol class="rank-list">${ranked.map((c, i) => `<li><button class="rank-row" data-act="pick-ranked" data-id="${c.id}">
             <span class="rk">${i + 1}</span>
             <span class="rk-main"><strong>${esc(c.name)}</strong><small>${esc(COUNTRIES[c.c].name)} · ${c.nights}박${!byPrice ? ` · ${esc(RANK[c.id][1])}` : RANK[c.id] ? ` · 인기 ${RANK[c.id][0]}위` : ''}</small></span>
@@ -254,9 +254,9 @@
           <label>출발일<input type="date" id="w-start" value="${W.start}" min="${E.today()}"></label>
           <label>며칠 묵어요? <span class="hint">추천 ${c.nights}박 — 줄이면 덜 중요한 날부터 빠지고, 늘리면 쉬는 날이 들어가요.</span>
             <div class="stepper"><button class="btn ghost" data-act="nights" data-d="-1" aria-label="하루 줄이기">−</button><output id="w-nights">${W.nights}박 ${W.nights + 1}일</output><button class="btn ghost" data-act="nights" data-d="1" aria-label="하루 늘리기">+</button></div></label>
-          ${FERRY[W.courseId] ? `<div class="mode-pick"><span class="lbl">어떻게 가요?</span><div class="seg-tabs" role="tablist" aria-label="이동 수단">
-            <button role="tab" aria-selected="${W.mode !== 'ship'}" data-act="w-mode" data-v="air">✈ 비행기</button>
-            <button role="tab" aria-selected="${W.mode === 'ship'}" data-act="w-mode" data-v="ship">⛴ 배</button></div></div>` : ''}
+          ${FERRY[W.courseId] ? `<div class="mode-pick"><span class="lbl">어떻게 가요?</span><div class="seg-tabs" role="group" aria-label="이동 수단">
+            <button type="button" aria-pressed="${W.mode !== 'ship'}" data-act="w-mode" data-v="air">✈ 비행기</button>
+            <button type="button" aria-pressed="${W.mode === 'ship'}" data-act="w-mode" data-v="ship">⛴ 배</button></div></div>` : ''}
           ${W.mode === 'ship' && FERRY[W.courseId] ? ferryBox(FERRY[W.courseId]) : airportField()}
         </div>`;
     }
@@ -292,7 +292,7 @@
       ${W.step > 1 ? '<button class="btn ghost" data-act="w-back">이전</button>' : '<span></span>'}
       ${W.step < 5 ? `<button class="btn primary" data-act="w-next" ${can ? '' : 'disabled'}>${W.step === 4 && !W.members.length ? '가족을 1명 이상 넣어 주세요' : '다음'}</button>`
         : '<button class="btn primary" data-act="w-create">여행 만들기</button>'}</footer>`;
-    return head + `<main class="wiz">${body}</main>` + foot;
+    return head + `<main class="wiz-main">${stepsBar}<div class="wiz">${body}</div></main>` + foot;
   }
   function airportField() {
     return `<label>출발 공항<select id="w-from">${AIRPORTS.map(([code, n]) => `<option value="${code}" ${W.from === code ? 'selected' : ''}>${n} (${code})</option>`).join('')}</select></label>`;
@@ -321,10 +321,10 @@
   function headcount(tripId) {
     const tot = Object.values(QC).reduce((a, b) => a + b, 0), at = tripId ? ` data-trip="${tripId}"` : '';
     return `<section class="headcount"><h3 class="region">인원 수로 빠르게 넣기 <small>이름은 나중에 바꿔도 돼요</small></h3>
-      <table><thead><tr><th></th><th>남</th><th>여</th></tr></thead><tbody>
+      <table><caption class="sr-only">나이대·성별 인원</caption><thead><tr><th scope="col"><span class="sr-only">나이대</span></th><th scope="col">남</th><th scope="col">여</th></tr></thead><tbody>
       ${QC_ROWS.map(([k, n]) => `<tr><th scope="row">${n}</th>${['m', 'f'].map((sx) => {
         const v = QC[`${k}-${sx}`] || 0;
-        return `<td><div class="stepper"><button type="button" data-act="qc" data-k="${k}-${sx}" data-d="-1"${at} aria-label="${n} ${SEX[sx]} 빼기" ${v ? '' : 'disabled'}>−</button><output aria-label="${n} ${SEX[sx]}">${v}</output><button type="button" data-act="qc" data-k="${k}-${sx}" data-d="1"${at} aria-label="${n} ${SEX[sx]} 더하기">+</button></div></td>`;
+        return `<td data-l="${SEX[sx]}"><div class="stepper"><button type="button" data-act="qc" data-k="${k}-${sx}" data-d="-1"${at} aria-label="${n} ${SEX[sx]} 빼기" ${v ? '' : 'disabled'}>−</button><output aria-label="${n} ${SEX[sx]}">${v}</output><button type="button" data-act="qc" data-k="${k}-${sx}" data-d="1"${at} aria-label="${n} ${SEX[sx]} 더하기">+</button></div></td>`;
       }).join('')}</tr>`).join('')}</tbody></table>
       <button class="btn wide" data-act="qc-apply"${at} ${tot ? '' : 'disabled'}>${tot ? `${tot}명 추가하기` : '인원을 골라 주세요'}</button></section>`;
   }
@@ -534,12 +534,26 @@
     else if (h[0] === 'explore') html = viewExplore(h[1]);
     else if (h[0] === 'intro' || (!S.settings.introSeen && !S.trips.length && !h[0])) html = viewIntro();
     else html = viewHome();
+    // 다시 그려도 키보드 포커스가 맨 위로 튀지 않게, 같은 버튼을 찾아 포커스를 돌려준다
+    const ae = document.activeElement, keep = ae && ae !== document.body && app.contains(ae)
+      ? ae.tagName.toLowerCase() + [...ae.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'name' || a.name === 'id').map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '';
     app.innerHTML = html;
+    if (keep) { const el = app.querySelector(keep); if (el && !el.disabled) el.focus({ preventScroll: true }); }
     flipOnce = false;
     if (h[0] === 'trip') maybeWeather(tripOf(h[1]));
     if (h[0] === 'explore') { const cur = document.querySelector('.x-tabs [aria-current]'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+    const h1 = app.querySelector('h1');
+    const name = h1 ? h1.textContent.replace(/\s+/g, ' ').trim() : '';
+    document.title = name && name !== '챙겨줘 트립' ? `${name} · 챙겨줘 트립` : '챙겨줘 트립 — 아이 동반 여행 플래너';
   }
-  window.addEventListener('hashchange', () => { flipOnce = true; QC = {}; render(); window.scrollTo(0, 0); });
+  // 화면이 바뀌면 새 화면 제목으로 포커스를 옮겨 스크린리더가 바뀐 걸 알게 한다
+  function focusHeading() {
+    const h1 = app.querySelector('main h1, h1');
+    if (!h1) return;
+    h1.setAttribute('tabindex', '-1');
+    h1.focus({ preventScroll: true });
+  }
+  window.addEventListener('hashchange', () => { flipOnce = true; QC = {}; render(); window.scrollTo(0, 0); focusHeading(); });
 
   /* ── 동작 ── */
   function setTask(tripId, taskId, patch) {
