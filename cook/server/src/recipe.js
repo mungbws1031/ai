@@ -11,7 +11,7 @@ export const RECIPE_SCHEMA = obj({
   ok: { type: "boolean" },
   name: str,
   servings: { type: "number" },
-  ingredients: { type: "array", items: obj({ n: str, a: { type: ["number", "null"] }, u: str }) },
+  ingredients: { type: "array", items: obj({ n: str, a: { anyOf: [{ type: "number" }, { type: "null" }] }, u: str }) },
   steps: { type: "array", items: obj({ text: str, sec: { type: "integer" }, estimated: { type: "boolean" }, sig: str }) },
   warnings: strArr,
   kid: obj({ tip: str, changes: strArr, allergens: strArr, choking: strArr, splitBefore: { type: "integer" } }),
@@ -31,8 +31,12 @@ export const PROMPT = `너는 요리 초보 부모를 돕는 레시피 정리 �
 - kid: 미취학(4~6세)·초등학생 아이와 같이 먹을 때. tip은 한두 문장. changes에는 매운맛 빼기·덜기, 간 약간 줄이기, 한입 크기로 자르기, 뜨거움 주의 같은 바꿀 점. allergens에는 재료 중 알레르기를 일으킬 수 있는 것(계란·우유·밀·메밀·대두·땅콩·견과·새우·게·고등어·조개류·복숭아·토마토 등). choking에는 떡·포도·방울토마토·견과·사탕·소시지 통째처럼 목에 걸릴 수 있는 것. 매운 재료를 넣기 전에 아이 몫을 덜어 둘 수 있으면 splitBefore에 그 단계 번호(1부터), 아니면 0.
 - 모든 글은 한국어로.`;
 
+// 앱은 35초를 기다린다: 유튜브 6초×2 + AI 20초(다시 시도 없음) = 32초
+export const AI_TIMEOUT_MS = 20000;
+export const AI_RETRIES = 0;
+
 export async function askClaude(text, env) {
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 25000, maxRetries: 1 });
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: AI_TIMEOUT_MS, maxRetries: AI_RETRIES });
   let msg;
   try {
     msg = await client.messages.create({

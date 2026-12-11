@@ -14,7 +14,7 @@ test("개인정보처리방침 페이지 내용", async () => {
     const body = await page.innerText("body");
     assert.ok(body.includes("수집하지 않"), body);
     assert.ok(body.includes("2026-12-11"));
-    assert.ok(body.includes("쇼츠 링크로 만들기") && body.includes("어디에도 저장하지 않습니다") && body.includes("무작위 기기 번호"), body);
+    assert.ok(body.includes("쇼츠 링크로 만들기") && body.includes("전자혀 서버는 저장하지 않으며") && body.includes("자체 정책에 따라 일정 기간 보관할 수 있습니다") && !body.includes("어디에도 저장하지 않습니다") && body.includes("무작위 기기 번호"), body);
     assert.ok(body.includes("쇼츠 링크로 만든 내 레시피"), body);
     // 출시 전에는 자리표시자, 이메일을 넣은 뒤에는 실제 이메일 — 둘 다 통과해야 CI 가 막히지 않는다
     assert.match(body, /문의[^\n]*?(\S+@\S+\.\S+|\{\{CONTACT_EMAIL\}\})/);

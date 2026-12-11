@@ -16,9 +16,10 @@ export async function takeQuota(kv, deviceId, nowMs, limits) {
   const gn = parseInt(g, 10) || 0;
   if (dn >= limits.device) return "device_limit";
   if (gn >= limits.global) return "global_limit";
+  // 같은 키에 1초에 여러 번 쓰면 KV가 거절할 수 있다 — 세기는 최선만 다하고 변환은 막지 않는다.
   await Promise.all([
-    kv.put(dKey, String(dn + 1), { expirationTtl: TTL }),
-    kv.put(gKey, String(gn + 1), { expirationTtl: TTL }),
+    kv.put(dKey, String(dn + 1), { expirationTtl: TTL }).catch(() => {}),
+    kv.put(gKey, String(gn + 1), { expirationTtl: TTL }).catch(() => {}),
   ]);
   return "ok";
 }

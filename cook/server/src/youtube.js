@@ -3,6 +3,7 @@ const OTHER_SNS = /(^|\.)(instagram\.com|tiktok\.com|facebook\.com|fb\.watch)$/i
 const YT_HOST = /(^|\.)(youtube\.com|youtu\.be)$/i;
 const ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const MAX_TEXT = 12000;
+export const YT_TIMEOUT_MS = 6000; // 유튜브 호출 2번 + AI 1번이 앱 대기(35초) 안에 끝나게
 
 function parse(input) {
   try { return new URL(String(input ?? "").trim()); } catch { return null; }
@@ -30,7 +31,7 @@ export function videoIdFrom(url) {
 
 async function getJson(url, fetchFn) {
   let res;
-  try { res = await fetchFn(url, { signal: AbortSignal.timeout(8000) }); }
+  try { res = await fetchFn(url, { signal: AbortSignal.timeout(YT_TIMEOUT_MS) }); }
   catch { throw { code: "upstream" }; }
   if (!res.ok) return { status: res.status, body: null };
   try { return { status: res.status, body: await res.json() }; }

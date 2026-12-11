@@ -242,3 +242,15 @@ test("깨진 저장소", async () => {
     }, { storage: { cj_my_recipes: v } });
   }
 });
+
+test("검토: 업데이트로 기본 요리와 이름이 겹쳐도 내 레시피가 열린다", async () => {
+  // 예전에 저장한 "된장찌개"(그때는 기본 요리에 없었다고 가정) — 지금은 기본 요리와 이름이 같다
+  const old = JSON.stringify([{ ...RECIPE, name: "된장찌개", id: "m1", savedAt: 1 }]);
+  await withApp(async page => {
+    await toFind(page);
+    assert.match(await page.locator("#dishResults").innerText(), /된장찌개 \(내 레시피\)/);
+    assert.strictEqual((await mine(page))[0].name, "된장찌개 (내 레시피)");
+    await page.click('#dishResults .df-mine [data-dish="된장찌개 (내 레시피)"]');
+    assert.match(await page.locator("#dishSheet .howto-meta").innerText(), /🎬/);
+  }, { storage: { cj_my_recipes: old } });
+});

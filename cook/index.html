@@ -2647,7 +2647,10 @@ function myRecipeToHome(r){
 }
 function syncMyRecipes(){
   for(let i=HOME.length-1;i>=0;i--) if(HOME[i].mine) HOME.splice(i,1);
-  loadMyRecipes().forEach(r=>HOME.push(myRecipeToHome(r)));
+  // 앱 업데이트로 같은 이름의 기본 요리가 생기면 내 레시피 이름을 바꿔 둔다(안 그러면 기본 요리가 대신 열림)
+  const list=loadMyRecipes(); let changed=false;
+  list.forEach(r=>{ const n=uniqueMyName(r.name); if(n!==r.name){ r.name=n; changed=true; } HOME.push(myRecipeToHome(r)); });
+  if(changed) saveMyRecipes(list);
 }
 function uniqueMyName(name){
   const taken=new Set(HOME.map(h=>h.name).concat(RECIPES.map(r=>r.name)));
