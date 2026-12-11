@@ -13,7 +13,9 @@ test("개인정보처리방침 페이지 내용", async () => {
     assert.strictEqual((await page.innerText("h1")).trim(), "개인정보처리방침");
     const body = await page.innerText("body");
     assert.ok(body.includes("수집하지 않"), body);
-    assert.ok(body.includes("2026-12-10"));
+    assert.ok(body.includes("2026-12-11"));
+    assert.ok(body.includes("쇼츠 링크로 만들기") && body.includes("어디에도 저장하지 않습니다") && body.includes("무작위 기기 번호"), body);
+    assert.ok(body.includes("쇼츠 링크로 만든 내 레시피"), body);
     // 출시 전에는 자리표시자, 이메일을 넣은 뒤에는 실제 이메일 — 둘 다 통과해야 CI 가 막히지 않는다
     assert.match(body, /문의[^\n]*?(\S+@\S+\.\S+|\{\{CONTACT_EMAIL\}\})/);
     assert.ok(body.includes("쿠팡 파트너스") || body.includes("제휴"));
@@ -54,7 +56,7 @@ test("저장 탭 하단에 개인정보처리방침 링크가 있다", async () 
 test("서비스워커 캐시에 privacy.html이 들어가고 버전이 올라갔다", () => {
   const sw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
   assert.ok(sw.includes('"./privacy.html"'));
-  assert.ok(sw.includes('const CACHE = "jeonjahyeo-v22"'));
+  assert.ok(sw.includes('const CACHE = "jeonjahyeo-v23"'));
 });
 
 test("개인정보처리방침의 돌아가기는 저장한 배합 화면으로 복귀", async () => {

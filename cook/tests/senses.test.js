@@ -173,10 +173,10 @@ test("localStorage가 막혀도 도구를 바꾸면 화면이 바뀌고 오류�
   } finally { await browser.close(); }
 });
 
-test("개인정보처리방침에 계량 도구 저장이 적혀 있고 캐시는 v22", () => {
+test("개인정보처리방침에 계량 도구 저장이 적혀 있고 캐시는 v23", () => {
   const fs = require("fs"), path = require("path");
   assert.ok(fs.readFileSync(path.join(__dirname, "..", "privacy.html"), "utf8").includes("고른 계량 도구"));
-  assert.ok(fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").includes("jeonjahyeo-v22"));
+  assert.ok(fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").includes("jeonjahyeo-v23"));
 });
 
 /* ── Task 5: 동작 안내 ── */
