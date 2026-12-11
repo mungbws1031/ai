@@ -166,5 +166,48 @@ window.TripEngine = (function () {
     return { air, hotel, night, rooms, total: [air[0] + hotel, air[1] + hotel] };
   }
 
-  return { byShip, cost, course, crew, itinerary, tasks, packing, DOOR, parse, fmt, addDays, today, diff, label };
+  /* ── 예산 (실제 지출 기록) ── */
+  // 예산 기본값: 항공(배)+숙소 예상 최댓값 + 1인 하루 7만원(식비·교통·입장료), 10만원 단위 올림
+  function budgetDefault(trip) {
+    const co = cost(trip), days = trip.nights + 1;
+    return Math.ceil((co.total[1] + trip.members.length * days * 70000) / 1e5) * 1e5;
+  }
+  // 남은 예산·하루에 쓸 수 있는 돈·경고 단계
+  function budget(trip, on) {
+    const day = on || today(), list = trip.spend || [], total = trip.budget || budgetDefault(trip);
+    const spent = list.reduce((a, x) => a + x.krw, 0), left = total - spent;
+    const end = addDays(trip.start, trip.nights);
+    const during = diff(trip.start, day) >= 0 && diff(day, end) >= 0;
+    const daysLeft = during ? diff(day, end) + 1 : diff(trip.start, day) > 0 ? null : trip.nights + 1;
+    const todaySpent = list.filter((x) => x.on === day).reduce((a, x) => a + x.krw, 0);
+    const perDay = daysLeft ? Math.max(0, Math.floor((left + (during ? todaySpent : 0)) / daysLeft)) : 0;
+    const pct = total ? spent / total : 0;
+    const level = pct >= 1 ? 'over' : pct >= 0.8 ? 'warn' : 'ok';
+    const byCat = {};
+    list.forEach((x) => { byCat[x.cat] = (byCat[x.cat] || 0) + x.krw; });
+    return { total, spent, left, pct, level, during, daysLeft, perDay, todaySpent, byCat, after: diff(end, day) > 0 };
+  }
+  // 정산: 어른·어르신끼리 똑같이 나눈다고 보고, 누가 누구에게 얼마 보내면 되는지
+  function settle(trip) {
+    const list = trip.spend || [];
+    const payers = trip.members.filter((m) => m.type === 'adult' || m.type === 'senior');
+    if (payers.length < 2 || !list.length) return { share: 0, paid: {}, moves: [] };
+    const sum = list.reduce((a, x) => a + x.krw, 0), share = sum / payers.length, paid = {};
+    payers.forEach((m) => { paid[m.id] = 0; });
+    list.forEach((x) => { if (x.who in paid) paid[x.who] += x.krw; else payers.forEach((m) => { paid[m.id] += x.krw / payers.length; }); });
+    const bal = payers.map((m) => ({ id: m.id, v: paid[m.id] - share }));
+    const give = bal.filter((b) => b.v < -0.5).sort((a, b) => a.v - b.v), get = bal.filter((b) => b.v > 0.5).sort((a, b) => b.v - a.v);
+    const moves = [];
+    let i = 0, j = 0;
+    while (i < give.length && j < get.length) {
+      const amt = Math.min(-give[i].v, get[j].v);
+      if (amt >= 1) moves.push({ from: give[i].id, to: get[j].id, krw: Math.round(amt) });
+      give[i].v += amt; get[j].v -= amt;
+      if (give[i].v > -0.5) i++;
+      if (get[j].v < 0.5) j++;
+    }
+    return { share: Math.round(share), paid, moves };
+  }
+
+  return { byShip, cost, course, crew, itinerary, tasks, packing, DOOR, parse, fmt, addDays, today, diff, label, budget, budgetDefault, settle };
 })();

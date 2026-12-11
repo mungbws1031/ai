@@ -81,6 +81,7 @@
         <span class="route">${E.byShip(trip) ? `<b>${esc(FERRY[trip.courseId].from.split(' ')[0])}</b> ⛴ <b>${esc(FERRY[trip.courseId].to.split(' ')[0])}</b>` : `<b>${esc(trip.from)}</b> ✈ <b>${esc(c.air)}</b>`}</span>
         <span>${esc(E.label(trip.start))} 출발 · ${trip.nights}박 ${trip.nights + 1}일 · ${trip.members.length}명${esc(sexCount(trip.members))}</span>
         ${partyOf(trip).length ? `<span class="party-tag">${esc(partyLabel(trip))}</span>` : ''}
+        ${(trip.spend || []).length ? (() => { const bb = E.budget(trip); return `<span class="bud-tag${bb.level !== 'ok' ? ' ' + bb.level : ''}">💰 남은 예산 ${bb.left < 0 ? '−' : ''}${krwText(Math.abs(bb.left))}</span>`; })() : ''}
       </div></section>`;
   }
   function taskRow(x, opts = {}) {
@@ -177,7 +178,7 @@
   function viewExplore(id) {
     const ids = countryIds(); if (!COUNTRIES[id] || !ids.includes(id)) id = ids[0];
     const k = COUNTRIES[id], cs = COURSES.filter((c) => c.c === id).sort((a, b) => (RANK[a.id] ? RANK[a.id][0] : 99) - (RANK[b.id] ? RANK[b.id][0] : 99));
-    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>나라별로 둘러보기</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>
+    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>나라별로 둘러보기</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠<span class="hb-t"> 처음으로</span></a></header>
       <nav class="x-tabs" aria-label="나라">${ids.map((x) => `<a href="#/explore/${x}" ${x === id ? 'aria-current="page"' : ''}>${esc(COUNTRIES[x].name)}</a>`).join('')}</nav>
       <main class="x-body">
         <section class="info"><h2>${esc(k.name)} 기본 정보</h2>
@@ -211,7 +212,7 @@
   function viewNew() {
     if (!W) W = newW();
     const steps = ['나라', '코스', '날짜', '가족', '확인'];
-    const head = `<header class="top sub"><a class="icon-link" href="#/" aria-label="닫기">✕</a><h1>여행 만들기</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>`;
+    const head = `<header class="top sub"><a class="icon-link" href="#/" aria-label="닫기">✕</a><h1>여행 만들기</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠<span class="hb-t"> 처음으로</span></a></header>`;
     const stepsBar = `<ol class="steps" aria-label="진행 단계">${steps.map((s, i) => `<li class="${i + 1 === W.step ? 'on' : i + 1 < W.step ? 'past' : ''}" ${i + 1 === W.step ? 'aria-current="step"' : ''}>${s}</li>`).join('')}</ol>`;
     let body = '';
     if (W.step === 1) {
@@ -355,7 +356,7 @@
   }
 
   /* ── 여행 화면 ── */
-  const TABS = [['tasks', '할 일'], ['plan', '일정'], ['pack', '준비물'], ['memo', '메모']];
+  const TABS = [['tasks', '할 일'], ['plan', '일정'], ['money', '예산'], ['pack', '준비물'], ['memo', '메모']];
   function viewTrip(id, tab) {
     const trip = tripOf(id);
     if (!trip) return `<section class="empty"><h2>여행을 찾을 수 없어요</h2><p>지워졌거나 다른 기기에서 만든 여행이에요.</p><a class="btn primary" href="#/">홈으로</a></section>`;
@@ -363,9 +364,10 @@
     let body = '';
     if (tab === 'tasks') body = viewTasks(trip);
     if (tab === 'plan') body = viewPlan(trip);
+    if (tab === 'money') body = viewMoney(trip);
     if (tab === 'pack') body = viewPack(trip);
     if (tab === 'memo') body = viewMemo(trip);
-    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>${esc(c.name)}</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>
+    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>${esc(c.name)}</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠<span class="hb-t"> 처음으로</span></a></header>
       ${board(trip, false)}
       <details class="date-edit"${dateOpen === trip.id ? ' open' : ''}><summary>📅 출발일·귀국일 바꾸기</summary>
         <div class="row">
@@ -435,7 +437,8 @@
           <dt>숙소</dt><dd>${co.hotel ? `${won(co.hotel)} <small>(1박 ${won(co.night)} × ${trip.nights}박${co.rooms > 1 ? ` × ${co.rooms}실` : ''})</small>` : '정보 없음'}</dd></dl>
         ${ship ? `<a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(FERRY[trip.courseId].search)}" target="_blank" rel="noopener">배편 시간표·가격 찾아보기</a>
         <p class="note">⛴ ${esc(FERRY[trip.courseId].from)} → ${esc(FERRY[trip.courseId].to)} · ${esc(FERRY[trip.courseId].time)}. 운항 여부·요금은 운항사에서 꼭 확인하세요.</p>` : `<a class="btn small" href="${flights(trip.from, c.air, trip.start, back)}" target="_blank" rel="noopener">이 날짜 항공권 실시간 가격 보기</a>`}
-        <p class="note">${ship ? '배편' : '항공권'}은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p></section>
+        <p class="note">${ship ? '배편' : '항공권'}은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p>
+        <a class="more-link" href="#/trip/${trip.id}/money">💰 실제 쓴 돈 적고 남은 예산 보기 →</a></section>
       ${hs.length ? `<section class="hotels"><h2>인기 숙소 <small>${esc(c.base)} 근처</small></h2>
         <ul>${hs.map((h) => `<li class="hotel">
           <div class="h-main"><a class="h-name" href="${maps(h.n)}" target="_blank" rel="noopener">${esc(h.n)}</a>
@@ -477,6 +480,91 @@
       }).join('')}</ol>`;
   }
 
+  /* ── 예산: 실제 지출을 적으면 남은 돈이 바로 바뀜 ── */
+  const CATS = [['food', '🍜', '식비'], ['move', '🚕', '교통'], ['ticket', '🎟', '입장료'], ['shop', '🛍', '쇼핑'], ['stay', '🏨', '숙소'], ['air', '✈', '항공·배'], ['etc', '📦', '기타']];
+  const CAT = Object.fromEntries(CATS.map(([k, i, n]) => [k, `${i} ${n}`]));
+  const SYM = { JPY: '¥', CNY: '元', HKD: 'HK$', TWD: 'NT$', VND: '₫', THB: '฿', PHP: '₱', MYR: 'RM', SGD: 'S$', KRW: '₩' };
+  // 인터넷이 안 될 때 쓰는 대략 환율 (1단위 = 원)
+  const FX_FALLBACK = { JPY: 9.3, CNY: 195, HKD: 180, TWD: 44, VND: 0.055, THB: 41, PHP: 24, MYR: 320, SGD: 1060 };
+  const curOf = (trip) => ((COUNTRIES[E.course(trip.courseId).c].cur.match(/\(([A-Z]{3})\)/) || [])[1]) || 'KRW';
+  const krwText = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
+  const curText = (amt, cur) => cur === 'KRW' ? krwText(amt) : `${SYM[cur] || cur}${Number(amt).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}`;
+  function rateOf(cur) {
+    if (cur === 'KRW') return { r: 1, live: true };
+    const fx = S.fx && S.fx.rates && S.fx.rates[cur];
+    return fx ? { r: fx, live: true, at: S.fx.at } : { r: FX_FALLBACK[cur] || 1, live: false };
+  }
+  let fxBusy = false;
+  async function maybeFx() {
+    if (fxBusy || (S.fx && Date.now() - S.fx.at < 12 * 3600e3)) return;
+    fxBusy = true;
+    try {
+      const r = await fetch('https://open.er-api.com/v6/latest/KRW');
+      const j = await r.json();
+      if (j.result !== 'success') throw new Error('fx');
+      const rates = {};
+      Object.keys(FX_FALLBACK).forEach((c) => { if (j.rates[c]) rates[c] = 1 / j.rates[c]; });
+      S.fx = { at: Date.now(), rates }; save();
+      if (/\/money$/.test(location.hash)) render();
+    } catch (e) { /* 오프라인이면 마지막 환율이나 대략 환율로 계산 */ } finally { fxBusy = false; }
+  }
+  let spendCur = ''; // 입력 화폐 (현지 화폐 ↔ 원화)
+  let spendCat = 'food';
+  let budOpen = ''; // 예산 바꾸기 패널을 다시 그린 뒤에도 열어 두기
+  function viewMoney(trip) {
+    const b = E.budget(trip), cur = curOf(trip), useCur = spendCur || cur, rt = rateOf(cur);
+    const list = (trip.spend || []).slice().sort((a, c) => c.on.localeCompare(a.on) || c.t - a.t);
+    const st = E.settle(trip), nameOf = (id) => (trip.members.find((m) => m.id === id) || {}).name || '함께';
+    const pct = Math.min(100, Math.round(b.pct * 100));
+    const msg = b.level === 'over' ? `예산을 ${krwText(-b.left)} 넘었어요. 남은 날은 쇼핑·간식을 줄여 볼까요?`
+      : b.level === 'warn' ? `예산의 ${Math.round(b.pct * 100)}%를 썼어요. 남은 날 계획을 한 번 살펴보세요.`
+      : b.after ? '여행이 끝났어요. 아래에서 정산해 보세요.'
+      : b.during ? `오늘은 ${krwText(Math.max(0, b.perDay - b.todaySpent))} 더 쓸 수 있어요.`
+      : `여행 중엔 하루 ${krwText(b.perDay)}씩 쓸 수 있어요.`;
+    const head = `<section class="bud bud-${b.level}" aria-label="예산 현황">
+        <p class="bud-label">남은 예산</p>
+        <p class="bud-left">${b.left < 0 ? '−' : ''}${krwText(Math.abs(b.left))}</p>
+        <div class="bud-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="예산 사용률 ${Math.round(b.pct * 100)}%"><span style="width:${pct}%"></span></div>
+        <dl class="bud-nums"><div><dt>예산</dt><dd>${krwText(b.total)}</dd></div><div><dt>쓴 돈</dt><dd>${krwText(b.spent)}</dd></div>${b.daysLeft ? `<div><dt>${b.during ? '오늘 남은 돈' : '하루 예산'}</dt><dd>${krwText(b.during ? Math.max(0, b.perDay - b.todaySpent) : b.perDay)}</dd></div>` : ''}</dl>
+        <p class="bud-msg"${b.level !== 'ok' ? ' role="status"' : ''}>${b.level === 'over' ? '⚠️ ' : b.level === 'warn' ? '⚠️ ' : ''}${esc(msg)}</p>
+      </section>`;
+    const form = `<section class="spend-add"><h2>지출 적기</h2>
+      <form class="form spend-form" data-act="spend-add" data-trip="${trip.id}">
+        <div class="amt-row">
+          <label class="amt"><span class="sr-only">금액</span><input name="amt" type="number" inputmode="decimal" min="0" step="any" required placeholder="금액" aria-describedby="fx-note"></label>
+          ${cur !== 'KRW' ? `<div class="seg-tabs cur-tabs" role="group" aria-label="화폐">
+            <button type="button" aria-pressed="${useCur === cur}" data-act="spend-cur" data-v="${cur}">${SYM[cur] || cur} ${cur}</button>
+            <button type="button" aria-pressed="${useCur === 'KRW'}" data-act="spend-cur" data-v="KRW">₩ 원</button></div>` : ''}
+        </div>
+        <fieldset class="cat-pick"><legend>어디에 썼어요?</legend><div class="chips">${CATS.map(([k, i, n]) => `<label class="tag"><input type="radio" name="cat" value="${k}" data-act="spend-cat" ${k === spendCat ? 'checked' : ''}><span>${i} ${n}</span></label>`).join('')}</div></fieldset>
+        <div class="row2">
+          <label>누가 냈어요?<select name="who"><option value="">함께 (나눠 냄)</option>${trip.members.filter((m) => m.type === 'adult' || m.type === 'senior').map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label>
+          <label>날짜<input name="on" type="date" value="${b.during ? E.today() : E.today() < trip.start ? E.today() : E.addDays(trip.start, trip.nights)}"></label>
+        </div>
+        <label>메모 <small>(선택)</small><input name="memo" maxlength="30" placeholder="예: 이치란 라멘"></label>
+        <button class="btn primary wide" type="submit">적기</button>
+        <p class="note" id="fx-note">${cur !== 'KRW' ? `환율 ${SYM[cur]}1 = ${rt.r.toLocaleString('ko-KR', { maximumFractionDigits: rt.r < 1 ? 4 : 1 })}원 · ${rt.live ? `${esc(new Date(rt.at || Date.now()).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }))} 기준 (자동)` : '대략값 · 인터넷이 연결되면 최신 환율로 바꿔요'}. 적을 때의 환율로 원화가 고정돼요.` : '원화로 적어요.'}</p>
+      </form></section>`;
+    const cats = Object.entries(b.byCat).sort((a, c) => c[1] - a[1]);
+    const top = cats.length ? cats[0][1] : 1;
+    const breakdown = cats.length ? `<section class="bud-cats"><h2>어디에 많이 썼나</h2>
+      <ul>${cats.map(([k, v]) => `<li><span class="bc-name">${esc(CAT[k] || k)}</span><span class="bc-bar" aria-hidden="true"><span style="width:${Math.max(3, Math.round(v / top * 100))}%"></span></span><span class="bc-val">${krwText(v)} <small>${Math.round(v / b.spent * 100)}%</small></span></li>`).join('')}</ul></section>` : '';
+    const days = [...new Set(list.map((x) => x.on))];
+    const log = list.length ? `<section class="spend-log"><h2>지출 내역 <small>${list.length}건</small></h2>
+      ${days.map((d) => { const xs = list.filter((x) => x.on === d); return `<h3 class="region">${esc(E.label(d))} <small>${krwText(xs.reduce((a, x) => a + x.krw, 0))}</small></h3>
+        <ul class="spends">${xs.map((x) => `<li><span class="sp-cat" aria-hidden="true">${(CAT[x.cat] || '📦').split(' ')[0]}</span>
+          <span class="sp-main"><strong>${esc(x.memo || (CAT[x.cat] || '').split(' ')[1] || '지출')}</strong><small>${esc(nameOf(x.who))}${x.cur !== 'KRW' ? ` · ${esc(curText(x.amt, x.cur))}` : ''}</small></span>
+          <span class="sp-krw">${krwText(x.krw)}</span>
+          <button class="btn small ghost" data-act="spend-del" data-trip="${trip.id}" data-id="${x.id}" aria-label="${esc(x.memo || CAT[x.cat] || '지출')} ${krwText(x.krw)} 지우기">지우기</button></li>`).join('')}</ul>`; }).join('')}</section>`
+      : `<p class="calm">아직 적은 지출이 없어요. 돈을 쓸 때마다 바로 적으면 남은 예산을 실시간으로 알려드려요.</p>`;
+    const settle = st.moves.length || Object.keys(st.paid).length ? `<section class="settle"><h2>정산 <small>어른끼리 똑같이 나눈다면</small></h2>
+      <p>1인당 <b>${krwText(st.share)}</b> · ${Object.entries(st.paid).map(([id, v]) => `${esc(nameOf(id))} ${krwText(v)} 냄`).join(' · ')}</p>
+      ${st.moves.length ? `<ul class="moves">${st.moves.map((m) => `<li>${esc(nameOf(m.from))} → ${esc(nameOf(m.to))} <b>${krwText(m.krw)}</b></li>`).join('')}</ul>` : '<p class="note">이미 똑같이 냈어요. 보낼 돈이 없어요.</p>'}</section>` : '';
+    const edit = `<details class="bud-edit"${budOpen === trip.id ? ' open' : ''}><summary>💰 예산 바꾸기</summary>
+      <label>전체 예산 (만원)<input type="number" inputmode="numeric" min="1" step="1" data-act="budget" data-trip="${trip.id}" value="${Math.round(b.total / 1e4)}"></label>
+      <p class="note">처음 값은 ${E.byShip(trip) ? '배' : '항공'}+숙소 예상 최댓값에 1인 하루 7만원(식비·교통·입장료)을 더한 금액이에요. 이미 결제한 항공·숙소도 "적기"로 넣어 두면 남은 돈이 정확해져요.</p></details>`;
+    return head + form + breakdown + log + settle + edit;
+  }
   function viewPack(trip) {
     const groups = E.packing(trip), p = trip.packed || {};
     const total = groups.reduce((n, g) => n + g.items.length, 0), got = groups.reduce((n, g) => n + g.items.filter((i) => p[i.id]).length, 0);
@@ -509,7 +597,7 @@
   /* ── 가족 / 설정 ── */
   function viewSettings() {
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>설정</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>
+    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>설정</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠<span class="hb-t"> 처음으로</span></a></header>
       <main class="settings">
         <section><h2>알림 강도</h2><p class="lead">할 일을 끝낼 때까지 다시 알려주는 간격이에요. 출발 7일 전부터는 두 배로 자주 알려요.</p>
           <div class="seg" role="radiogroup">${Object.entries(INTENSITY).map(([k, [n, d]]) => `<label class="tag"><input type="radio" name="int" data-act="intensity" value="${k}" ${S.settings.intensity === k ? 'checked' : ''}><span>${n}<small>${d}</small></span></label>`).join('')}</div>
@@ -541,6 +629,7 @@
     if (keep) { const el = app.querySelector(keep); if (el && !el.disabled) el.focus({ preventScroll: true }); }
     flipOnce = false;
     if (h[0] === 'trip') maybeWeather(tripOf(h[1]));
+    if (h[0] === 'trip' && h[2] === 'money') maybeFx();
     if (h[0] === 'explore') { const cur = document.querySelector('.x-tabs [aria-current]'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' }); }
     const h1 = app.querySelector('h1');
     const name = h1 ? h1.textContent.replace(/\s+/g, ' ').trim() : '';
@@ -566,6 +655,12 @@
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
     const a = b.dataset.act;
+    if (a === 'spend-cur') { spendCur = b.dataset.v; const v = app.querySelector('.spend-form [name=amt]').value; render(); const n = app.querySelector('.spend-form [name=amt]'); if (n) n.value = v; }
+    if (a === 'spend-del') {
+      const t = tripOf(b.dataset.trip), x = (t.spend || []).find((y) => y.id === b.dataset.id);
+      if (!x || !confirm(`${x.memo || CAT[x.cat]} ${krwText(x.krw)}을(를) 지울까요?`)) return;
+      t.spend = t.spend.filter((y) => y.id !== x.id); save(); render(); toast('지웠어요.');
+    }
     if (a === 'pick-country') { W.c = b.dataset.id; W.courseId = ''; W.step = 2; render(); }
     if (a === 'start-course') { const c = E.course(b.dataset.id); W = newW(); W.c = c.c; W.courseId = c.id; W.nights = c.nights; W.step = 3; location.hash = '#/new'; }
     if (a === 'route') {
@@ -621,6 +716,12 @@
 
   app.addEventListener('change', (e) => {
     const el = e.target, a = el.dataset.act; if (!a) return;
+    if (a === 'spend-cat') { spendCat = el.value; return; }
+    if (a === 'budget') {
+      const t = tripOf(el.dataset.trip), v = Math.round(Number(el.value));
+      if (!(v >= 1)) { toast('1만원 이상으로 넣어 주세요.'); render(); return; }
+      t.budget = v * 1e4; budOpen = t.id; save(); render(); toast(`예산을 ${krwText(t.budget)}으로 바꿨어요.`); return;
+    }
     if (a === 'toggle') {
       setTask(el.dataset.trip, el.dataset.task, { done: el.checked, doneAt: el.checked ? Date.now() : null });
       if (el.checked) toast('끝냈어요.');
@@ -650,7 +751,21 @@
   });
 
   app.addEventListener('submit', (e) => {
-    const f = e.target; if (f.dataset.act !== 'w-add') return;
+    const f = e.target;
+    if (f.dataset.act === 'spend-add') {
+      e.preventDefault();
+      const t = tripOf(f.dataset.trip), fd = new FormData(f), cur = spendCur || curOf(t), amt = Number(fd.get('amt'));
+      if (!(amt > 0)) { toast('금액을 넣어 주세요.'); return; }
+      const rt = rateOf(cur), krw = Math.round(amt * rt.r);
+      const x = { id: uid(), t: Date.now(), on: fd.get('on') || E.today(), amt, cur, rate: rt.r, krw, cat: fd.get('cat') || 'etc', who: fd.get('who') || '', memo: (fd.get('memo') || '').trim() };
+      t.spend = (t.spend || []).concat(x); save();
+      const b = E.budget(t);
+      render();
+      const n = app.querySelector('.spend-form [name=amt]'); if (n) n.focus();
+      toast(`${cur !== 'KRW' ? `${curText(amt, cur)} (약 ${krwText(krw)})` : krwText(krw)} 적었어요. 남은 예산 ${b.left < 0 ? '−' : ''}${krwText(Math.abs(b.left))}${b.level === 'over' ? ' — 예산을 넘었어요!' : b.level === 'warn' ? ' — 80%를 넘었어요.' : ''}`);
+      return;
+    }
+    if (f.dataset.act !== 'w-add') return;
     e.preventDefault();
     const fd = new FormData(f);
     const m = { id: uid(), name: fd.get('name').trim(), type: fd.get('type'), sex: fd.get('sex') || '', age: fd.get('age') ? Number(fd.get('age')) : null, passport: fd.get('passport') || '', tags: fd.getAll('tag'), allergy: (fd.get('allergy') || '').trim() };

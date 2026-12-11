@@ -572,6 +572,62 @@ summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
   .form, .form label, .member-form, .detail-add { min-width: 0; }
   .headcount td::before { content: attr(data-l); color: var(--muted); font-weight: 600; }
 }
+/* ── 예산 탭 ── */
+.bud { background: var(--board); color: #F4F1E6; border-radius: var(--r-board); padding: 20px 20px 18px; margin: 4px 0 16px; }
+.bud-label { margin: 0; font-size: var(--fs-xs, .8125rem); letter-spacing: .08em; color: #C9D2E3; }
+.bud-left { margin: 2px 0 12px; font: 700 2.1rem/1.1 var(--mono); color: var(--sign); font-variant-numeric: tabular-nums; }
+.bud-over .bud-left { color: #FF8A92; }
+.bud-bar { height: 10px; border-radius: 99px; background: var(--board-cell); overflow: hidden; box-shadow: inset 0 0 0 1px #3A4D75; }
+.bud-bar span { display: block; height: 100%; background: var(--sign); border-radius: inherit; transition: width .4s ease; }
+.bud-warn .bud-bar span { background: #FFA43A; }
+.bud-over .bud-bar span { background: #FF6B75; }
+.bud-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; margin: 14px 0 0; }
+.bud-nums div { display: grid; gap: 2px; }
+.bud-nums dt { font-size: .75rem; color: #C9D2E3; }
+.bud-nums dd { margin: 0; font: 600 .95rem/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.bud-msg { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #2B3D63; font-size: .9rem; line-height: 1.5; }
+.spend-add, .bud-cats, .spend-log, .settle { background: var(--paper); border-radius: var(--r-panel); box-shadow: 0 0 0 1px var(--line); padding: 16px; margin: 0 0 16px; }
+.spend-add h2, .bud-cats h2, .spend-log h2, .settle h2 { font-size: 1rem; margin: 0 0 12px; }
+.spend-log h2 small, .settle h2 small { font-weight: 400; color: var(--muted); font-size: .8125rem; margin-left: 4px; }
+.spend-form { display: grid; gap: 14px; }
+.amt-row { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.amt { flex: 1 1 140px; }
+.amt input { font: 700 1.4rem var(--mono) !important; min-height: 52px; }
+.cur-tabs { flex: 0 0 auto; }
+.cur-tabs button { min-width: 72px; }
+.cat-pick { border: 0; padding: 0; margin: 0; box-shadow: none !important; background: none !important; border-radius: 0; min-width: 0; }
+.amt input { -moz-appearance: textfield; } .amt input::-webkit-outer-spin-button, .amt input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.settle h2, .spend-log h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; } .settle h2 small, .spend-log h2 small { margin-left: 0; }
+.cat-pick legend { font-weight: 500; font-size: .9375rem; margin-bottom: 8px; padding: 0; }
+.cat-pick .tag span { min-height: 44px; align-items: center; padding: 0 14px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bud-cats ul, .spends, .moves { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bud-cats li { display: grid; grid-template-columns: 6.5em 1fr auto; gap: 10px; align-items: center; font-size: .9rem; }
+.bc-bar { height: 10px; border-radius: 99px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.bc-bar span { display: block; height: 100%; background: var(--ink); border-radius: inherit; }
+.bc-val { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.bc-val small { color: var(--muted); margin-left: 4px; }
+.spend-log .region { display: flex; justify-content: space-between; margin: 14px 0 8px; font-size: .875rem; }
+.spend-log .region:first-of-type { margin-top: 0; }
+.spend-log .region small { font-family: var(--mono); color: var(--muted); font-weight: 500; }
+.spends li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.spends li:last-child { border-bottom: 0; }
+.sp-cat { font-size: 1.2rem; }
+.sp-main { display: grid; min-width: 0; }
+.sp-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; }
+.sp-main small { color: var(--muted); font-size: .8rem; }
+.sp-krw { font: 600 .95rem var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.settle p { margin: 0 0 10px; line-height: 1.5; }
+.moves li { padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: .95rem; }
+.moves b { font-family: var(--mono); float: right; }
+.bud-edit { margin: 0 0 16px; }
+.bud-edit summary { font-weight: 600; color: var(--ink); cursor: pointer; }
+.bud-edit label { display: grid; gap: 6px; margin-top: 8px; font-weight: 500; }
+.bud-edit input { box-sizing: border-box; width: 100%; max-width: 100%; font: 600 1.1rem var(--mono); min-height: 48px; padding: 0 12px; border-radius: var(--r-input); border: 1px solid var(--field-line); background: var(--paper); color: var(--ink); }
+.bud-tag { display: inline-flex; width: fit-content; margin-top: 4px; padding: 2px 10px; border-radius: 99px; background: rgba(255,203,46,.14); color: var(--sign); font-size: .8125rem; font-weight: 600; }
+.bud-tag.warn { color: #FFB35C; } .bud-tag.over { color: #FF8A92; }
+.tabs a { font-size: .875rem; }
+@media (max-width: 359px) { .hb-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .home-btn { min-width: 44px; justify-content: center; padding: 0 10px; } .top h1 { min-width: 0; overflow-wrap: anywhere; } .bud-left { font-size: 1.5rem; overflow-wrap: anywhere; } .bud, .spend-add, .bud-cats, .spend-log, .settle { padding-left: 12px; padding-right: 12px; } .date-edit .row label { flex-basis: 100%; min-width: 0; } .amt { flex-basis: 100%; min-width: 0; } .board { flex-direction: column; align-items: flex-start; } .board-meta { min-width: 0; overflow-wrap: anywhere; } .date-edit input, .spend-form input, .spend-form select, .bud-edit input { min-width: 0; max-width: 100%; box-sizing: border-box; } .row2 { grid-template-columns: 1fr; } .bud-cats li { grid-template-columns: 1fr; gap: 4px; } .bc-val { text-align: left; } .spends li { grid-template-columns: auto 1fr auto; } .spends li .btn { grid-column: 2 / -1; justify-self: end; } }
 </style>
 </head>
 <body>
