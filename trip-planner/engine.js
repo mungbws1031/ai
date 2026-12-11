@@ -135,6 +135,8 @@ window.TripEngine = (function () {
       if (m.type === 'infant') it.push(`기저귀 ${days * 7}개`, '분유·젖병 / 이유식', '보온병', '휴대용 유모차', '아기띠', '아기 해열제(시럽)·체온계', '턱받이·손수건', '아기 여벌옷 넉넉히', '이륙·착륙 때 물릴 젖병·쪽쪽이');
       if (m.type === 'child') it.push('아이 여벌옷 (하루 2벌 기준)', '기내 놀잇감·색칠책', '태블릿 + 아이 헤드폰 (영상 미리 다운로드)', '좋아하는 간식', '아이 해열제·체온계', '보호자 연락처 팔찌·이름표');
       if (m.type === 'senior') it.push('편한 신발', '보온 겉옷', '돋보기');
+      if (m.sex === 'f' && (m.type === 'adult' || (m.type === 'child' && m.age >= 10))) it.push('여성용품 (필요하면)');
+      if (m.sex === 'm' && (m.type === 'adult' || m.type === 'senior')) it.push('면도기');
       if ((m.tags || []).includes('meds')) it.push('복용약 (여행일수 + 3일치)', '영문 처방전');
       if ((m.tags || []).includes('allergy')) it.push(`알레르기 카드 (${m.allergy || '재료'})`, '항히스타민제 / 처방받은 응급약');
       if ((m.tags || []).includes('mobility')) it.push('무릎 보호대·지팡이');

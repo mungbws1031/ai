@@ -21,6 +21,7 @@
   try { const raw = localStorage.getItem(KEY); if (raw) S = { ...S, ...JSON.parse(raw) }; } catch (e) { /* 비공개 모드 등 */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('이 브라우저에선 저장이 안 돼요. 일반 창에서 열어 주세요.'); } };
 
+  const SEX = { m: '남', f: '여' };
   const TYPES = { adult: '어른', child: '아이 (2~12세)', infant: '아기 (0~1세)', senior: '어르신' };
   const TAGS = { allergy: '음식 알레르기', meds: '매일 먹는 약', mobility: '오래 걷기 힘듦', nospicy: '매운 음식 못 먹음', veg: '채식', motion: '멀미' };
   const PARTY = { solo: ['🧳', '혼자'], kids: ['🧒', '아이와'], parents: ['👵', '부모님과'], friends: ['🙌', '친구와'], couple: ['💑', '연인·부부와'] };
@@ -78,7 +79,7 @@
       <div class="board-meta">
         <strong>${esc(trip.title || c.name)}</strong>
         <span class="route">${E.byShip(trip) ? `<b>${esc(FERRY[trip.courseId].from.split(' ')[0])}</b> ⛴ <b>${esc(FERRY[trip.courseId].to.split(' ')[0])}</b>` : `<b>${esc(trip.from)}</b> ✈ <b>${esc(c.air)}</b>`}</span>
-        <span>${esc(E.label(trip.start))} 출발 · ${trip.nights}박 ${trip.nights + 1}일 · ${trip.members.length}명</span>
+        <span>${esc(E.label(trip.start))} 출발 · ${trip.nights}박 ${trip.nights + 1}일 · ${trip.members.length}명${esc(sexCount(trip.members))}</span>
         ${partyOf(trip).length ? `<span class="party-tag">${esc(partyLabel(trip))}</span>` : ''}
       </div></section>`;
   }
@@ -150,7 +151,7 @@
   function viewExplore(id) {
     const ids = countryIds(); if (!COUNTRIES[id] || !ids.includes(id)) id = ids[0];
     const k = COUNTRIES[id], cs = COURSES.filter((c) => c.c === id).sort((a, b) => (RANK[a.id] ? RANK[a.id][0] : 99) - (RANK[b.id] ? RANK[b.id][0] : 99));
-    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>나라별로 둘러보기</h1></header>
+    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>나라별로 둘러보기</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>
       <nav class="x-tabs" aria-label="나라">${ids.map((x) => `<a href="#/explore/${x}" ${x === id ? 'aria-current="page"' : ''}>${esc(COUNTRIES[x].name)}</a>`).join('')}</nav>
       <main class="x-body">
         <section class="info"><h2>${esc(k.name)} 기본 정보</h2>
@@ -184,7 +185,7 @@
   function viewNew() {
     if (!W) W = newW();
     const steps = ['나라', '코스', '날짜', '가족', '확인'];
-    const head = `<header class="top sub"><a class="icon-link" href="#/" aria-label="닫기">✕</a><h1>여행 만들기</h1></header>
+    const head = `<header class="top sub"><a class="icon-link" href="#/" aria-label="닫기">✕</a><h1>여행 만들기</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>
       <ol class="steps" aria-label="진행 단계">${steps.map((s, i) => `<li class="${i + 1 === W.step ? 'on' : i + 1 < W.step ? 'past' : ''}" ${i + 1 === W.step ? 'aria-current="step"' : ''}>${s}</li>`).join('')}</ol>`;
     let body = '';
     if (W.step === 1) {
@@ -238,11 +239,12 @@
       body = `<h2 class="q">누구랑 가요?</h2>
         <h3 class="region">어떤 여행이에요? <small>여러 개 골라도 돼요</small></h3>
         ${partyChips(W.party || [], 'w-party')}
-        <h3 class="region">함께 가는 사람</h3>
+        <h3 class="region">함께 가는 사람${W.members.length ? ` <small>${W.members.length}명${esc(sexCount(W.members))}</small>` : ''}</h3>
         <p class="lead">아이 나이·여권 만료일·알레르기를 넣으면 준비물과 할 일이 사람에 맞게 바뀌어요.</p>
         ${W.members.length ? `<ul class="members">${W.members.map((m) => memberLine(m, 'w-remove')).join('')}</ul>` : ''}
         ${saved.length ? `<h3 class="region">저장된 가족</h3><div class="chips">${saved.map((f) => `<button class="chip" data-act="w-add-saved" data-id="${f.id}">+ ${esc(f.name)}<small>${esc(TYPES[f.type].split(' ')[0])}</small></button>`).join('')}</div>` : ''}
-        ${memberForm()}`;
+        ${headcount()}
+        <details class="detail-add"${W.members.length ? '' : ' open'}><summary>한 명씩 자세히 넣기 (이름·나이·여권·알레르기)</summary>${memberForm()}</details>`;
     }
     if (W.step === 5) {
       const trip = { ...W, id: 'preview' };
@@ -280,8 +282,35 @@
       <a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(fy.search)}" target="_blank" rel="noopener">배편 시간표·예약 찾아보기</a></div>`;
   }
   function memberLine(m, act) {
-    const bits = [TYPES[m.type].split(' ')[0], m.age ? `${m.age}세` : '', m.passport ? `여권 ~${m.passport}` : '여권 만료일 없음', ...(m.tags || []).map((t) => TAGS[t])].filter(Boolean);
+    const bits = [TYPES[m.type].split(' ')[0] + (SEX[m.sex] ? `·${SEX[m.sex]}` : ''), m.age ? `${m.age}세` : '', m.passport ? `여권 ~${m.passport}` : '여권 만료일 없음', ...(m.tags || []).map((t) => TAGS[t])].filter(Boolean);
     return `<li><span><strong>${esc(m.name)}</strong><small>${esc(bits.join(' · '))}</small></span><button class="btn small ghost" data-act="${act}" data-id="${m.id}" aria-label="${esc(m.name)} 빼기">빼기</button></li>`;
+  }
+  /* 인원 수로 빠르게 넣기 — 구분 × 성별 */
+  const QC_ROWS = [['adult', '어른'], ['child', '아이'], ['infant', '아기'], ['senior', '어르신']];
+  let QC = {};
+  function sexCount(ms) {
+    const m = ms.filter((x) => x.sex === 'm').length, f = ms.filter((x) => x.sex === 'f').length;
+    return m || f ? ` (남 ${m}·여 ${f}${ms.length - m - f ? `·미정 ${ms.length - m - f}` : ''})` : '';
+  }
+  function headcount(tripId) {
+    const tot = Object.values(QC).reduce((a, b) => a + b, 0), at = tripId ? ` data-trip="${tripId}"` : '';
+    return `<section class="headcount"><h3 class="region">인원 수로 빠르게 넣기 <small>이름은 나중에 바꿔도 돼요</small></h3>
+      <table><thead><tr><th></th><th>남</th><th>여</th></tr></thead><tbody>
+      ${QC_ROWS.map(([k, n]) => `<tr><th scope="row">${n}</th>${['m', 'f'].map((sx) => {
+        const v = QC[`${k}-${sx}`] || 0;
+        return `<td><div class="stepper"><button type="button" data-act="qc" data-k="${k}-${sx}" data-d="-1"${at} aria-label="${n} ${SEX[sx]} 빼기" ${v ? '' : 'disabled'}>−</button><output aria-label="${n} ${SEX[sx]}">${v}</output><button type="button" data-act="qc" data-k="${k}-${sx}" data-d="1"${at} aria-label="${n} ${SEX[sx]} 더하기">+</button></div></td>`;
+      }).join('')}</tr>`).join('')}</tbody></table>
+      <button class="btn wide" data-act="qc-apply"${at} ${tot ? '' : 'disabled'}>${tot ? `${tot}명 추가하기` : '인원을 골라 주세요'}</button></section>`;
+  }
+  function qcMembers(existing) {
+    const out = [];
+    QC_ROWS.forEach(([k, n]) => ['m', 'f'].forEach((sx) => {
+      for (let i = 0; i < (QC[`${k}-${sx}`] || 0); i++) {
+        const same = existing.concat(out).filter((x) => x.type === k && x.sex === sx).length;
+        out.push({ id: uid(), name: `${n}(${SEX[sx]}) ${same + 1}`, type: k, sex: sx, age: null, passport: '', tags: [], allergy: '' });
+      }
+    }));
+    return out;
   }
   function memberForm() {
     return `<form class="form member-form" data-act="w-add">
@@ -289,6 +318,7 @@
       <label>이름<input name="name" required placeholder="예: 엄마, 하준" maxlength="12"></label>
       <div class="row">
         <label>구분<select name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+        <label>성별<select name="sex"><option value="">선택 안 함</option><option value="m">남</option><option value="f">여</option></select></label>
         <label>나이<input name="age" type="number" min="0" max="110" inputmode="numeric" placeholder="선택"></label>
       </div>
       <label>여권 만료일 <span class="hint">모르면 비워 두세요 — 확인하라고 알려드려요</span><input name="passport" type="date"></label>
@@ -309,7 +339,7 @@
     if (tab === 'plan') body = viewPlan(trip);
     if (tab === 'pack') body = viewPack(trip);
     if (tab === 'memo') body = viewMemo(trip);
-    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>${esc(c.name)}</h1></header>
+    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>${esc(c.name)}</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>
       ${board(trip, false)}
       <details class="date-edit"${dateOpen === trip.id ? ' open' : ''}><summary>📅 출발일·귀국일 바꾸기</summary>
         <div class="row">
@@ -446,13 +476,14 @@
       <section class="party-edit"><h2>여행 유형</h2>${partyChips(partyOf(trip), 'trip-party', `data-trip="${trip.id}"`)}</section>
       <section class="danger"><h2>가족 · 여행 정보</h2>
         <ul class="members">${trip.members.map((x) => memberLine(x, 'trip-remove-member').replace(/data-act="trip-remove-member"/, `data-act="trip-remove-member" data-trip="${trip.id}"`)).join('')}</ul>
+        ${headcount(trip.id)}
         <button class="btn ghost wide" data-act="delete-trip" data-trip="${trip.id}">이 여행 지우기</button></section>`;
   }
 
   /* ── 가족 / 설정 ── */
   function viewSettings() {
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>설정</h1></header>
+    return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>설정</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠 처음으로</a></header>
       <main class="settings">
         <section><h2>알림 강도</h2><p class="lead">할 일을 끝낼 때까지 다시 알려주는 간격이에요. 출발 7일 전부터는 두 배로 자주 알려요.</p>
           <div class="seg" role="radiogroup">${Object.entries(INTENSITY).map(([k, [n, d]]) => `<label class="tag"><input type="radio" name="int" data-act="intensity" value="${k}" ${S.settings.intensity === k ? 'checked' : ''}><span>${n}<small>${d}</small></span></label>`).join('')}</div>
@@ -481,7 +512,7 @@
     if (h[0] === 'trip') maybeWeather(tripOf(h[1]));
     if (h[0] === 'explore') { const cur = document.querySelector('.x-tabs [aria-current]'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   }
-  window.addEventListener('hashchange', () => { flipOnce = true; render(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { flipOnce = true; QC = {}; render(); window.scrollTo(0, 0); });
 
   /* ── 동작 ── */
   function setTask(tripId, taskId, patch) {
@@ -530,6 +561,13 @@
     if (a === 'notif') askNotif();
     if (a === 'ics') downloadICS(tripOf(b.dataset.trip));
     if (a === 'delete-trip') { if (confirm('이 여행과 체크한 내용이 모두 지워져요. 지울까요?')) { S.trips = S.trips.filter((t) => t.id !== b.dataset.trip); save(); location.hash = '#/'; toast('여행을 지웠어요.'); } }
+    if (a === 'qc') { const k = b.dataset.k; QC[k] = Math.max(0, Math.min(20, (QC[k] || 0) + Number(b.dataset.d))); render(); }
+    if (a === 'qc-apply') {
+      const trip = b.dataset.trip ? tripOf(b.dataset.trip) : null, list = trip ? trip.members : W.members;
+      const add = qcMembers(list); if (!add.length) return;
+      list.push(...add); QC = {}; if (trip) save(); render();
+      toast(`${add.length}명을 추가했어요.${trip ? ' 할 일·준비물·경비를 다시 짰어요.' : ''}`);
+    }
     if (a === 'trip-remove-member') {
       const trip = tripOf(b.dataset.trip);
       if (trip.members.length <= 1) { toast('가족이 최소 1명은 있어야 해요.'); return; }
@@ -573,7 +611,7 @@
     const f = e.target; if (f.dataset.act !== 'w-add') return;
     e.preventDefault();
     const fd = new FormData(f);
-    const m = { id: uid(), name: fd.get('name').trim(), type: fd.get('type'), age: fd.get('age') ? Number(fd.get('age')) : null, passport: fd.get('passport') || '', tags: fd.getAll('tag'), allergy: (fd.get('allergy') || '').trim() };
+    const m = { id: uid(), name: fd.get('name').trim(), type: fd.get('type'), sex: fd.get('sex') || '', age: fd.get('age') ? Number(fd.get('age')) : null, passport: fd.get('passport') || '', tags: fd.getAll('tag'), allergy: (fd.get('allergy') || '').trim() };
     if (!m.name) { toast('이름을 넣어 주세요.'); return; }
     if (m.allergy && !m.tags.includes('allergy')) m.tags.push('allergy');
     W.members.push(m);

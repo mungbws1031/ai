@@ -1,5 +1,5 @@
 /* 오프라인 캐시 + 알림 클릭 처리 */
-const CACHE = 'chaenggyeo-v7';
+const CACHE = 'chaenggyeo-v8';
 const FILES = ['./', 'index.html', 'data.js', 'engine.js', 'route.js', 'app.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
