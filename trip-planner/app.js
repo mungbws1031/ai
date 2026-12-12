@@ -2,6 +2,35 @@
 (function () {
   const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY } = window.TRIP_DATA;
   const E = window.TripEngine;
+  const ART = window.TripArt || { scene: () => '' };
+  /* ── 이모지 그림말: 글자에서 키워드를 찾아 어울리는 그림을 붙인다 (첫 번째로 맞는 것) ── */
+  const EMO_PACK = [[/상비약/, '💊'], [/사본|캡처/, '📄'], [/여권/, '🛂'], [/카드/, '💳'], [/현금/, '💵'], [/보조배터리/, '🔋'], [/충전기|어댑터|멀티탭/, '🔌'], [/해열제|체온계/, '🌡️'],
+    [/기저귀/, '🧷'], [/분유|젖병|쪽쪽이|이유식/, '🍼'], [/보온병|물병/, '🚰'], [/유모차/, '👶'], [/아기띠/, '🤱'], [/턱받이|손수건/, '🧣'],
+    [/상비약|복용약|처방|항히스타민|멀미약|약/, '💊'], [/알레르기/, '⚠️'], [/세면/, '🪥'], [/면도/, '🪒'], [/속옷|양말/, '🧦'], [/잠옷/, '🛌'], [/물티슈|소독/, '🧻'], [/지퍼백|방수 가방/, '🎒'],
+    [/패딩|외투|겉옷/, '🧥'], [/핫팩/, '🔥'], [/장갑|목도리/, '🧤'], [/선크림|보습|립밤/, '🧴'], [/여성용품/, '🌸'], [/여벌옷|반팔|어깨/, '👕'], [/놀잇감|색칠/, '🖍️'],
+    [/태블릿/, '📱'], [/간식/, '🍪'], [/팔찌|이름표/, '🏷️'], [/아쿠아슈즈|샌들/, '🩴'], [/신발/, '👟'], [/돋보기/, '🔍'], [/긴팔|긴바지|긴 바지|치마/, '👖'], [/모기/, '🦟'],
+    [/수영복|래시/, '🩱'], [/튜브|구명/, '🛟'], [/선글라스/, '🕶️'], [/모자/, '🧢'], [/선풍기/, '🪭'], [/우비|우산/, '☂️'], [/보호대|지팡이/, '🦯']];
+  const EMO_GROUP = [[/서류/, '📑'], [/전자/, '🔌'], [/공통/, '🧳'], [/추움/, '❄️'], [/선선/, '🍂'], [/따뜻/, '🌤️'], [/비 잦음/, '🌧️'], [/더움/, '☀️'], [/사원|성당/, '🛕']];
+  const EMO_SPOT = [[/천등|소원등/, '🏮'], [/페리/, '⛴️'], [/장성/, '🧱'], [/글리코|도톤보리/, '🌃'], [/하나미코지|보행가/, '🏘️'], [/공항|→/, '✈️'], [/디즈니/, '🏰'], [/유니버설/, '🎢'], [/페리|보트|바구니배|나룻배|스피드보트/, '⛴️'], [/호핑|스노클/, '🤿'], [/반딧불/, '✨'],
+    [/수족관|아쿠아리움|씨라이프|츄라우미|마린월드/, '🐠'], [/나이트 사파리|사파리/, '🦁'], [/동물원|판다/, '🐼'], [/사슴/, '🦌'], [/원숭이/, '🐒'],
+    [/워터파크|물놀이|수영장|키즈클럽/, '🏊'], [/놀이공원|빈원더스|판타지/, '🎡'], [/대관람차/, '🎡'], [/로프웨이|곤돌라|케이블카|피크트램/, '🚡'],
+    [/신사(?!이바시)|텐만구|신궁/, '⛩️'], [/성당|십자가/, '⛪'], [/사원|왓|데라|대불|부다|참탑|성황묘|센소지|도다이지|천단/, '🛕'], [/오사카성|자금성|왕궁/, '🏯'], [/장성/, '🧱'],
+    [/타워|스카이트리|동방명주|101/, '🗼'], [/천등|소원등/, '🏮'], [/야시장|포장마차/, '🏮'], [/시장|마켓/, '🛍️'], [/온천|가족탕|머드/, '♨️'],
+    [/선셋/, '🌅'], [/야경|분수|라이트|랩소디/, '🌃'], [/열차|기찻길/, '🚂'], [/운하/, '🛶'], [/오르골/, '🎶'], [/르타오|시로이/, '🍰'],
+    [/건담/, '🤖'], [/팀랩/, '🎨'], [/포켓몬/, '⚡'], [/키자니아/, '👷'], [/교차로/, '🚦'], [/근위병/, '💂'], [/렌터카/, '🚗'], [/마사지/, '💆'],
+    [/비치|해변|섬|해양공원/, '🏖️'], [/대교|골든브릿지/, '🌉'], [/산|만좌모|오행산|전망/, '⛰️'], [/광장|기념당|고궁|박물관/, '🏛️'],
+    [/공원|가든|가로수|호수|플라워|지질|폭포/, '🌳'], [/마을|올드타운|옛거리|수향/, '🏘️'], [/거리|상점가|몰|빌리지|신톈디|시먼딩|융캉제|차이나타운|아이콘시암/, '🛍️']];
+  const EMO_FOOD = [[/텐동|튀김/, '🍤'], [/쿠시카츠|사테|꼬치/, '🍢'], [/몬자야키/, '🍳'], [/함바그|버거/, '🍔'], [/나베|샤브/, '🍲'], [/모치|경단/, '🍡'], [/고로케/, '🧆'], [/타코라이스/, '🌮'],
+    [/샤오룽바오|딘타이펑/, '🥟'], [/쫑즈|오니기리|가마메시/, '🍙'], [/카오야|오리/, '🦆'], [/송어|생선/, '🐟'], [/찻집/, '🍵'], [/반쎄오/, '🥞'], [/뷔페|푸드코트|호커/, '🍱'],
+    [/반미|토스트/, '🥖'], [/까오러우|미꽝|팟타이|락사|반깐/, '🍜'], [/넴느엉/, '🌯'], [/쏨땀/, '🥗'], [/레촌|돼지/, '🐖'], [/카오만가이/, '🍗'], [/라멘|우동|소바|국수|쌀국수|면|누들|미엔|퍼|포 /, '🍜'], [/스시|초밥/, '🍣'], [/타코야키|오코노미/, '🐙'], [/딤섬|만두|샤오롱|교자/, '🥟'], [/카레|커리/, '🍛'],
+    [/야키니쿠|고기|바비큐|BBQ|스테이크|돈카츠|규/, '🍖'], [/해산물|씨푸드|크랩|게|새우|굴/, '🦀'], [/빙수|아이스|젤라또|디저트|케이크|푸딩|망고/, '🍧'], [/카페|커피|차/, '🍵'],
+    [/치킨|닭/, '🍗'], [/빵|베이커리|타르트/, '🥐'], [/밥|덮밥|볶음밥|나시/, '🍚'], [/버거/, '🍔'], [/피자/, '🍕']];
+  const emo = (t, table, dflt) => { for (const [re, e] of table) if (re.test(t)) return e; return dflt; };
+  const ico = (e, cls) => `<span class="${cls || 'ico'}" aria-hidden="true">${e}</span>`;
+  const WHO_EMO = (m) => m.type === 'infant' ? '👶' : m.type === 'child' ? (m.sex === 'f' ? '👧' : '👦') : m.type === 'senior' ? (m.sex === 'f' ? '👵' : '👴') : (m.sex === 'f' ? '👩' : '👨');
+  const wxEmo = (w) => !w ? '' : w.rain >= 50 ? '🌧️' : w.max <= 3 ? '❄️' : w.max >= 28 ? '☀️' : w.rain >= 30 ? '🌦️' : '⛅';
+  const DOOR_EMO = { '가족 여권': '🛂', '지갑·카드': '👛', '휴대폰': '📱', '충전기·보조배터리': '🔋', '약': '💊' };
+
   const $ = (s) => document.querySelector(s);
   const app = $('#app');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -146,7 +175,7 @@
         <div class="board big demo" aria-hidden="true"><div class="flaps">${'D-60'.split('').map((c, i) => `<span class="flap" style="--i:${i}">${c}</span>`).join('')}</div></div>
         <h2>어디로, 누구랑 가요?</h2>
         <p>나라와 코스, 함께 갈 가족만 고르면 준비물·일정·맛집·D-day 할 일을 한 번에 짜드려요. 할 일은 끝낼 때까지 계속 알려드려요.</p>
-        <a class="btn primary wide" href="#/new">여행 만들기</a>
+        <a class="new-trip" href="#/new"><span class="nt-plus" aria-hidden="true">＋</span><span class="nt-t"><b>새 여행 만들기</b><small>나라·코스·가족만 고르면 끝</small></span></a>
       </section>
       ${exploreBlock()}</main>`;
     }
@@ -158,11 +187,11 @@
           ${due.length > 3 ? `<p class="more">나머지 ${due.length - 3}개는 여행 화면에 있어요. 하나씩 끝내면 다음 걸 보여드릴게요.</p>` : ''}`
         : `<p class="calm">오늘은 할 일이 없어요. 다음 할 일 날짜가 되면 알려드릴게요.</p>`}
       </section>
+      <a class="new-trip" href="#/new"><span class="nt-plus" aria-hidden="true">＋</span><span class="nt-t"><b>새 여행 만들기</b><small>나라·코스·가족만 고르면 끝</small></span></a>
       <section class="trips">
         <h2>내 여행</h2>
         <ul class="trip-list">${S.trips.filter((t) => phase(t).kind !== 'after').sort((a, b) => a.start.localeCompare(b.start)).map((t) => tripLine(t)).join('')}</ul>
         ${past.length ? `<details class="past"><summary>다녀온 여행 ${past.length}개</summary><ul class="trip-list">${past.map((t) => tripLine(t)).join('')}</ul></details>` : ''}
-        <a class="btn wide" href="#/new">새 여행 만들기</a>
       </section>
       ${exploreBlock()}</main>`;
   }
@@ -178,7 +207,7 @@
       ${regions.map((r) => `<h3 class="region">${esc(r)}</h3><div class="x-grid">${countryIds().filter((id) => COUNTRIES[id].region === r).map((id) => {
         const cs = COURSES.filter((c) => c.c === id), best = cs.filter((c) => RANK[c.id]).sort((a, b) => RANK[a.id][0] - RANK[b.id][0])[0];
         const min = Math.min(...cs.map((c) => estOf(c)[0]));
-        return `<a class="x-card" href="#/explore/${id}"><strong>${esc(COUNTRIES[id].name)}</strong>
+        return `<a class="x-card" href="#/explore/${id}">${ART.scene((best || cs[0]).id, 'x-art')}<strong>${esc(COUNTRIES[id].name)}</strong>
           <span>코스 ${cs.length}개${best ? ` · 인기 ${RANK[best.id][0]}위` : ''}</span><span class="x-min">${won(min)}부터</span></a>`;
       }).join('')}</div>`).join('')}</section>`;
   }
@@ -192,7 +221,7 @@
           <dl><dt>비자</dt><dd>${esc(k.visa)}</dd><dt>돈</dt><dd>${esc(k.cur)}</dd><dt>전기</dt><dd>${esc(k.plug)}</dd></dl></section>
         ${cs.map((c) => {
           const hs = (HOTELS[c.id] || []).slice().sort((a, b) => b.reviews - a.reviews);
-          return `<article class="x-course">
+          return `<article class="x-course">${ART.scene(c.id, 'xc-art')}
             <h2>${rankBadge(c.id)}${esc(c.name)}</h2>
             <p class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</p>${shipBadge(c.id)}
             <p class="x-price"><b>${wonRange(estOf(c))}</b><small>어른 2 + 아이 1 · 항공+숙소 예상</small></p>
@@ -208,7 +237,7 @@
   }
   function tripLine(t) {
     const c = E.course(t.courseId), ph = phase(t), tl = taskList(t), done = tl.filter((x) => x.done).length;
-    return `<li><a href="#/trip/${t.id}/tasks"><span class="tl-d">${esc(ph.text)}</span>
+    return `<li><a href="#/trip/${t.id}/tasks"><span class="tl-thumb">${ART.scene(c.id, 'tl-art')}<span class="tl-d">${esc(ph.text)}</span></span>
       <span class="tl-main"><strong>${esc(c.name)}</strong><span>${esc(COUNTRIES[c.c].name)} · ${esc(E.label(t.start))} · 할 일 ${done}/${tl.length}</span>${partyOf(t).length ? `<span class="tl-party">${esc(partyLabel(t))}</span>` : ''}</span></a>
       <button class="tl-del" data-act="delete-trip" data-trip="${t.id}" aria-label="${esc(c.name)} ${esc(E.label(t.start))} 여행 지우기">지우기</button></li>`;
   }
@@ -250,7 +279,7 @@
     }
     if (W.step === 2) {
       body = `<h2 class="q">${esc(COUNTRIES[W.c].name)} — 어떤 코스로 갈까요?</h2>
-        <ul class="courses">${COURSES.filter((c) => c.c === W.c).sort((a, b) => (RANK[a.id] ? RANK[a.id][0] : 99) - (RANK[b.id] ? RANK[b.id][0] : 99)).map((c) => `<li><button class="course${W.courseId === c.id ? ' on' : ''}" data-act="pick-course" data-id="${c.id}">
+        <ul class="courses">${COURSES.filter((c) => c.c === W.c).sort((a, b) => (RANK[a.id] ? RANK[a.id][0] : 99) - (RANK[b.id] ? RANK[b.id][0] : 99)).map((c) => `<li><button class="course${W.courseId === c.id ? ' on' : ''}" data-act="pick-course" data-id="${c.id}">${ART.scene(c.id, 'c-art')}
           <strong>${rankBadge(c.id)}${esc(c.name)}</strong>
           ${FARE[c.id] ? `<span class="c-price">항공 1인 왕복 약 ${FARE[c.id][0]}~${FARE[c.id][1]}만원${isFinite(cheapest(c.id)) ? ` · 인기 숙소 1박 ${won(cheapest(c.id))}부터` : ''}</span>` : ''}<span class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</span>${shipBadge(c.id)}
           <span class="c-days">${c.days.map((d) => esc(d.t)).join(' → ')}</span>
@@ -417,6 +446,7 @@
     if (tab === 'pack') body = viewPack(trip);
     if (tab === 'memo') body = viewMemo(trip);
     return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>${esc(c.name)}</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠<span class="hb-t"> 처음으로</span></a></header>
+      ${tab === 'tasks' ? `<div class="trip-hero">${ART.scene(c.id, 'hero-art')}</div>` : ''}
       ${board(trip, false)}
       <details class="date-edit"${dateOpen === trip.id ? ' open' : ''}><summary>📅 출발일·귀국일 바꾸기</summary>
         <div class="row">
@@ -515,7 +545,7 @@
         const foods = (d.f || []).filter((x) => foodOk(x[2]));
         const { stops, used } = dayStops(trip, d), extra = foods.slice(used);
         let prev = d.no === 1 ? (E.byShip(trip) ? FERRY[trip.courseId].to : c.airName) : null;
-        return `<li class="day"><header><span class="d-no">${d.no}일차</span><h2>${esc(d.t)}</h2><span class="d-date">${esc(E.label(d.date))}${w ? ` · ${w.min}~${w.max}°${w.rain >= 50 ? ` · 비 ${w.rain}%` : ''}` : ''}</span></header>
+        return `<li class="day"><header><span class="d-no">${d.no}일차</span><h2>${esc(d.t)}</h2><span class="d-date">${esc(E.label(d.date))}${w ? ` · <span aria-hidden="true">${wxEmo(w)}</span> ${w.min}~${w.max}°${w.rain >= 50 ? ` · 비 ${w.rain}%` : ''}` : ''}</span></header>
           ${(() => { const n = (trip.hidden || []).filter((x) => x.startsWith(`${d.no}|`)).length; return n ? `<button class="btn small ghost" data-act="spot-restore" data-trip="${trip.id}" data-day="${d.no}">↺ 뺀 곳 ${n}개 되돌리기</button>` : ''; })()}
           ${d.s.length ? `<button class="btn small ghost route-btn" data-act="route" data-trip="${trip.id}" data-day="${d.no}">🗺 이동경로 지도로 보기</button><div class="route-slot"></div>` : ''}
           ${d.s.length && !stops.length ? '<p class="note">이 날 갈 곳을 모두 뺐어요. 숙소 근처에서 자유롭게 보내는 날이에요. 위의 "되돌리기"로 다시 넣을 수 있어요.</p>' : ''}
@@ -524,19 +554,19 @@
             const from = prev; prev = sp.q;
             if (sp.meal) return `<li class="spot meal">
               <div class="leg">${esc(sp.t)}${from ? ` <a href="${dir(from, sp.q)}" target="_blank" rel="noopener">길찾기</a>` : ''}</div>
-              <div class="sp-main"><span class="meal-tag">🍴 ${sp.meal}</span><a class="sp-name" href="${maps(sp.q)}" target="_blank" rel="noopener">${esc(sp.n)}</a>
-                ${sp.tags.includes('k') ? '<span class="badge kid">아이 동반 무난</span>' : ''}${sp.tags.includes('v') ? '<span class="badge">채식 가능</span>' : ''}${sp.tags.includes('h') ? '<span class="badge">매움</span>' : ''}</div>
+              <div class="sp-main">${ico(emo(sp.n, EMO_FOOD, '🍽️'), 'sp-ico food-ico')}<span class="meal-tag">🍴 ${sp.meal}</span><a class="sp-name" href="${maps(sp.q)}" target="_blank" rel="noopener">${esc(sp.n)}</a>
+                ${sp.tags.includes('k') ? '<span class="badge kid">🧒 아이 동반 무난</span>' : ''}${sp.tags.includes('v') ? '<span class="badge">🥗 채식 가능</span>' : ''}${sp.tags.includes('h') ? '<span class="badge">🌶️ 매움</span>' : ''}</div>
             </li>`;
             return `<li class="spot">
               <div class="leg">${esc(sp.t || '')}${from ? ` <a href="${dir(from, sp.q)}" target="_blank" rel="noopener">길찾기</a>` : ''}</div>
-              <div class="sp-main"><a class="sp-name" href="${maps(sp.q)}" target="_blank" rel="noopener">${esc(sp.n)}</a>
-                ${sp.k ? '<span class="badge kid">아이들이 좋아해요</span>' : ''}${sp.c ? '<span class="badge">복장 규정</span>' : ''}${sp.r ? '<span class="badge book">미리 예약</span>' : ''}</div>
+              <div class="sp-main">${ico(emo(sp.n, EMO_SPOT, '📍'), 'sp-ico')}<a class="sp-name" href="${maps(sp.q)}" target="_blank" rel="noopener">${esc(sp.n)}</a>
+                ${sp.k ? '<span class="badge kid">🧸 아이들이 좋아해요</span>' : ''}${sp.c ? '<span class="badge">👗 복장 규정</span>' : ''}${sp.r ? '<span class="badge book">📅 미리 예약</span>' : ''}</div>
               ${sp.warn ? `<p class="warn">${esc(sp.warn)}</p>` : ''}
               ${!sp.port && !isAirport(sp) ? `<button class="btn small ghost sp-del" data-act="spot-hide" data-trip="${trip.id}" data-key="${esc(`${d.no}|${sp.n}`)}" aria-label="${esc(sp.n)} 일정에서 빼기">일정에서 빼기</button>` : ''}
             </li>`;
           }).join('')}</ol>
-          ${d.s.length ? `<div class="food"><h3>${used ? '근처 맛집 더 보기' : '근처 맛집'}</h3>
-            ${extra.length ? `<ul>${extra.map(([n, q, tags]) => `<li><a href="${maps(q)}" target="_blank" rel="noopener">${esc(n)}</a>${tags.includes('h') ? ' <small>매움</small>' : ''}</li>`).join('')}</ul>`
+          ${d.s.length ? `<div class="food"><h3>🍽️ ${used ? '근처 맛집 더 보기' : '근처 맛집'}</h3>
+            ${extra.length ? `<ul>${extra.map(([n, q, tags]) => `<li>${ico(emo(n, EMO_FOOD, '🍽️'))}<a href="${maps(q)}" target="_blank" rel="noopener">${esc(n)}</a>${tags.includes('h') ? ' <small>🌶️ 매움</small>' : ''}</li>`).join('')}</ul>`
               : used ? '' : '<p class="note">필터에 맞는 추천이 없어요. 아래 지도에서 찾아보세요.</p>'}
             <a class="more-link" href="${maps(`${(d.s[d.s.length - 1] || d.s[0]).q} 맛집`)}" target="_blank" rel="noopener">이 근처 맛집 지도에서 더 보기</a></div>` : ''}
         </li>`;
@@ -632,10 +662,10 @@
     const groups = E.packing(trip), p = trip.packed || {};
     const total = groups.reduce((n, g) => n + g.items.length, 0), got = groups.reduce((n, g) => n + g.items.filter((i) => p[i.id]).length, 0);
     const doorDone = trip.door || {};
-    return `<section class="door"><h2>집 나서기 전 문 앞 체크</h2>
-        <div class="door-row">${E.DOOR.map((n) => `<label class="door-item${doorDone[n] ? ' on' : ''}"><input type="checkbox" data-act="door" data-trip="${trip.id}" data-name="${esc(n)}" ${doorDone[n] ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div></section>
-      <div class="progress" role="progressbar" aria-valuenow="${got}" aria-valuemin="0" aria-valuemax="${total}" aria-label="짐 싸기 진행률"><span style="width:${Math.round(got / total * 100)}%"></span><em>${got}/${total} 챙김</em></div>
-      ${groups.map((g) => `<section class="pack"><h2>${esc(g.title)}</h2><ul>${g.items.map((i) => `<li><label class="check"><input type="checkbox" data-act="pack" data-trip="${trip.id}" data-item="${esc(i.id)}" ${p[i.id] ? 'checked' : ''}><span class="box" aria-hidden="true"></span><span class="t-title">${esc(i.n)}</span></label></li>`).join('')}</ul></section>`).join('')}`;
+    return `<section class="door"><h2>🚪 집 나서기 전 문 앞 체크</h2>
+        <div class="door-row">${E.DOOR.map((n) => `<label class="door-item${doorDone[n] ? ' on' : ''}"><input type="checkbox" data-act="door" data-trip="${trip.id}" data-name="${esc(n)}" ${doorDone[n] ? 'checked' : ''}><span><b class="de" aria-hidden="true">${DOOR_EMO[n] || '✅'}</b> ${esc(n)}</span></label>`).join('')}</div></section>
+      <div class="progress" role="progressbar" aria-valuenow="${got}" aria-valuemin="0" aria-valuemax="${total}" aria-label="짐 싸기 진행률"><span style="width:${Math.round(got / total * 100)}%"></span><em>🧳 ${got}/${total} 챙김${got === total && total ? ' · 다 챙겼어요 🎉' : ''}</em></div>
+      ${groups.map((g) => `<section class="pack"><h2>${ico(g.who ? WHO_EMO(g.who) : emo(g.title, EMO_GROUP, '🎒'), 'h-ico')}${esc(g.title)}</h2><ul>${g.items.map((i) => `<li><label class="check"><input type="checkbox" data-act="pack" data-trip="${trip.id}" data-item="${esc(i.id)}" ${p[i.id] ? 'checked' : ''}><span class="box" aria-hidden="true"></span>${ico(emo(i.n, EMO_PACK, '📦'))}<span class="t-title">${esc(i.n)}</span></label></li>`).join('')}</ul></section>`).join('')}`;
   }
 
   function viewMemo(trip) {

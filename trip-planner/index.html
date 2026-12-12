@@ -654,9 +654,9 @@ summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 .spends li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .spends li:last-child { border-bottom: 0; }
 .sp-cat { font-size: 1.2rem; }
-.sp-main { display: grid; min-width: 0; }
-.sp-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; }
-.sp-main small { color: var(--muted); font-size: .8rem; }
+.spends .sp-main { display: grid; min-width: 0; }
+.spends .sp-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; }
+.spends .sp-main small { color: var(--muted); font-size: .8rem; }
 .sp-krw { font: 600 .95rem var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .settle p { margin: 0 0 10px; line-height: 1.5; }
 .moves li { padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: .95rem; }
@@ -669,6 +669,44 @@ summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 .bud-tag.warn { color: #FFB35C; } .bud-tag.over { color: #FF8A92; }
 .tabs a { font-size: .875rem; }
 @media (max-width: 359px) { .board:not(.big) .flap { font-size: 1.3rem; } .flaps { flex-wrap: wrap; } .members li { flex-wrap: wrap; } .members li > span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; } .family { padding-left: 12px; padding-right: 12px; } .board.big { padding: 18px 14px; } .board.big .flap { font-size: 1.9rem; } .trip-list li { flex-wrap: wrap; } .trip-list li > a { flex-basis: 100%; overflow-wrap: anywhere; } .trip-list a > * { min-width: 0; } .tl-del { margin: 0 8px 8px auto; align-self: auto; } .fam-link, .trip-del { flex-basis: 100%; } .hb-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .home-btn { min-width: 44px; justify-content: center; padding: 0 10px; } .top h1 { min-width: 0; overflow-wrap: anywhere; } .bud-left { font-size: 1.5rem; overflow-wrap: anywhere; } .bud, .spend-add, .bud-cats, .spend-log, .settle { padding-left: 12px; padding-right: 12px; } .date-edit .row label { flex-basis: 100%; min-width: 0; } .amt { flex-basis: 100%; min-width: 0; } .board { flex-direction: column; align-items: flex-start; } .board-meta { min-width: 0; overflow-wrap: anywhere; } .date-edit input, .spend-form input, .spend-form select, .bud-edit input { min-width: 0; max-width: 100%; box-sizing: border-box; } .row2 { grid-template-columns: 1fr; } .bud-cats li { grid-template-columns: 1fr; gap: 4px; } .bc-val { text-align: left; } .spends li { grid-template-columns: auto minmax(0, 1fr); } .sp-krw { grid-column: 2; } .spends li .btn { grid-column: 2; justify-self: start; } }
+
+/* ── 여행지 그림 · 새 여행 버튼 ── */
+.new-trip { display: flex; align-items: center; gap: 14px; min-height: 64px; margin: 16px 0 4px; padding: 12px 18px; border-radius: var(--r-panel); background: #1F5FD1; color: #fff; text-decoration: none; box-shadow: 0 6px 16px -6px rgba(31, 95, 209, .55); transition: transform .15s, background .15s; }
+.new-trip:hover { background: #1A52B8; }
+.new-trip:active { transform: scale(.985); }
+.new-trip:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 7px var(--sign); }
+.nt-plus { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #1F5FD1; font-size: 1.4rem; font-weight: 800; }
+.nt-t { display: grid; gap: 2px; min-width: 0; }
+.nt-t b { font-size: var(--fs-m); letter-spacing: -.02em; }
+.nt-t small { font-size: var(--fs-xs); opacity: .9; }
+.empty .new-trip { margin-top: 18px; }
+.trip-list a { align-items: center; }
+.tl-art { flex: none; width: 64px; height: 64px; border-radius: 12px; display: block; }
+.x-card { overflow: hidden; }
+.x-art { display: block; width: calc(100% + 32px); height: 84px; margin: -14px -16px 8px; }
+.xc-art { display: block; width: calc(100% + 40px); height: 140px; margin: -20px -20px 4px; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+.x-course { overflow: hidden; }
+.c-art { display: block; width: calc(100% + 36px); height: 96px; margin: -18px -18px 6px; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+.course { overflow: hidden; }
+.trip-hero { margin: 0 0 -28px; border-radius: var(--r-panel) var(--r-panel) 0 0; overflow: hidden; }
+.hero-art { display: block; width: 100%; height: 110px; }
+.trip-hero + .board { position: relative; }
+.tl-thumb { position: relative; flex: none; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; }
+.tl-thumb .tl-art { width: 100%; height: 100%; border-radius: 0; }
+.tl-thumb .tl-d { position: absolute; left: 0; right: 0; bottom: 0; min-width: 0; padding: 3px 0; border: 0; background: rgba(21, 35, 63, .82); color: #fff; font: 700 .8rem/1.2 var(--mono); text-align: center; }
+.tl-main { min-width: 0; }
+@media (max-width: 359px) { .tl-thumb { width: 56px; height: 56px; } .fam-link { flex-wrap: wrap; padding: 8px 12px; } .fl-t, .fam-link small { white-space: normal; } .new-trip { padding: 12px; gap: 10px; } }
+
+/* ── 이모지 그림말 ── */
+.ico { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--sign) 18%, var(--paper)); font-size: 1.15rem; line-height: 1; }
+.pack .check { gap: 10px; }
+.h-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 8px; border-radius: 9px; background: color-mix(in srgb, var(--sign) 22%, var(--paper)); font-size: 1.05rem; vertical-align: middle; }
+.door-item .de { font-weight: inherit; }
+.sp-ico { flex: none; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, #1F5FD1 12%, var(--paper)); box-shadow: 0 0 0 1px var(--line); font-size: 1.25rem; line-height: 1; }
+.food-ico { background: color-mix(in srgb, #F28C5B 16%, var(--paper)); }
+.sp-main .sp-name { min-width: 0; }
+.food li { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.food li .ico { width: 28px; height: 28px; font-size: 1rem; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -676,6 +714,7 @@ summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 <noscript>자바스크립트를 켜야 쓸 수 있어요.</noscript>
 <script src="data.js"></script>
 <script src="engine.js"></script>
+<script src="art.js"></script>
 <script src="route.js"></script>
 <script src="app.js"></script>
 </body>

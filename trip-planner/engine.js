@@ -123,7 +123,7 @@ window.TripEngine = (function () {
     const clim = CLIMATE[c.climate[month]];
     const days = trip.nights + 1;
     const groups = [];
-    const g = (title, items) => { if (items.length) groups.push({ title, items: items.map((n) => ({ id: `${title}:${n}`, n })) }); };
+    const g = (title, items, who) => { if (items.length) groups.push({ title, who, items: items.map((n) => ({ id: `${title}:${n}`, n })) }); };
 
     g('서류·돈', ['여권 (가족 모두)', '여권 사본·사진 (휴대폰에도)', '트래블카드·신용카드', `현지 현금 (${k.cur.split(' ')[0]})`, '예약 확인 화면 캡처']);
     g('전자기기', ['휴대폰 충전기', '보조배터리 (기내 가방)', ...(k.adapter ? [`콘센트 어댑터 — ${k.plug}`] : []), '멀티탭']);
@@ -141,7 +141,7 @@ window.TripEngine = (function () {
       if ((m.tags || []).includes('allergy')) it.push(`알레르기 카드 (${m.allergy || '재료'})`, '항히스타민제 / 처방받은 응급약');
       if ((m.tags || []).includes('mobility')) it.push('무릎 보호대·지팡이');
       if ((m.tags || []).includes('motion')) it.push('멀미약');
-      g(m.name, it);
+      g(m.name, it, m);
     });
 
     if (c.days.some((d) => d.s.some((s) => s.c))) g('사원·성당 방문', ['긴 바지·긴 치마', '어깨 가리는 옷 (아이 것도)']);
