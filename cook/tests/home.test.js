@@ -99,7 +99,7 @@ test("👶 아이가 잘 먹는 바로가기", () => withApp(async page => {
 test("placeholder·sub 문구", () => withApp(async page => {
   assert.strictEqual(await page.getAttribute("#dishSearch", "placeholder"), "🔍 먹고 싶은 요리나 재료를 쳐 보세요");
   assert.strictEqual((await page.innerText("#view-sense .hd .sub")).trim(), "처음이어도 괜찮아요. 같이 하나씩 해요.");
-  assert.strictEqual((await page.innerText("#view-find .hd .sub")).trim(), "이름이나 재료로 찾거나, 땡기는 맛으로 골라요");
+  assert.strictEqual((await page.innerText("#view-find .hd .sub")).trim(), "이름이나 재료로 찾거나, 맛이나 음식 종류로 골라요");
 }));
 
 /* ── Task 2: 집밥 요리 약 100개 ── */

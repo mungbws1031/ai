@@ -451,6 +451,11 @@
   .shorts-open{margin-top:8px;width:100%}
   .shorts-msg{font-size:13.5px;line-height:1.5;margin-top:8px;color:var(--muted)}
   .shorts-msg:empty{display:none}
+  .ch-list{margin-top:12px;padding-top:12px;border-top:1px dashed var(--border)}
+  .ch-h{font-size:13.5px;font-weight:800;margin-bottom:8px}
+  .ch-grid{display:flex;flex-wrap:wrap;gap:6px}
+  .shorts .ch-btn{min-height:44px;padding:8px 12px;font-size:13.5px;font-weight:700;border-radius:999px}
+  .ch-note{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.5}
   .shorts-msg .shorts-paste{margin-left:6px;padding:4px 10px;font-size:13px}
   .df-mine .df-row{display:flex;gap:6px}
   .df-mine .df-row .df-item{flex:1}
@@ -496,6 +501,19 @@
   .cook-kid-msg{font-size:14px;line-height:1.6;margin:0 0 8px;word-break:keep-all}
   .df-none{font-size:13px;color:var(--muted);background:var(--surface);border-radius:12px;padding:12px}
   .sense-or{margin-top:14px}
+  .pick-tabs{display:flex;gap:6px;margin:16px 16px 4px;padding:4px;background:var(--surface);border:1.5px solid var(--border);border-radius:14px}
+  .pick-tab{flex:1;min-height:44px;font-family:var(--body);font-size:14px;font-weight:800;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
+  .pick-tab.on{background:var(--accent);color:#1a130c}
+  #pickKind[hidden],#pickTaste[hidden]{display:none}
+  .kind-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 16px 0}
+  .kind-chip{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:var(--body);font-size:13.5px;font-weight:800;border:1.5px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);cursor:pointer}
+  .kind-chip .kc-em{font-size:22px}
+  .kind-chip .kc-n{font-size:11.5px;font-weight:600;color:var(--muted)}
+  .kind-chip.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+  #kindDetail{margin:12px 16px 0}
+  .kind-desc{font-size:13.5px;color:var(--muted);margin-bottom:8px;line-height:1.5}
+  .kind-list{display:flex;flex-wrap:wrap;gap:6px}
+  .kind-dish{min-height:44px;padding:8px 12px;font-family:var(--body);font-size:14px;font-weight:700;border:1.5px solid var(--border);border-radius:999px;background:#fff;color:var(--text);cursor:pointer}
   .toastmsg{position:fixed;left:50%;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 64px);transform:translateX(-50%);background:#2B2620;color:#fff;border-radius:99px;padding:9px 16px;font-size:13px;font-weight:700;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;max-width:90%}
   .toastmsg.show{opacity:1}
   .style-cart-btn{margin-top:10px}
@@ -788,7 +806,7 @@
       <div class="kicker">찾기</div>
       <div class="row">
         <div class="avatar" style="background:linear-gradient(135deg,#9B59B6,#5A1E80)">🔍</div>
-        <div><div class="name">요리 찾기</div><div class="sub">이름이나 재료로 찾거나, 땡기는 맛으로 골라요</div></div>
+        <div><div class="name">요리 찾기</div><div class="sub">이름이나 재료로 찾거나, 맛이나 음식 종류로 골라요</div></div>
       </div>
     </div>
     <div class="shorts" id="shortsBox" hidden>
@@ -797,14 +815,15 @@
       <button type="button" class="shorts-open" id="shortsPasteOpen">📋 레시피 글 붙여넣기</button>
       <div class="shorts-paste-box" id="shortsPasteBox" hidden><textarea id="shortsText" rows="5" placeholder="재료와 만드는 순서가 있는 글을 붙여넣으세요" aria-label="레시피 글"></textarea><button type="button" id="shortsTextGo">레시피 글로 만들기</button></div>
       <div class="shorts-msg" id="shortsMsg" aria-live="polite"></div>
+      <div class="ch-list"><div class="ch-h">📺 이런 채널에서 쇼츠를 골라 보세요</div><div class="ch-grid" id="chGrid"></div><div class="ch-note">마음에 드는 쇼츠의 공유 → 링크 복사 후 위 칸에 붙여넣으세요</div></div>
     </div>
     <div class="dish-find">
       <input type="search" id="dishSearch" placeholder="🔍 먹고 싶은 요리나 재료를 쳐 보세요" aria-label="요리 찾기" autocomplete="off" />
       <div id="dishResults"></div>
     </div>
-    <div class="savedhdr sense-or">또는 땡기는 맛으로 고르기</div>
-    <div id="senseGrid"></div>
-    <div id="senseDetail"></div>
+    <div class="pick-tabs" role="tablist" aria-label="고르는 방법"><button type="button" class="pick-tab on" role="tab" aria-selected="true" data-pick="taste">😋 맛으로 고르기</button><button type="button" class="pick-tab" role="tab" aria-selected="false" data-pick="kind">🍽 음식 종류로 고르기</button></div>
+    <div id="pickTaste"><div id="senseGrid"></div><div id="senseDetail"></div></div>
+    <div id="pickKind" hidden><div id="kindGrid" class="kind-grid"></div><div id="kindDetail"></div></div>
   </section>
 
   <!-- ════════ 더보기 ════════ -->
@@ -2192,6 +2211,50 @@ function applySenseToExplore(idx){
 }
 buildSense();
 
+/* ── 음식 종류로 고르기 (한 요리가 여러 종류에 들어갈 수 있어요) ── */
+const KIND_NAMES={
+  brunch:["프렌치토스트","에그인헬","양송이 수프","토마토 스파게티","스크램블에그","토마토 계란볶음","길거리 토스트","핫케이크","식빵피자","오므라이스"],
+  guest:["잡채","갈비찜","떡갈비","수육","LA갈비구이","함박스테이크","동그랑땡","삼계탕","꼬막비빔밥","치킨 스테이크","알리오올리오","닭갈비","애호박전","코다리조림","소고기 장조림"],
+  elder:["소고기 채소죽","계란찜","소고기무국","미역국","북엇국","시금치된장국","된장찌개","갈비찜","동태찌개","삼계탕","연근조림","두부조림","코다리조림","고등어조림","콩나물밥","잔치국수","칼국수","수육","시금치나물","소고기 장조림","두부부침"]
+};
+const KIND_GROUPS=[
+  {id:"main",em:"🍖",nm:"메인요리",desc:"밥상 가운데 놓는 고기·생선·덮밥 요리예요",cats:["stir","rice","western"],not:["프렌치토스트","에그인헬","양송이 수프"]},
+  {id:"soup",em:"🍲",nm:"국·찌개",desc:"밥 옆에 놓는 국물 요리예요",cats:["soup"],plus:["양송이 수프"]},
+  {id:"side",em:"🥢",nm:"반찬",desc:"만들어 두고 며칠 꺼내 먹기 좋은 반찬이에요",cats:["side","egg"]},
+  {id:"noodle",em:"🍜",nm:"면 요리",desc:"한 그릇으로 끝나는 국수·면이에요",cats:["noodle"]},
+  {id:"brunch",em:"🥪",nm:"브런치",desc:"늦은 아침, 가볍게 차리는 한 접시예요",names:"brunch"},
+  {id:"snack",em:"🍪",nm:"간식",desc:"출출할 때, 아이 하원 후에 좋아요",cats:["snack"]},
+  {id:"guest",em:"🎉",nm:"손님대접",desc:"상에 올리면 근사해 보이는 요리예요",names:"guest"},
+  {id:"kid",em:"👶",nm:"아이식사",desc:"맵지 않고 아이가 잘 먹는 요리예요",kid:true},
+  {id:"elder",em:"👵",nm:"어르신대접",desc:"부드럽고 자극이 덜해 어르신이 드시기 편해요",names:"elder"}
+];
+function kindDishes(id){
+  const g=KIND_GROUPS.find(k=>k.id===id); if(!g) return [];
+  const base=HOME.filter(h=>!h.mine);
+  if(g.names) return KIND_NAMES[g.names].map(n=>base.find(h=>h.name===n)).filter(Boolean);
+  return base.filter(h=>(g.kid?h.kid:(g.cats||[]).includes(h.cat)||(g.plus||[]).includes(h.name))&&!(g.not||[]).includes(h.name));
+}
+let selectedKind=null;
+function buildKinds(){
+  $("kindGrid").innerHTML=KIND_GROUPS.map(g=>`<button type="button" class="kind-chip" data-kind="${g.id}"><span class="kc-em">${g.em}</span>${g.nm}<span class="kc-n">${kindDishes(g.id).length}가지</span></button>`).join("");
+}
+function selectKind(id){
+  selectedKind=selectedKind===id?null:id;
+  document.querySelectorAll(".kind-chip").forEach(c=>c.classList.toggle("on",c.dataset.kind===selectedKind));
+  if(!selectedKind){ $("kindDetail").innerHTML=""; return; }
+  const g=KIND_GROUPS.find(k=>k.id===id);
+  $("kindDetail").innerHTML=`<div class="kind-desc">${g.em} ${g.desc}</div><div class="kind-list">${kindDishes(id).map(h=>`<button type="button" class="kind-dish" data-dish="${esc(h.name)}">${h.emoji||""} ${esc(h.name)}</button>`).join("")}</div>`;
+  setTimeout(()=>{ const d=$("kindDetail"); if(d&&d.scrollIntoView) d.scrollIntoView({behavior:"smooth",block:"nearest"}); },80);
+}
+$("kindGrid").addEventListener("click",e=>{ const c=e.target.closest(".kind-chip"); if(c) selectKind(c.dataset.kind); });
+$("kindDetail").addEventListener("click",e=>{ const b=e.target.closest(".kind-dish"); if(b) openDishByName(b.dataset.dish); });
+document.querySelectorAll(".pick-tab").forEach(t=>t.addEventListener("click",()=>{
+  const kind=t.dataset.pick==="kind";
+  document.querySelectorAll(".pick-tab").forEach(x=>{ const on=x===t; x.classList.toggle("on",on); x.setAttribute("aria-selected",on?"true":"false"); });
+  $("pickTaste").hidden=kind; $("pickKind").hidden=!kind;
+}));
+buildKinds();
+
 /* ── 탐색 (시뮬레이터) ── */
 let t={salt:6,sweet:4,sour:2,umami:7,spicy:1}, synergy=0, isGold=false, displayVec={...t};
 const slidersEl=$("sliders"), sliderInputs={}, sliderVals={};
@@ -2832,6 +2895,18 @@ async function convertRecipe(body){
 if(RECIPE_API) $("shortsBox").hidden=false;
 /* https:// 없이 붙여 넣은 유튜브 주소도 받는다 */
 function normalizeLink(v){ const t=String(v||"").trim(); return /^(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/)/i.test(t)?"https://"+t:t; }
+const SHORTS_CHANNELS=[
+  {n:"🍳 백종원",h:"@paik_jongwon"},
+  {n:"⏱ 1분요리 뚝딱이형",h:"@1mincook"},
+  {n:"📖 만개의레시피",h:"@만개의레시피"},
+  {n:"🍚 하루한끼",h:"@onemealaday888"},
+  {n:"👶 아이 반찬 쇼츠",q:"아이반찬 쇼츠"},
+  {n:"🍪 아이 간식 쇼츠",q:"아이간식 쇼츠"},
+  {n:"🥣 유아식 쇼츠",q:"유아식 쇼츠"}
+];
+function channelUrl(c){ return c.h ? "https://www.youtube.com/"+(c.h[0]==="@"?"@"+encodeURIComponent(c.h.slice(1)).replace(/%5F/g,"_"):c.h)+"/shorts" : "https://www.youtube.com/results?search_query="+encodeURIComponent(c.q); }
+$("chGrid").innerHTML=SHORTS_CHANNELS.map((c,i)=>`<button type="button" class="ch-btn" data-i="${i}">${c.n}</button>`).join("");
+$("chGrid").addEventListener("click",e=>{ const b=e.target.closest(".ch-btn"); if(b) openExternal(channelUrl(SHORTS_CHANNELS[+b.dataset.i])); });
 $("shortsGo").addEventListener("click",()=>{ const u=normalizeLink($("shortsUrl").value); if(!u){ shortsMsg(SHORTS_MSG.bad_input); return; } convertRecipe({url:u}); });
 $("shortsUrl").addEventListener("keydown",e=>{ if(e.key==="Enter") $("shortsGo").click(); });
 $("shortsPasteOpen").addEventListener("click",openShortsPaste);
