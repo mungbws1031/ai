@@ -68,20 +68,23 @@ export function cleanRecipe(raw, source) {
     .filter((i) => i.n)
     .map((i) => (i.a === null && !i.u ? { ...i, u: "약간" } : i))
     .slice(0, 40);
-  const steps = (Array.isArray(raw.steps) ? raw.steps : [])
+  const rawSteps = (Array.isArray(raw.steps) ? raw.steps : [])
     .map((st) => {
       const n = typeof st?.sec === "number" && isFinite(st.sec) ? Math.round(st.sec) : 0;
       return { text: s(st?.text), sec: Math.min(7200, Math.max(0, n)), estimated: st?.estimated === true, sig: s(st?.sig) };
-    })
-    .filter((st) => st.text)
-    .slice(0, 30);
+    });
+  // 아이 몫 덜기(splitBefore, 1부터)는 빈 단계를 걸러 낸 뒤의 번호로 옮긴다. 가리키던 단계가 지워졌으면 0
+  const kept = [];
+  rawSteps.forEach((st, i) => { if (st.text) kept.push(i + 1); });
+  const steps = rawSteps.filter((st) => st.text).slice(0, 30);
   if (!ingredients.length || !steps.length) return NO_RECIPE;
   const sv = raw.servings;
   const k = raw.kid || {};
-  const split = Number.isInteger(k.splitBefore) && k.splitBefore > 0 && k.splitBefore <= steps.length ? k.splitBefore : 0;
+  const at = Number.isInteger(k.splitBefore) ? kept.indexOf(k.splitBefore) + 1 : 0;
+  const split = at > 0 && at <= steps.length ? at : 0;
   return {
     ok: true,
-    name: s(raw.name).slice(0, 40) || "내 레시피",
+    name: Array.from(s(raw.name)).slice(0, 40).join("") || "내 레시피",
     servings: Number.isInteger(sv) && sv >= 1 && sv <= 20 ? sv : 2,
     ingredients,
     steps,

@@ -53,3 +53,17 @@ test("cleanRecipe: 이상한 값 정리", () => {
   const r2 = cleanRecipe(good({ ingredients: [{ n: " 소금 ", a: null, u: "약간" }, { n: "물", a: -1, u: "컵" }] }), SRC);
   assert.deepEqual(r2.ingredients, [{ n: "소금", a: null, u: "약간" }, { n: "물", a: null, u: "컵" }]);
 });
+
+test("splitBefore 따라가기", () => {
+  const st = (text) => ({ text, sec: 0, estimated: false, sig: "" });
+  const kid = (n) => ({ tip: "", changes: [], allergens: [], choking: [], splitBefore: n });
+  const steps = [st("  "), st("A"), st("B")];
+  assert.equal(cleanRecipe(good({ steps, kid: kid(3) }), SRC).kid.splitBefore, 2);
+  assert.equal(cleanRecipe(good({ steps, kid: kid(1) }), SRC).kid.splitBefore, 0);
+});
+
+test("이름 자르기", () => {
+  const n = cleanRecipe(good({ name: "🍳".repeat(45) }), SRC).name;
+  assert.equal(Array.from(n).length, 40);
+  assert.doesNotMatch(n, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+});
