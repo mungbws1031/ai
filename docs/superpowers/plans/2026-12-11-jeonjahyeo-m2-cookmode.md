@@ -278,3 +278,31 @@
 - [ ] **Step 3: Implement**
 - [ ] **Step 4: Run full suite** — `timeout 290 node --test cook/tests/*.test.js` 와 `cd cook/server && npm test` → 모두 PASS
 - [ ] **Step 5: Commit** — `전자혀(cook): 링크 칸 다듬기·지운 레시피 기록 정리`
+
+---
+
+### Task 5: 기본 요리도 ✏️ 고치기 (사용자 요청 2026-12-12: "원래 전자혀 앱에 있던 요리들도 포함")
+
+알레르기·질식 표시와 👶 상자는 Task 2에서 이미 모든 요리에 붙는다. 이 작업은 기본 요리(HOME_DISHES)에도 고치기를 연다. 기본 요리는 바꾸지 않고 **내 레시피로 복사해서** 고친다.
+
+**Files:** Modify `cook/index.html` (`howToHtml`, `openHowTo`, `openMyEdit`, `saveMyEdit`, `myRecipeToHome`, `myListHtml`). Test: `cook/tests/myedit.test.js`.
+
+**Interfaces:**
+- `homeToMyRecipe(h): recipe`(저장 전 초안)
+  - `{name: uniqueMyName(h.name), servings:2, ingredients: h.ing → {n,a,u}`(`t`만 있는 재료는 `{n,a:null,u:t}`)`, steps: h.steps → {text, sec: stepTimerSec(text), estimated:false, sig: h.why[i].sig||"", why: h.why[i].w||""}, source:null, from: h.name, warnings:[], kid: h.kidTip?{tip:h.kidTip,changes:[],allergens:[],choking:[],splitBefore:0}:null}`
+  - `id`와 `savedAt`는 저장할 때 붙인다.
+- `myRecipeToHome`: `step.why`가 있으면 `why[i] = {w: step.why, sig}`. 기본 요리에서 가져온 설명이 요리 모드에 그대로 나온다. `from`이 있으면 emoji는 원래 요리 것을 쓴다.
+- `openMyEdit(id, draft?)`: `draft`가 있으면 저장 전 초안을 고친다. 저장하면 새 레시피로 맨 앞에 넣는다. 취소하면 원래 기본 요리 만드는 법으로 돌아간다.
+- 기본 요리(HOME, `!h.mine`) 만드는 법에 `✏️ 내 레시피로 고치기` 버튼을 둔다.
+- `myMetaHtml`: `from`이 있으면 `📒 ${from}에서 고친 내 레시피`.
+- 내 레시피 목록의 아이콘: `from`이 있으면 📒, 없으면 🎬.
+
+- [ ] Step 1: 테스트(`myedit.test.js`)
+  - `기본 요리 복사해서 고치기`: `된장찌개` 만드는 법 → `✏️ 내 레시피로 고치기` → 이름 칸 `된장찌개 (내 레시피)`, `2인분 기준`, 된장 2큰술 → 된장을 1로 바꿔 저장.
+    - `된장찌개 (내 레시피)` 만드는 법(2인분)에 된장 `1큰술`.
+    - 원래 `된장찌개`는 `2큰술` 그대로.
+    - 내 레시피 목록에 📒.
+  - `복사본 요리 모드`: 된장찌개 3단계("7~8분")의 타이머 `⏱ 7:00 타이머 시작`이고 "약"이 없다. 원래 `why`가 있는 기본 요리(`why` 필드가 있는 첫 요리)를 복사하면 그 단계의 💡 설명이 원래 글과 같다.
+  - `복사 취소`: 고치기 → 취소 → `된장찌개` 만드는 법이고 내 레시피는 0개.
+  - 내 레시피에는 `✏️ 내 레시피로 고치기`가 없고 `✏️ 고치기`만 있다.
+- [ ] Step 2: FAIL 확인 → Step 3: 구현 → Step 4: 전체 PASS → Step 5: 커밋 `전자혀(cook): 기본 요리도 내 레시피로 복사해서 고치기`
