@@ -462,6 +462,7 @@
   .df-item{font-family:var(--body);font-size:14px;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left}
   .df-item small{display:block;font-size:11px;font-weight:600;color:var(--faint);margin-top:2px}
   .howto-meta{font-size:12.5px;font-weight:700;color:var(--muted);margin:-2px 0 8px}
+  .me-copy,.me-open,.src-open,.me-add-ing{min-height:44px}
   .me-copy,.me-open{margin:6px 6px 6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font:inherit;font-weight:700}
   .myedit input,.myedit textarea{font:inherit;font-size:16px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);min-width:0}
   .me-base{margin:0 0 8px;color:var(--muted)}
@@ -472,7 +473,7 @@
   .me-add-ing{margin:4px 0;padding:8px 12px;border-radius:10px;border:1px dashed var(--border);background:none;font:inherit}
   .me-err{color:#b3261e;font-weight:700;min-height:1em}
   .me-btns{display:flex;gap:8px}.me-btns button{flex:1;padding:12px;border-radius:12px;font:inherit;font-weight:700;border:1px solid var(--border);background:var(--surface)}
-  .me-btns .me-save{background:var(--accent,#2B2620);color:#fff;border:none}
+  .me-btns .me-save{background:var(--accent);color:#1a130c;border:none}
   .kid-warn{margin:6px 0 0;font-weight:700;color:#b3261e}
   .kid-note{margin:4px 0 0;font-size:12px;color:var(--muted)}
   .howto-kid ul{margin:4px 0 0;padding-left:18px}
@@ -2693,7 +2694,7 @@ function myRecipeToHome(r){
   const base=r.from?HOME.find(x=>x.name===r.from&&!x.mine):null;
   return {name:r.name, emoji:base?base.emoji:"🎬", alias:[], cat:"mine", time:typeof r.time==="string"&&r.time?r.time:`약 ${Math.max(5,Math.ceil(secs/60))}분`, level:1, tools:[], kid:false, kidTip:"",
     ing:r.ingredients.filter(i=>i&&typeof i.n==="string"&&i.n.trim()).map(i=>typeof i.a==="number"&&i.a>0?{n:i.n,a:Math.round(i.a*2/sv*100)/100,u:i.u||""}:{n:i.n,t:i.u||"약간"}),
-    steps:steps.map(s=>s.text), mine:true, id:r.id, source:r.source||null, from:typeof r.from==="string"?r.from:"", warnings:Array.isArray(r.warnings)?r.warnings:[],
+    steps:steps.map(s=>s.text), mine:true, id:r.id, source:r.source||null, from:typeof r.from==="string"?r.from:"", tip:typeof r.tip==="string"?r.tip:"", warnings:Array.isArray(r.warnings)?r.warnings:[],
     stepSec:steps.map(s=>typeof s.sec==="number"&&isFinite(s.sec)?Math.max(0,Math.round(s.sec)):null),
     stepEst:steps.map(s=>s.estimated===true),
     why:steps.map(s=>{ const sig=typeof s.sig==="string"?s.sig.trim():"", w=typeof s.why==="string"?s.why.trim():""; return sig||w?{w,sig}:null; }),
@@ -2708,7 +2709,7 @@ function myKidInfo(k,n){
 }
 /* 기본 요리 → 저장 전 내 레시피 초안(2인분 기준). 기본 요리는 그대로 두고 복사본을 고친다 */
 function homeToMyRecipe(h){
-  return {name:uniqueMyName(h.name),servings:2,from:h.name,time:h.time,source:null,warnings:[],
+  return {name:uniqueMyName(h.name),servings:2,from:h.name,time:h.time,tip:h.tip||"",source:null,warnings:[],
     ingredients:h.ing.map(i=>typeof i.a==="number"?{n:i.n,a:i.a,u:i.u||""}:{n:i.n,a:null,u:i.t||"약간"}),
     steps:h.steps.map((t,k)=>{ const w=Array.isArray(h.why)&&h.why[k]||{}; const st={text:t,sec:stepTimerSec(t),estimated:false,sig:w.sig||""}; if(w.w) st.why=w.w; return st; }),
     kid:h.kidTip?{tip:h.kidTip,changes:[],allergens:[],choking:[],splitBefore:0}:null};
@@ -2767,7 +2768,7 @@ function openMyEdit(id,draft){
   const irow=i=>`<div class="me-irow"><input class="me-n" aria-label="재료 이름" value="${escAttr(i.n||"")}"><input class="me-a" type="number" step="any" min="0" inputmode="decimal" aria-label="양" value="${typeof i.a==="number"&&i.a>0?i.a:""}"><input class="me-u" aria-label="단위" value="${escAttr(i.u||"")}"><button type="button" class="me-del-ing" aria-label="재료 지우기">🗑</button></div>`;
   sh.innerHTML=`<div class="dishsheet myedit" role="dialog" aria-label="레시피 고치기"><h3>✏️ 고치기</h3><p class="me-base">${myServings(r)}인분 기준</p>`+
     `<label class="me-lab">이름<input class="me-name" maxlength="40" value="${escAttr(r.name)}"></label>`+
-    `<div class="howto-sec">재료</div><div class="me-ings">${r.ingredients.map(irow).join("")}</div><button type="button" class="me-add-ing">+ 재료 더하기</button>`+
+    `<div class="howto-sec">재료</div><div class="me-ings">${r.ingredients.filter(i=>i&&typeof i==="object").map(irow).join("")}</div><button type="button" class="me-add-ing">+ 재료 더하기</button>`+
     `<div class="howto-sec">만드는 법</div><div class="me-steps">${r.steps.map((x,i)=>x&&typeof x.text==="string"&&x.text.trim()?`<div class="me-srow" data-i="${i}"><textarea class="me-step" rows="2" aria-label="단계">${esc(x.text)}</textarea><button type="button" class="me-del-step" aria-label="단계 지우기">🗑</button></div>`:"").join("")}</div>`+
     `<p class="me-err" role="alert"></p><div class="me-btns"><button type="button" class="me-cancel">취소</button><button type="button" class="me-save">저장</button></div></div>`;
   if(!sh.classList.contains("show")){ sh.classList.add("show"); sheetPush(); }

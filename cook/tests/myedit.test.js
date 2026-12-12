@@ -216,3 +216,31 @@ test("복사 취소", async () => {
     assert.deepStrictEqual(await saved(page), null);
   });
 });
+
+test("복사본도 💡 팁 유지", async () => {
+  await withApp(async page => {
+    await page.evaluate(() => openHowTo("된장찌개"));
+    await page.click("#dishSheet .me-copy");
+    await save(page);
+    await page.waitForSelector("#dishSheet .dish-cook");
+    assert.match(await page.locator("#dishSheet .howto-tip").innerText(), /된장은 집마다 짠 정도가 달라요/);
+  });
+});
+
+test("망가진 재료가 있어도 고치기 열림", async () => {
+  const bad = { ...R, ingredients: [null, { n: "계란", a: 6, u: "개" }, "x"] };
+  await withApp(async page => {
+    await openEdit(page);
+    assert.strictEqual(await page.locator(".me-irow").count(), 1);
+  }, { storage: { cj_my_recipes: JSON.stringify([bad]) } });
+});
+
+test("저장 버튼 글씨가 잘 보임", async () => {
+  await withApp(async page => {
+    await openEdit(page);
+    const c = await page.locator(".me-save").evaluate(el => getComputedStyle(el).color);
+    assert.notStrictEqual(c, "rgb(255, 255, 255)");
+    const h = await page.locator(".me-open, .me-add-ing").evaluateAll(els => els.map(e => e.getBoundingClientRect().height));
+    for (const x of h) assert.ok(x >= 44, String(x));
+  }, { storage: st() });
+});
