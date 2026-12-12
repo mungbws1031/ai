@@ -200,3 +200,34 @@ test("검토: 업데이트로 기본 요리와 이름이 겹쳐도 내 레시피
     assert.match(await page.locator("#dishSheet .howto-meta").innerText(), /🎬/);
   }, { storage: { cj_my_recipes: old } });
 });
+
+test("https 없는 링크", async () => {
+  await withApp(async page => {
+    await convert(page, "youtube.com/shorts/abcdefghijk");
+    await page.waitForSelector("#dishSheet.show .dishsheet");
+    assert.deepStrictEqual(page.__reqs[0].body, { url: "https://youtube.com/shorts/abcdefghijk" });
+  });
+});
+
+test("너무 긴 글", async () => {
+  await withApp(async page => {
+    await toFind(page);
+    await page.click("#shortsPasteOpen");
+    await page.fill("#shortsText", "가".repeat(8001));
+    await page.click("#shortsTextGo");
+    assert.strictEqual(await page.locator("#shortsMsg").innerText(), "글이 너무 길어요. 재료와 만드는 순서 부분만 붙여넣어 주세요");
+    assert.strictEqual(page.__reqs.length, 0);
+  });
+});
+
+test("지우면 기록도", async () => {
+  const saved = [{ ...RECIPE, id: "d1", servings: 4 }];
+  await withApp(async page => {
+    await toFind(page);
+    await page.click('[data-del-mine="d1"]');
+    const o = await page.evaluate(() => [JSON.parse(localStorage.getItem("cj_cook_serv")), JSON.parse(localStorage.getItem("cj_kid_log"))]);
+    assert.ok(!("곰네 달걀장" in o[0])); assert.strictEqual(o[0]["된장찌개"], 2);
+    assert.ok(!("곰네 달걀장" in o[1])); assert.ok(o[1]["된장찌개"]);
+  }, { storage: { cj_my_recipes: JSON.stringify(saved), cj_cook_serv: JSON.stringify({ "곰네 달걀장": 4, "된장찌개": 2 }),
+    cj_kid_log: JSON.stringify({ "곰네 달걀장": { good: 2, meh: 0, no: 0, last: 1 }, "된장찌개": { good: 1, meh: 0, no: 0, last: 1 } }) } });
+});

@@ -2786,7 +2786,7 @@ function myListHtml(){
 function deleteMyRecipe(id){
   const list=loadMyRecipes(), r=list.find(x=>x.id===id); if(!r) return;
   if(!confirm(`“${r.name}”을(를) 지울까요?`)) return;
-  saveMyRecipes(list.filter(x=>x!==r)); syncMyRecipes(); renderDishSearch();
+  saveMyRecipes(list.filter(x=>x!==r)); moveNameKeys(r.name,null); syncMyRecipes(); renderDishSearch();
 }
 let _converting=false;
 function shortsMsg(text,paste){
@@ -2820,10 +2820,12 @@ async function convertRecipe(body){
   shortsMsg(SHORTS_MSG[code]||SHORTS_MSG.other, code==="no_recipe"||code==="not_youtube");
 }
 if(RECIPE_API) $("shortsBox").hidden=false;
-$("shortsGo").addEventListener("click",()=>{ const u=$("shortsUrl").value.trim(); if(!u){ shortsMsg(SHORTS_MSG.bad_input); return; } convertRecipe({url:u}); });
+/* https:// 없이 붙여 넣은 유튜브 주소도 받는다 */
+function normalizeLink(v){ const t=String(v||"").trim(); return /^(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/)/i.test(t)?"https://"+t:t; }
+$("shortsGo").addEventListener("click",()=>{ const u=normalizeLink($("shortsUrl").value); if(!u){ shortsMsg(SHORTS_MSG.bad_input); return; } convertRecipe({url:u}); });
 $("shortsUrl").addEventListener("keydown",e=>{ if(e.key==="Enter") $("shortsGo").click(); });
 $("shortsPasteOpen").addEventListener("click",openShortsPaste);
-$("shortsTextGo").addEventListener("click",()=>{ const t=$("shortsText").value.trim(); if(t.length<20){ shortsMsg(SHORTS_MSG.bad_input); return; } convertRecipe({text:t}); });
+$("shortsTextGo").addEventListener("click",()=>{ const t=$("shortsText").value.trim(); if(t.length<20){ shortsMsg(SHORTS_MSG.bad_input); return; } if(t.length>8000){ shortsMsg("글이 너무 길어요. 재료와 만드는 순서 부분만 붙여넣어 주세요"); return; } convertRecipe({text:t}); });
 $("shortsMsg").addEventListener("click",e=>{ if(e.target.closest(".shorts-paste")) openShortsPaste(); });
 syncMyRecipes();
 
