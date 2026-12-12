@@ -462,7 +462,7 @@
   .df-item{font-family:var(--body);font-size:14px;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left}
   .df-item small{display:block;font-size:11px;font-weight:600;color:var(--faint);margin-top:2px}
   .howto-meta{font-size:12.5px;font-weight:700;color:var(--muted);margin:-2px 0 8px}
-  .me-open{margin:6px 6px 6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font:inherit;font-weight:700}
+  .me-copy,.me-open{margin:6px 6px 6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font:inherit;font-weight:700}
   .myedit input,.myedit textarea{font:inherit;font-size:16px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);min-width:0}
   .me-base{margin:0 0 8px;color:var(--muted)}
   .me-lab{display:flex;flex-direction:column;gap:4px;font-weight:700}
@@ -2579,7 +2579,7 @@ function kidBoxHtml(dish){
 function howToHtml(styleId,dish,serv){
   const lines=dishLines(styleId,dish,serv), st=dishSteps(dish);
   const h=dish.home;
-  const meta=(h&&h.mine?myMetaHtml(h):h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div>`:"")+kidBoxHtml(dish);
+  const meta=(h&&h.mine?myMetaHtml(h):h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div><button class="me-copy">✏️ 내 레시피로 고치기</button>`:"")+kidBoxHtml(dish);
   return `<h3>${esc(dish.emoji||"")} ${esc(dish.name)} · ${serv}인분</h3>`+meta+
     `<div class="howto-sec">재료 <small>(저울이 없으면 숟가락 양을 보세요)</small></div>`+measureBarHtml()+`<ul class="howto-ing">${lines.map(l=>`<li><span>${esc(l.name)}</span><b>${l.spoon&&l.spoon!=="약간"?mvHtml(`${esc(l.spoon)} <small>${esc(l.qty)}</small>`,l.spoon):l.spoon==="약간"?`약간 <small>${esc(l.qty)}</small>`:mvHtml(esc(l.qty),l.qty)}</b></li>`).join("")}</ul>`+
     `<div class="howto-sec">만드는 법</div><ol class="howto-steps">${st.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`+fireGuideHtml()+
@@ -2595,6 +2595,7 @@ function openHowTo(name){
     const sv=e.target.closest("[data-serv]");
     if(sv){ serv=+sv.dataset.serv; saveCookServ(name,serv); draw(); return; }
     const mo=e.target.closest(".me-open"); if(mo){ openMyEdit(mo.dataset.id); return; }
+    if(e.target.closest(".me-copy")&&f.dish.home){ openMyEdit(null,homeToMyRecipe(f.dish.home)); return; }
     const so=e.target.closest(".src-open"); if(so){ openExternal("https://www.youtube.com/watch?v="+encodeURIComponent(so.dataset.video)); return; }
     if(e.target.closest(".dish-cook")){ startCookMode(f.styleId,f.dish,serv,()=>openHowTo(name)); return; }
     if(e.target.closest(".dish-add")){ addToCart(dishLines(f.styleId,f.dish,serv), f.dish.name); saveCookServ(name,serv); closeDishSheet(); updateCartBadge(); toast("담았어요 · 장바구니 "+loadCart().length+"개"); if(typeof renderCart==="function"&&$("view-cart").classList.contains("active")) renderCart(); return; }
@@ -2689,9 +2690,10 @@ function myServings(r){ const n=r&&r.servings; return Number.isInteger(n)&&n>=1&
 function myRecipeToHome(r){
   const sv=myServings(r), steps=r.steps.filter(s=>s&&typeof s.text==="string"&&s.text.trim());
   const secs=steps.reduce((a,s)=>a+(+s.sec>0?+s.sec:0),0);
-  return {name:r.name, emoji:"🎬", alias:[], cat:"mine", time:`약 ${Math.max(5,Math.ceil(secs/60))}분`, level:1, tools:[], kid:false, kidTip:"",
+  const base=r.from?HOME.find(x=>x.name===r.from&&!x.mine):null;
+  return {name:r.name, emoji:base?base.emoji:"🎬", alias:[], cat:"mine", time:typeof r.time==="string"&&r.time?r.time:`약 ${Math.max(5,Math.ceil(secs/60))}분`, level:1, tools:[], kid:false, kidTip:"",
     ing:r.ingredients.filter(i=>i&&typeof i.n==="string"&&i.n.trim()).map(i=>typeof i.a==="number"&&i.a>0?{n:i.n,a:Math.round(i.a*2/sv*100)/100,u:i.u||""}:{n:i.n,t:i.u||"약간"}),
-    steps:steps.map(s=>s.text), mine:true, id:r.id, source:r.source||null, warnings:Array.isArray(r.warnings)?r.warnings:[],
+    steps:steps.map(s=>s.text), mine:true, id:r.id, source:r.source||null, from:typeof r.from==="string"?r.from:"", warnings:Array.isArray(r.warnings)?r.warnings:[],
     stepSec:steps.map(s=>typeof s.sec==="number"&&isFinite(s.sec)?Math.max(0,Math.round(s.sec)):null),
     stepEst:steps.map(s=>s.estimated===true),
     why:steps.map(s=>{ const sig=typeof s.sig==="string"?s.sig.trim():"", w=typeof s.why==="string"?s.why.trim():""; return sig||w?{w,sig}:null; }),
@@ -2703,6 +2705,13 @@ function myKidInfo(k,n){
   const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()):[];
   const sb=Number.isInteger(k.splitBefore)&&k.splitBefore>=1&&k.splitBefore<=n?k.splitBefore:0;
   return {tip:typeof k.tip==="string"?k.tip.trim():"",changes:arr(k.changes),allergens:arr(k.allergens),choking:arr(k.choking),splitBefore:sb};
+}
+/* 기본 요리 → 저장 전 내 레시피 초안(2인분 기준). 기본 요리는 그대로 두고 복사본을 고친다 */
+function homeToMyRecipe(h){
+  return {name:uniqueMyName(h.name),servings:2,from:h.name,time:h.time,source:null,warnings:[],
+    ingredients:h.ing.map(i=>typeof i.a==="number"?{n:i.n,a:i.a,u:i.u||""}:{n:i.n,a:null,u:i.t||"약간"}),
+    steps:h.steps.map((t,k)=>{ const w=Array.isArray(h.why)&&h.why[k]||{}; const st={text:t,sec:stepTimerSec(t),estimated:false,sig:w.sig||""}; if(w.w) st.why=w.w; return st; }),
+    kid:h.kidTip?{tip:h.kidTip,changes:[],allergens:[],choking:[],splitBefore:0}:null};
 }
 function syncMyRecipes(){
   for(let i=HOME.length-1;i>=0;i--) if(HOME[i].mine) HOME.splice(i,1);
@@ -2720,7 +2729,7 @@ function uniqueMyName(name,except){
   for(let n=1;;n++){ const c=`${name} (내 레시피${n>1?" "+n:""})`; if(!taken.has(c)) return c; }
 }
 function myMetaHtml(h){
-  const src=h.source&&h.source.title?`🎬 ${esc(h.source.title)}${h.source.channel?" · "+esc(h.source.channel):""}`:"📋 붙여넣은 글로 만든 레시피";
+  const src=h.from?`📒 ${esc(h.from)}에서 고친 내 레시피`:h.source&&h.source.title?`🎬 ${esc(h.source.title)}${h.source.channel?" · "+esc(h.source.channel):""}`:"📋 붙여넣은 글로 만든 레시피";
   const vid=h.source&&typeof h.source.videoId==="string"&&/^[A-Za-z0-9_-]{11}$/.test(h.source.videoId)?h.source.videoId:"";
   return `<div class="howto-meta">${src} · ⏱ ${esc(h.time)}</div>`+`<button class="me-open" data-id="${escAttr(h.id||"")}">✏️ 고치기</button>`+(vid?`<button class="src-open" data-video="${escAttr(vid)}">▶ 원본 영상 보기</button>`:"")+(h.warnings&&h.warnings.length?`<ul class="howto-warn">${h.warnings.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:"");
 }
@@ -2781,7 +2790,7 @@ function openMyEdit(id,draft){
 }
 function myListHtml(){
   const list=loadMyRecipes(); if(!list.length) return "";
-  return `<div class="df-head">📒 내 레시피 (${list.length})</div><div class="df-list df-mine">${list.map(r=>`<div class="df-row"><button class="df-item" data-dish="${escAttr(r.name)}">🎬 ${esc(r.name)}${r.source&&r.source.channel?`<small>${esc(r.source.channel)}</small>`:""}</button><button class="df-del" data-del-mine="${escAttr(r.id||"")}" aria-label="${escAttr(r.name)} 지우기">🗑</button></div>`).join("")}</div>`;
+  return `<div class="df-head">📒 내 레시피 (${list.length})</div><div class="df-list df-mine">${list.map(r=>`<div class="df-row"><button class="df-item" data-dish="${escAttr(r.name)}">${r.from?"📒":"🎬"} ${esc(r.name)}${r.source&&r.source.channel?`<small>${esc(r.source.channel)}</small>`:""}</button><button class="df-del" data-del-mine="${escAttr(r.id||"")}" aria-label="${escAttr(r.name)} 지우기">🗑</button></div>`).join("")}</div>`;
 }
 function deleteMyRecipe(id){
   const list=loadMyRecipes(), r=list.find(x=>x.id===id); if(!r) return;

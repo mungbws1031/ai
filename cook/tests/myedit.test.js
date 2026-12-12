@@ -157,3 +157,62 @@ test("XSS", async () => {
     assert.strictEqual(await page.evaluate(() => window.__x), undefined);
   }, { storage: st() });
 });
+
+test("기본 요리 복사해서 고치기", async () => {
+  await withApp(async page => {
+    await page.evaluate(() => openHowTo("된장찌개"));
+    await page.click("#dishSheet .me-copy");
+    await page.waitForSelector("#dishSheet .myedit");
+    assert.strictEqual(await page.inputValue(".me-name"), "된장찌개 (내 레시피)");
+    assert.match(await page.locator("#dishSheet").innerText(), /2인분 기준/);
+    const row = page.locator(".me-irow").filter({ has: page.locator('.me-n[value="된장"]') });
+    assert.strictEqual(await row.locator(".me-a").inputValue(), "2");
+    await row.locator(".me-a").fill("1");
+    await save(page);
+    await page.waitForSelector("#toastMsg:has-text('고쳤어요')");
+    await page.click('#dishSheet [data-serv="2"]');
+    assert.match(await qty(page, "된장"), /1큰술/);
+    assert.match(await page.locator("#dishSheet .howto-meta").first().innerText(), /📒 된장찌개에서 고친 내 레시피/);
+    assert.strictEqual(await page.locator("#dishSheet .me-copy").count(), 0);
+    assert.strictEqual(await page.locator("#dishSheet .me-open").count(), 1);
+    await page.evaluate(() => openHowTo("된장찌개"));
+    await page.click('#dishSheet [data-serv="2"]');
+    assert.match(await qty(page, "된장"), /2큰술/);
+    await page.click("#dishSheet .dish-close");
+    await page.evaluate(() => { $("dishSearch").value = ""; renderDishSearch(); });
+    assert.match(await page.locator("#dishResults .df-mine").innerText(), /📒 된장찌개 \(내 레시피\)/);
+  });
+});
+
+test("복사본 요리 모드", async () => {
+  await withApp(async page => {
+    await page.evaluate(() => openHowTo("된장찌개"));
+    await page.click("#dishSheet .me-copy");
+    await save(page);
+    await page.waitForSelector("#dishSheet .dish-cook");
+    await page.click("#dishSheet .dish-close");
+    await cookTo(page, "된장찌개 (내 레시피)", 3);
+    assert.strictEqual(await timerText(page), "⏱ 7:00 타이머 시작");
+    const src = await page.evaluate(() => { const h = HOME.find(h => !h.mine && Array.isArray(h.why) && h.why[0] && h.why[0].w); return { name: h.name, w: h.why[0].w, sig: h.why[0].sig }; });
+    await page.click('#dishSheet [data-ck="exit"]');
+    await page.evaluate(n => openHowTo(n), src.name);
+    await page.click("#dishSheet .me-copy");
+    await save(page);
+    await page.waitForSelector("#dishSheet .dish-cook");
+    await page.click("#dishSheet .dish-close");
+    await cookTo(page, src.name + " (내 레시피)", 1);
+    const why = await page.locator("#dishSheet .cook-why").textContent();
+    assert.ok(why.includes(src.w)); if (src.sig) assert.ok(why.includes(src.sig));
+  });
+});
+
+test("복사 취소", async () => {
+  await withApp(async page => {
+    await page.evaluate(() => openHowTo("된장찌개"));
+    await page.click("#dishSheet .me-copy");
+    await page.click(".me-cancel");
+    await page.waitForSelector("#dishSheet .dish-cook");
+    assert.match(await page.locator("#dishSheet h3").innerText(), /^🍲 된장찌개 ·/);
+    assert.deepStrictEqual(await saved(page), null);
+  });
+});
