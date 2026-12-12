@@ -72,3 +72,36 @@ test("옛 저장 형식", async () => {
   }, { storage: store(old) });
 });
 
+
+test("원본 영상 보기", async () => {
+  const paste = { ...SAVED, name: "붙여넣은 빵", id: "m3", source: null };
+  await withApp(async page => {
+    await page.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });
+    await page.evaluate(() => openHowTo("버터 계란빵"));
+    await page.click("#dishSheet .src-open");
+    assert.deepStrictEqual(await page.evaluate(() => window.__opened), ["https://www.youtube.com/watch?v=abcdefghijk"]);
+    await page.evaluate(() => openHowTo("붙여넣은 빵"));
+    assert.strictEqual(await page.locator("#dishSheet .src-open").count(), 0);
+  }, { storage: store(SAVED, paste) });
+});
+
+test("👶 상자(내 레시피)", async () => {
+  const r = { ...SAVED, kid: { tip: "매운 고춧가루는 빼 주세요", changes: ["간장 반만"], allergens: ["참깨"], choking: [], splitBefore: 0 } };
+  await withApp(async page => {
+    await page.evaluate(() => openHowTo("버터 계란빵"));
+    const box = await page.locator("#dishSheet .howto-kid").innerText();
+    assert.match(box, /매운 고춧가루는 빼 주세요/);
+    assert.match(box, /간장 반만/);
+    assert.match(box, /⚠️ 알레르기 확인: 계란·우유·밀·대두·참깨/);
+    assert.match(box, /아이 알레르기는 꼭 직접 확인하세요/);
+  }, { storage: store(r) });
+});
+
+test("장바구니 담기", async () => {
+  await withApp(async page => {
+    await page.evaluate(() => openHowTo("버터 계란빵"));
+    await page.click("#dishSheet .dish-add");
+    const cart = await page.evaluate(() => JSON.parse(localStorage.getItem("et_cart") || "[]"));
+    assert.ok(JSON.stringify(cart).includes("계란"));
+  }, { storage: store(SAVED) });
+});

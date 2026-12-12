@@ -462,6 +462,10 @@
   .df-item{font-family:var(--body);font-size:14px;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left}
   .df-item small{display:block;font-size:11px;font-weight:600;color:var(--faint);margin-top:2px}
   .howto-meta{font-size:12.5px;font-weight:700;color:var(--muted);margin:-2px 0 8px}
+  .kid-warn{margin:6px 0 0;font-weight:700;color:#b3261e}
+  .kid-note{margin:4px 0 0;font-size:12px;color:var(--muted)}
+  .howto-kid ul{margin:4px 0 0;padding-left:18px}
+  .src-open{display:block;margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font:inherit;font-weight:700}
   .howto-kid{font-size:13px;line-height:1.55;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:6px 0 4px}
   .howto-kid b{display:block;margin-bottom:3px}
   .df-kid,.df-web{font-family:var(--body);font-size:13px;font-weight:800;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:9px 12px;cursor:pointer;margin:10px 0 0}
@@ -2532,10 +2536,39 @@ document.addEventListener("click",e=>{
   root.querySelectorAll(".measure-tools [data-tool]").forEach(x=>x.classList.toggle("on",x===b));
   root.querySelectorAll(".mv").forEach(x=>{ x.innerHTML=mvInner(x.dataset.html,x.dataset.orig,b.dataset.tool); });
 },true);
+/* 👶 아이 알레르기·목에 걸림: 재료 이름을 고정 목록과 맞춘다(AI 값은 더하기만) */
+const KID_ALLERGENS=[
+  ["계란",["계란","달걀","메추리알","마요네즈"]],["우유",["우유","치즈","버터","요거트","요구르트","생크림","연유"]],
+  ["밀",["밀가루","부침가루","튀김가루","빵","국수","소면","라면","우동","파스타","스파게티","만두피","간장","된장","고추장","카레"]],
+  ["메밀",["메밀"]],["대두",["두부","콩","대두","간장","된장","고추장","유부","두유"]],["땅콩",["땅콩"]],
+  ["호두",["호두"]],["잣",["잣"]],["새우",["새우"]],["게",["게살","꽃게","게맛살"]],["오징어",["오징어"]],
+  ["고등어",["고등어"]],["조개류",["조개","바지락","홍합","굴","전복","가리비"]],["복숭아",["복숭아"]],
+  ["토마토",["토마토","케첩"]],["돼지고기",["돼지","베이컨","햄","소시지"]],["쇠고기",["소고기","쇠고기"]],["닭고기",["닭"]]
+];
+const KID_CHOKING=[
+  ["떡",["떡"]],["포도",["포도"]],["방울토마토",["방울토마토"]],["견과",["땅콩","호두","잣","아몬드","캐슈","견과"]],
+  ["사탕",["사탕"]],["소시지",["소시지","비엔나"]],["메추리알",["메추리알"]],["젤리",["젤리"]]
+];
+function kidSafety(names,extra={}){
+  const hit=list=>list.filter(([,ws])=>names.some(n=>ws.some(w=>String(n).includes(w)))).map(([label])=>label);
+  const add=(base,more)=>{ (Array.isArray(more)?more:[]).forEach(x=>{ if(typeof x==="string"&&x&&!base.includes(x)) base.push(x); }); return base; };
+  return {allergens:add(hit(KID_ALLERGENS),extra.allergens),choking:add(hit(KID_CHOKING),extra.choking)};
+}
+function kidBoxHtml(dish){
+  const h=dish&&dish.home; if(!h) return "";
+  const ki=h.kidInfo||null, tip=ki?ki.tip:(h.kidTip||""), changes=ki?ki.changes:[];
+  const k=kidSafety((h.ing||[]).map(i=>i.n),ki||{});
+  const warn=(k.allergens.length?`<p class="kid-warn">⚠️ 알레르기 확인: ${esc(k.allergens.join("·"))}</p>`:"")+
+    (k.choking.length?`<p class="kid-warn">⚠️ 목에 걸리기 쉬워요: ${esc(k.choking.join("·"))} — 아이 몫은 작게 잘라 주세요</p>`:"");
+  if(!tip&&!changes.length&&!warn) return "";
+  return `<div class="howto-kid"><b>👶 아이랑 먹는다면</b>${tip?esc(tip):""}`+
+    (changes.length?`<ul>${changes.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:"")+
+    (warn?warn+`<p class="kid-note">아이 알레르기는 꼭 직접 확인하세요</p>`:"")+`</div>`;
+}
 function howToHtml(styleId,dish,serv){
   const lines=dishLines(styleId,dish,serv), st=dishSteps(dish);
   const h=dish.home;
-  const meta=h&&h.mine?myMetaHtml(h):h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div>`+(h.kidTip?`<div class="howto-kid"><b>👶 아이랑 먹는다면</b>${esc(h.kidTip)}</div>`:""):"";
+  const meta=(h&&h.mine?myMetaHtml(h):h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div>`:"")+kidBoxHtml(dish);
   return `<h3>${esc(dish.emoji||"")} ${esc(dish.name)} · ${serv}인분</h3>`+meta+
     `<div class="howto-sec">재료 <small>(저울이 없으면 숟가락 양을 보세요)</small></div>`+measureBarHtml()+`<ul class="howto-ing">${lines.map(l=>`<li><span>${esc(l.name)}</span><b>${l.spoon&&l.spoon!=="약간"?mvHtml(`${esc(l.spoon)} <small>${esc(l.qty)}</small>`,l.spoon):l.spoon==="약간"?`약간 <small>${esc(l.qty)}</small>`:mvHtml(esc(l.qty),l.qty)}</b></li>`).join("")}</ul>`+
     `<div class="howto-sec">만드는 법</div><ol class="howto-steps">${st.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`+fireGuideHtml()+
@@ -2550,6 +2583,7 @@ function openHowTo(name){
   sh.onclick=e=>{
     const sv=e.target.closest("[data-serv]");
     if(sv){ serv=+sv.dataset.serv; saveCookServ(name,serv); draw(); return; }
+    const so=e.target.closest(".src-open"); if(so){ openExternal("https://www.youtube.com/watch?v="+encodeURIComponent(so.dataset.video)); return; }
     if(e.target.closest(".dish-cook")){ startCookMode(f.styleId,f.dish,serv,()=>openHowTo(name)); return; }
     if(e.target.closest(".dish-add")){ addToCart(dishLines(f.styleId,f.dish,serv), f.dish.name); saveCookServ(name,serv); closeDishSheet(); updateCartBadge(); toast("담았어요 · 장바구니 "+loadCart().length+"개"); if(typeof renderCart==="function"&&$("view-cart").classList.contains("active")) renderCart(); return; }
     if(e.target===sh||e.target.closest(".dish-close")) closeDishSheet(); };
@@ -2672,7 +2706,8 @@ function uniqueMyName(name){
 }
 function myMetaHtml(h){
   const src=h.source&&h.source.title?`🎬 ${esc(h.source.title)}${h.source.channel?" · "+esc(h.source.channel):""}`:"📋 붙여넣은 글로 만든 레시피";
-  return `<div class="howto-meta">${src} · ⏱ ${esc(h.time)}</div>`+(h.warnings&&h.warnings.length?`<ul class="howto-warn">${h.warnings.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:"");
+  const vid=h.source&&typeof h.source.videoId==="string"&&/^[A-Za-z0-9_-]{11}$/.test(h.source.videoId)?h.source.videoId:"";
+  return `<div class="howto-meta">${src} · ⏱ ${esc(h.time)}</div>`+(vid?`<button class="src-open" data-video="${escAttr(vid)}">▶ 원본 영상 보기</button>`:"")+(h.warnings&&h.warnings.length?`<ul class="howto-warn">${h.warnings.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:"");
 }
 function myListHtml(){
   const list=loadMyRecipes(); if(!list.length) return "";
