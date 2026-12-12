@@ -574,10 +574,12 @@ summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
   .headcount td::before { content: attr(data-l); color: var(--muted); font-weight: 600; }
 }
 /* ── 가족 다시 설정 · 여행 지우기 ── */
-.trip-tools { display: flex; gap: 8px; margin: 6px 1rem 0; flex-wrap: wrap; }
+.trip-tools { display: flex; gap: 8px; margin: 10px 0 14px; flex-wrap: wrap; }
+.fl-t { white-space: nowrap; }
+.fam-link small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fam-link { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font-weight: 600; text-decoration: none; font-size: .92rem; }
 .fam-link small { color: var(--muted); font-weight: 400; }
-.fam-link span { margin-left: auto; font-size: 1.2rem; color: var(--muted); }
+.fam-link > span[aria-hidden] { margin-left: auto; font-size: 1.2rem; color: var(--muted); }
 .trip-del { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--paper); box-shadow: 0 0 0 1px var(--line); color: var(--alert); font: inherit; font-weight: 600; font-size: .92rem; cursor: pointer; }
 .trip-list li { display: flex; align-items: center; }
 .trip-list li > a { flex: 1; min-width: 0; }
@@ -602,6 +604,15 @@ summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 .headcount .stepper { gap: 0; }
 .headcount .stepper output { min-width: 1.6rem; }
 .family .headcount { padding-left: 10px; padding-right: 10px; }
+/* ── 겹침 정리 ── */
+.plan-cost-link { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 48px; margin: 0 0 14px; padding: 10px 16px; border-radius: var(--r-panel); background: var(--paper); box-shadow: 0 0 0 1px var(--line); color: var(--ink); text-decoration: none; font-size: .92rem; }
+.plan-cost-link b { font-family: var(--mono); }
+.plan-cost-link > span[aria-hidden] { margin-left: auto; font-size: 1.2rem; color: var(--muted); }
+.pcl-t { min-width: 0; }
+.pcl-t small { display: block; color: var(--muted); font-size: var(--fs-xs); margin-top: 2px; }
+.plan-cost-link { flex-wrap: nowrap; }
+.sec-title { font-size: 1.05rem; margin: 28px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+.trip-body .money, .trip-body .hotels { margin-bottom: 16px; }
 /* ── 예산 탭 ── */
 .bud { background: var(--board); color: #F4F1E6; border-radius: var(--r-board); padding: 20px 20px 18px; margin: 4px 0 16px; }
 .bud-label { margin: 0; font-size: var(--fs-xs, .8125rem); letter-spacing: .08em; color: #C9D2E3; }
@@ -657,7 +668,7 @@ summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 .bud-tag { display: inline-flex; width: fit-content; margin-top: 4px; padding: 2px 10px; border-radius: 99px; background: rgba(255,203,46,.14); color: var(--sign); font-size: .8125rem; font-weight: 600; }
 .bud-tag.warn { color: #FFB35C; } .bud-tag.over { color: #FF8A92; }
 .tabs a { font-size: .875rem; }
-@media (max-width: 359px) { .board:not(.big) .flap { font-size: 1.3rem; } .flaps { flex-wrap: wrap; } .members li { flex-wrap: wrap; } .members li > span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; } .family { padding-left: 12px; padding-right: 12px; } .board.big { padding: 18px 14px; } .board.big .flap { font-size: 1.9rem; } .trip-list li { flex-wrap: wrap; } .trip-list li > a { flex-basis: 100%; overflow-wrap: anywhere; } .trip-list a > * { min-width: 0; } .tl-del { margin: 0 8px 8px auto; align-self: auto; } .fam-link, .trip-del { flex-basis: 100%; } .hb-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .home-btn { min-width: 44px; justify-content: center; padding: 0 10px; } .top h1 { min-width: 0; overflow-wrap: anywhere; } .bud-left { font-size: 1.5rem; overflow-wrap: anywhere; } .bud, .spend-add, .bud-cats, .spend-log, .settle { padding-left: 12px; padding-right: 12px; } .date-edit .row label { flex-basis: 100%; min-width: 0; } .amt { flex-basis: 100%; min-width: 0; } .board { flex-direction: column; align-items: flex-start; } .board-meta { min-width: 0; overflow-wrap: anywhere; } .date-edit input, .spend-form input, .spend-form select, .bud-edit input { min-width: 0; max-width: 100%; box-sizing: border-box; } .row2 { grid-template-columns: 1fr; } .bud-cats li { grid-template-columns: 1fr; gap: 4px; } .bc-val { text-align: left; } .spends li { grid-template-columns: auto 1fr auto; } .spends li .btn { grid-column: 2 / -1; justify-self: end; } }
+@media (max-width: 359px) { .board:not(.big) .flap { font-size: 1.3rem; } .flaps { flex-wrap: wrap; } .members li { flex-wrap: wrap; } .members li > span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; } .family { padding-left: 12px; padding-right: 12px; } .board.big { padding: 18px 14px; } .board.big .flap { font-size: 1.9rem; } .trip-list li { flex-wrap: wrap; } .trip-list li > a { flex-basis: 100%; overflow-wrap: anywhere; } .trip-list a > * { min-width: 0; } .tl-del { margin: 0 8px 8px auto; align-self: auto; } .fam-link, .trip-del { flex-basis: 100%; } .hb-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .home-btn { min-width: 44px; justify-content: center; padding: 0 10px; } .top h1 { min-width: 0; overflow-wrap: anywhere; } .bud-left { font-size: 1.5rem; overflow-wrap: anywhere; } .bud, .spend-add, .bud-cats, .spend-log, .settle { padding-left: 12px; padding-right: 12px; } .date-edit .row label { flex-basis: 100%; min-width: 0; } .amt { flex-basis: 100%; min-width: 0; } .board { flex-direction: column; align-items: flex-start; } .board-meta { min-width: 0; overflow-wrap: anywhere; } .date-edit input, .spend-form input, .spend-form select, .bud-edit input { min-width: 0; max-width: 100%; box-sizing: border-box; } .row2 { grid-template-columns: 1fr; } .bud-cats li { grid-template-columns: 1fr; gap: 4px; } .bc-val { text-align: left; } .spends li { grid-template-columns: auto minmax(0, 1fr); } .sp-krw { grid-column: 2; } .spends li .btn { grid-column: 2; justify-self: start; } }
 </style>
 </head>
 <body>

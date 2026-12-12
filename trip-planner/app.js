@@ -425,7 +425,7 @@
         </div>
         <p class="note">지금 ${trip.nights}박 ${trip.nights + 1}일이에요. 출발일만 바꾸면 기간은 그대로 두고 귀국일이 함께 옮겨가요. 귀국일을 바꾸면 일정 일수·숙박비·준비물 양이 다시 계산돼요. 이미 체크한 할 일은 그대로 남아요.</p></details>
       <section class="trip-tools" aria-label="여행 관리">
-        <a class="fam-link" href="#/trip/${trip.id}/family">👨‍👩‍👧 가족 다시 설정 <small>${trip.members.length}명${esc(sexCount(trip.members))}</small><span aria-hidden="true">›</span></a>
+        <a class="fam-link" href="#/trip/${trip.id}/family"><span class="fl-t">👨‍👩‍👧 가족 다시 설정</span> <small>${trip.members.length}명${esc(sexCount(trip.members))}</small><span aria-hidden="true">›</span></a>
         <button class="trip-del" data-act="delete-trip" data-trip="${trip.id}">🗑 여행 지우기</button>
       </section>
       <nav class="tabs" aria-label="여행 메뉴">${TABS.map(([k, v]) => `<a href="#/trip/${id}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
@@ -479,11 +479,9 @@
     if (!endsAtAirport && foods[1] && d.s.length > 1) { out.push(meal(foods[1], '저녁')); used = 2; }
     return { stops: out, used };
   }
-  function viewPlan(trip) {
-    const days = E.itinerary(trip), c = E.course(trip.courseId), cr = E.crew(trip.members);
-    const f = trip.filters || { k: cr.kids, v: cr.veg, nh: cr.nospicy };
-    const wx = trip.weather || {};
-    const foodOk = foodFilter(trip).ok;
+  /* 예상 경비 · 항공권(배편) · 인기 숙소 — 예산 탭에 한 번만 보여줌 */
+  function costBlock(trip) {
+    const c = E.course(trip.courseId);
     const ship = E.byShip(trip), co = E.cost(trip), hs = HOTELS[trip.courseId] || [], back = E.addDays(trip.start, trip.nights);
     const money = `<section class="money"><h2>예상 경비 <small>${ship ? '배' : '항공'}+숙소 · ${trip.members.length}명 · ${trip.nights}박</small></h2>
         <p class="m-total">${wonRange(co.total)}</p>
@@ -491,15 +489,23 @@
           <dt>숙소</dt><dd>${co.hotel ? `${won(co.hotel)} <small>(1박 ${won(co.night)} × ${trip.nights}박${co.rooms > 1 ? ` × ${co.rooms}실` : ''})</small>` : '정보 없음'}</dd></dl>
         ${ship ? `<a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(FERRY[trip.courseId].search)}" target="_blank" rel="noopener">배편 시간표·가격 찾아보기</a>
         <p class="note">⛴ ${esc(FERRY[trip.courseId].from)} → ${esc(FERRY[trip.courseId].to)} · ${esc(FERRY[trip.courseId].time)}. 운항 여부·요금은 운항사에서 꼭 확인하세요.</p>` : `<a class="btn small" href="${flights(trip.from, c.air, trip.start, back)}" target="_blank" rel="noopener">이 날짜 항공권 실시간 가격 보기</a>`}
-        <p class="note">${ship ? '배편' : '항공권'}은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p>
-        <a class="more-link" href="#/trip/${trip.id}/money">💰 실제 쓴 돈 적고 남은 예산 보기 →</a></section>
+        <p class="note">${ship ? '배편' : '항공권'}은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p></section>
       ${hs.length ? `<section class="hotels"><h2>인기 숙소 <small>${esc(c.base)} 근처</small></h2>
         <ul>${hs.map((h) => `<li class="hotel">
           <div class="h-main"><a class="h-name" href="${maps(h.n)}" target="_blank" rel="noopener">${esc(h.n)}</a>
             <span class="h-meta">${'★'.repeat(h.star)} · 평점 ${h.score} · 리뷰 ${h.reviews.toLocaleString('ko-KR')}개</span></div>
           <div class="h-price"><b>${won(h.krw)}</b><small>1박부터</small><a href="${hotelLink(h.n, c.base)}" target="_blank" rel="noopener">가격 비교</a></div></li>`).join('')}</ul>
         <p class="note">trivago에서 ${esc(HOTEL_QUERY.who)}, ${esc(E.label(HOTEL_QUERY.date))} 1박으로 조회한 최저가예요 (${esc(HOTEL_QUERY.checked)} 기준). 날짜·인원에 따라 달라지니 예약 전 "가격 비교"로 확인하세요.</p></section>` : ''}`;
-    return money + `<div class="filter" role="group" aria-label="맛집 필터">
+    return money;
+  }
+  function viewPlan(trip) {
+    const days = E.itinerary(trip), c = E.course(trip.courseId), cr = E.crew(trip.members);
+    const f = trip.filters || { k: cr.kids, v: cr.veg, nh: cr.nospicy };
+    const wx = trip.weather || {};
+    const foodOk = foodFilter(trip).ok;
+    const co = E.cost(trip);
+    const costLink = `<a class="plan-cost-link" href="#/trip/${trip.id}/money"><span class="pcl-t">💰 예상 경비 <b>${wonRange(co.total)}</b><small>항공권·숙소 찾기는 예산 탭에서</small></span><span aria-hidden="true">›</span></a>`;
+    return costLink + `<div class="filter" role="group" aria-label="맛집 필터">
         <span>맛집</span>
         ${[['k', '아이 동반'], ['v', '채식'], ['nh', '안 매운 것']].map(([key, n]) => `<label class="tag"><input type="checkbox" data-act="filter" data-trip="${trip.id}" data-key="${key}" ${f[key] ? 'checked' : ''}><span>${n}</span></label>`).join('')}
       </div>
@@ -620,7 +626,7 @@
     const edit = `<details class="bud-edit"${budOpen === trip.id ? ' open' : ''}><summary>💰 예산 바꾸기</summary>
       <label>전체 예산 (만원)<input type="number" inputmode="numeric" min="1" step="1" data-act="budget" data-trip="${trip.id}" value="${Math.round(b.total / 1e4)}"></label>
       <p class="note">처음 값은 ${E.byShip(trip) ? '배' : '항공'}+숙소 예상 최댓값에 1인 하루 7만원(식비·교통·입장료)을 더한 금액이에요. 이미 결제한 항공·숙소도 "적기"로 넣어 두면 남은 돈이 정확해져요.</p></details>`;
-    return head + form + breakdown + log + settle + edit;
+    return head + form + breakdown + log + settle + edit + `<h2 class="sec-title">예상 경비 · 예약</h2>` + costBlock(trip);
   }
   function viewPack(trip) {
     const groups = E.packing(trip), p = trip.packed || {};
@@ -643,12 +649,7 @@
         ${field('hotelAddr', '숙소 주소 (현지어)', '택시 기사에게 보여줄 주소를 붙여 넣으세요', true)}
         ${field('emergency', '비상 연락처', '영사콜센터 +82-2-3210-0404 · 보험사 긴급번호', true)}
         ${field('note', '기타 메모', '', true)}
-      </form>
-      <section class="party-edit"><h2>여행 유형</h2>${partyChips(partyOf(trip), 'trip-party', `data-trip="${trip.id}"`)}</section>
-      <section class="danger"><h2>가족 · 여행 정보</h2>
-        <ul class="members">${trip.members.map((x) => memberLine(x, 'trip-remove-member').replace(/data-act="trip-remove-member"/, `data-act="trip-remove-member" data-trip="${trip.id}"`)).join('')}</ul>
-        <a class="btn wide" href="#/trip/${trip.id}/family">👨‍👩‍👧 가족 다시 설정하기 (고치기·추가·처음부터)</a>
-        <button class="btn ghost wide" data-act="delete-trip" data-trip="${trip.id}">이 여행 지우기</button></section>`;
+      </form>`;
   }
 
   /* ── 가족 / 설정 ── */
