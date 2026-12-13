@@ -27,8 +27,8 @@ test("첫 화면은 오늘", () => withApp({}, async page => {
   assert.deepStrictEqual(await onTab(page), ["sense"]);
 }));
 
-test("더보기 8항목이 각 화면으로 간다", () => withApp({}, async page => {
-  const ids = ["calc", "recipe", "sauce", "meal", "fridge", "fix", "saved", "explore"];
+test("더보기 9항목이 각 화면으로 간다", () => withApp({}, async page => {
+  const ids = ["calc", "recipe", "sauce", "meal", "daycare", "fridge", "fix", "saved", "explore"];
   assert.deepStrictEqual(await page.evaluate(() => MORE_VIEWS), ids);
   await page.click('.nav button[data-view="more"]');
   assert.deepStrictEqual(await page.$$eval("#view-more [data-go]", bs => bs.map(b => b.dataset.go)), ids);
