@@ -960,6 +960,62 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .badge.book.late { border-color: #FF8A92; color: #FF8A92; } }
 :root[data-theme="dark"] .badge.book.late { border-color: #FF8A92; color: #FF8A92; }
 .plan-due b { color: var(--ink); }
+/* v23 — 일정별 특가 쿠폰 */
+.cpn { margin-top: 12px; border: 1.5px dashed var(--line); border-radius: var(--radius-l); padding: 0 12px; background: var(--paper); }
+.cpn > summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-weight: 500; }
+.cpn > summary small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
+.cpn[open] { padding-bottom: 12px; }
+.cpn-list { list-style: none; margin: 0; padding: 0; }
+.cpn-list > li { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.cpn-chk { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.cpn-chk input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--ok); }
+.cpn-chk span { display: grid; gap: 2px; min-width: 0; }
+.cpn-chk small { color: var(--muted); font-size: .8125rem; line-height: 1.5; }
+.cpn-chk .cpn-state { font-weight: 500; }
+.cpn .t-book { padding: 0 0 0 32px; }
+.cpn-h { font-size: .9375rem; margin: 12px 0 4px; }
+.cpn-list.mine li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.cpn-list.mine li.used b { text-decoration: line-through; color: var(--muted); }
+.cpn-code { font-family: var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.cpn-exp { color: #A61E29; font-weight: 500; }
+.cpn-add { display: grid; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cpn-add label { display: grid; gap: 4px; font-size: .875rem; }
+.cpn-add input { font: inherit; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); min-width: 0; }
+.cpn-add .btn { justify-self: start; min-height: 44px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cpn-exp { color: #FF8A92; } }
+:root[data-theme="dark"] .cpn-exp { color: #FF8A92; }
+/* v23 — 그날의 핫한 정보 */
+.hot { margin-top: 12px; border: 1.5px solid var(--line); border-radius: var(--radius-l); padding: 0 12px; background: color-mix(in srgb, var(--sign) 10%, var(--paper)); }
+.hot > summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-weight: 500; }
+.hot > summary small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
+.hot[open] { padding-bottom: 8px; }
+.hot-list { list-style: none; margin: 0; padding: 0; }
+.hot-list li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
+.hot-list span { font-size: .875rem; line-height: 1.6; }
+.hot-live { padding: 10px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.hl-t { font-size: .875rem; font-weight: 500; }
+.hot .t-book { padding: 0; }
+.plan-hot a { display: inline-flex; align-items: center; min-height: 44px; }
+/* v23 — 쇼핑 순위 */
+.shop { border: 1.5px solid var(--line); border-radius: var(--radius-l); background: var(--paper); padding: 0 14px; margin: 12px 0 16px; }
+.shop > summary { cursor: pointer; min-height: 48px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-weight: 600; }
+.shop > summary small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
+.shop[open] { padding-bottom: 8px; }
+.shop .seg-tabs { margin: 4px 0 8px; }
+.shop-list { list-style: none; margin: 0; padding: 0; }
+.shop-list > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.shop-list > li.want { background: color-mix(in srgb, var(--sign) 12%, transparent); border-radius: var(--radius-s); }
+.sh-rank { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-weight: 700; font-size: .875rem; }
+.sh-main { display: grid; gap: 4px; min-width: 0; }
+.sh-where { font-size: .875rem; }
+.sh-tip { font-size: .8125rem; color: var(--muted); line-height: 1.5; }
+.sh-want { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; font-size: .875rem; cursor: pointer; width: fit-content; }
+.sh-want input { width: 22px; height: 22px; accent-color: var(--ok); }
+.day-shop { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-s); background: var(--sky); }
+.ds-t { font-weight: 500; font-size: .9375rem; }
+.day-shop ul { margin: 6px 0 0; padding-left: 4px; list-style: none; display: grid; gap: 4px; font-size: .875rem; }
+.day-shop small { color: var(--muted); }
+.day-shop li.want { font-weight: 600; }
 </style>
 </head>
 <body>

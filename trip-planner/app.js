@@ -1,6 +1,6 @@
 /* 챙겨줘 트립 — 화면 · 저장 · 알림 */
 (function () {
-  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, BAG_RULES, PACK_TIPS, STYLES, FIT, CLIMATE } = window.TRIP_DATA;
+  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, BAG_RULES, PACK_TIPS, STYLES, FIT, CLIMATE, COUPONS, HOT, SHOP } = window.TRIP_DATA;
   const E = window.TripEngine;
   const ART = window.TripArt || { scene: () => '' };
   /* ── 이모지 그림말: 글자에서 키워드를 찾아 어울리는 그림을 붙인다 (첫 번째로 맞는 것) ── */
@@ -208,9 +208,82 @@
         L('클룩', `https://www.klook.com/ko/search/result/?query=${encodeURIComponent(q)}`),
         L('KKday', `https://www.kkday.com/ko/product/productlist?keyword=${encodeURIComponent(q)}`)];
     }
+    if (x.id === 'coupon') return [L('일정 탭에서 쿠폰 보기', `#/trip/${trip.id}/plan`)];
     if (x.id === 'insurance') return [L('보험 비교 검색', `https://www.google.com/search?q=${encodeURIComponent('가족 여행자보험 비교')}`)];
     if (x.id === 'esim') return [L('클룩 eSIM', `https://www.klook.com/ko/search/result/?query=${encodeURIComponent(COUNTRIES[c.c].name + ' eSIM')}`), L('KKday eSIM', `https://www.kkday.com/ko/product/productlist?keyword=${encodeURIComponent(COUNTRIES[c.c].name + ' eSIM')}`)];
     return [];
+  }
+
+  /* 🔥 그날의 핫한 정보 — 정리해 둔 최신 정보 + 실시간으로 찾는 링크 (블로그 최신순·유튜브 최신·인스타·뉴스) */
+  const dayText = (d) => [d.t, ...d.s.map((sp) => sp.n)].join(' ');
+  const hotOf = (trip, d) => (HOT[trip.courseId] || []).filter((h) => new RegExp(h.m).test(dayText(d)));
+  function liveLinks(q) {
+    const tag = q.replace(/[\s·()\-+]/g, '');
+    return [['블로그 최신순', `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(q)}&nso=so%3Add`], ['유튜브 최신', `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=CAI%253D`], ['인스타', `https://www.instagram.com/explore/tags/${encodeURIComponent(tag)}/`], ['뉴스', `https://news.google.com/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR%3Ako`]]
+      .map(([t, u]) => `<a class="book-link" href="${esc(u)}" target="_blank" rel="noopener">${t}<span class="sr-only"> (${esc(q)} · 새 창)</span> ↗</a>`).join('');
+  }
+  function hotBox(trip, d) {
+    const hs = hotOf(trip, d), spots = d.s.filter((sp) => !sp.port && !isAirport(sp) && !/→/.test(sp.n)).slice(0, 2);
+    if (!hs.length && !spots.length) return '';
+    return `<details class="hot"><summary>🔥 이 날 핫한 정보 <small>${hs.length ? `꼭 알아둘 것 ${hs.length}개 · ` : ''}요즘 정보 찾기</small></summary>
+      ${hs.length ? `<ul class="hot-list">${hs.map((h) => `<li><b>${h.e} ${esc(h.n)}</b><span>${esc(h.t)}</span></li>`).join('')}</ul>` : ''}
+      ${spots.map((sp) => `<div class="hot-live"><span class="hl-t">📱 ${esc(sp.n)} 요즘 정보</span><div class="t-book">${liveLinks(sp.n)}</div></div>`).join('')}
+      <p class="note">정리한 정보는 2026년 말 기준이에요. 개장·운영 시간은 바뀔 수 있으니 최신순 링크로 한 번 더 확인하세요.</p></details>`;
+  }
+
+  /* 🛍️ 쇼핑 순위 — 뭘 어디서 살까. trip이 있으면 "살 거예요" 체크 + 아이 선물 먼저 보기 */
+  let shopOpen = false;
+  function shopList(k, trip) {
+    const list = (SHOP[k] || []).map((x, i) => ({ ...x, rank: i + 1 }));
+    return trip && trip.shopSort === 'kid' ? list.slice().sort((a, b) => (b.k || 0) - (a.k || 0) || a.rank - b.rank) : list;
+  }
+  function shopBlock(k, trip) {
+    const list = shopList(k, trip); if (!list.length) return '';
+    const want = (trip && trip.shop) || {}, n = list.filter((x) => want[x.n]).length;
+    return `<details class="shop"${trip && shopOpen ? ' open' : ''}><summary>🛍️ 쇼핑 순위 — 뭘 어디서 살까 <small>${COUNTRIES[k].name} 인기 ${list.length}가지${trip ? ` · 살 것 ${n}개` : ''}</small></summary>
+      ${trip ? `<div class="seg-tabs" role="group" aria-label="쇼핑 순서">${[['pop', '🔥 인기순'], ['kid', '🧸 아이 선물 먼저']].map(([v, l]) => `<button type="button" data-act="shop-sort" data-trip="${trip.id}" data-v="${v}" aria-pressed="${(trip.shopSort || 'pop') === v}">${l}</button>`).join('')}</div>` : ''}
+      <ol class="shop-list">${list.map((x) => `<li${want[x.n] ? ' class="want"' : ''}><span class="sh-rank" aria-label="인기 ${x.rank}위">${x.rank}</span>
+        <div class="sh-main"><b>${x.e} ${esc(x.n)}</b>${x.k ? ' <span class="badge kid">🧸 아이 선물</span>' : ''}
+          <span class="sh-where">📍 ${esc(x.where)} · 💰 ${esc(x.p)}</span><span class="sh-tip">${esc(x.tip)}</span>
+          ${trip ? `<label class="sh-want"><input type="checkbox" data-act="shop-want" data-trip="${trip.id}" data-key="${esc(x.n)}" ${want[x.n] ? 'checked' : ''}> 살 거예요</label>` : ''}</div></li>`).join('')}</ol>
+      <p class="note">순위는 여행객이 많이 사는 순서를 대략 정리한 거예요. 가격은 어림값이고 가게마다 달라요.${trip ? ' "살 거예요"로 고른 것은 일정의 그날에 ★로 보여줘요.' : ''}</p></details>`;
+  }
+  function dayShop(trip, d, last) {
+    const c = E.course(trip.courseId), want = trip.shop || {}, txt = dayText(d);
+    const xs = shopList(c.c).filter((x) => (x.m ? new RegExp(x.m).test(txt) : last));
+    if (!xs.length) return '';
+    return `<div class="day-shop"><span class="ds-t">🛍️ ${last ? '귀국 전에 살 수 있는 것' : '이 날 살 수 있는 것'}</span><ul>${xs.map((x) => `<li${want[x.n] ? ' class="want"' : ''}>${want[x.n] ? '<span aria-label="살 거예요">★</span> ' : ''}${x.e} ${esc(x.n)} <small>${x.rank}위 · ${esc(x.where.split(/[,(]/)[0].trim())}</small></li>`).join('')}</ul></div>`;
+  }
+
+  /* 🎟️ 일정별 특가 쿠폰 — 그날 갈 곳에 맞는 추천 쿠폰 + 내가 받은 쿠폰 */
+  let cpnOpen = 0; // 방금 쿠폰을 만진 날은 펼친 채로 다시 그려요
+  function dayCoupons(trip, d) {
+    const c = E.course(trip.courseId), text = [d.t, ...d.s.map((sp) => sp.n)].join(' '), out = [];
+    [...(COUPONS.all || []), ...(COUPONS[c.c] || [])].forEach((x) => {
+      if (x.m ? new RegExp(x.m).test(text) : d.no === 1) out.push(x);
+    });
+    d.s.forEach((sp) => { if (sp.r || TICKETS[sp.n]) out.push({ e: '🎟️', n: `${sp.n} 입장권 할인 비교`, how: '클룩·KKday 가격을 비교하고, 앱 첫 구매 할인 쿠폰이 있는지 확인하세요.', q: sp.n }); });
+    return out.map((x) => ({ ...x, key: `${d.no}|${x.n}` }));
+  }
+  function couponLinks(q) {
+    return [['클룩', `https://www.klook.com/ko/search/result/?query=${encodeURIComponent(q)}`], ['KKday', `https://www.kkday.com/ko/product/productlist?keyword=${encodeURIComponent(q)}`], ['쿠폰 검색', `https://www.google.com/search?q=${encodeURIComponent(q + ' 쿠폰')}`]]
+      .map(([t, u]) => `<a class="book-link" href="${esc(u)}" target="_blank" rel="noopener">${t}<span class="sr-only"> (새 창)</span> ↗</a>`).join('');
+  }
+  function couponBox(trip, d) {
+    const cp = trip.cpn || {}, got = cp.got || {}, mine = (cp.mine || []).filter((x) => x.day === d.no), sug = dayCoupons(trip, d);
+    const n = sug.filter((x) => got[x.key]).length;
+    return `<details class="cpn"${cpnOpen === d.no ? ' open' : ''}><summary>🎟️ 이 날 챙길 특가 쿠폰 <small>${sug.length ? `추천 ${sug.length}개 중 ${n}개 챙김` : '받은 쿠폰 저장하기'}${mine.length ? ` · 내 쿠폰 ${mine.length}개` : ''}</small></summary>
+      ${sug.length ? `<ul class="cpn-list">${sug.map((x) => `<li><label class="cpn-chk"><input type="checkbox" data-act="cpn-got" data-trip="${trip.id}" data-day="${d.no}" data-key="${esc(x.key)}" ${got[x.key] ? 'checked' : ''}><span><b>${x.e} ${esc(x.n)}</b><small>${esc(x.how)}</small><small class="cpn-state">${got[x.key] ? '✓ 챙겼어요' : '받았으면 체크하세요'}</small></span></label>
+        <div class="t-book">${couponLinks(x.q)}</div></li>`).join('')}</ul>` : '<p class="note">이 날은 추천 쿠폰이 없어요. 받은 쿠폰이 있으면 아래에 저장해 두세요.</p>'}
+      <h4 class="cpn-h">내가 받은 쿠폰</h4>
+      ${mine.length ? `<ul class="cpn-list mine">${mine.map((x) => { const exp = x.until && E.diff(d.date, x.until) < 0; return `<li class="${x.used ? 'used' : ''}"><label class="cpn-chk"><input type="checkbox" data-act="cpn-used" data-trip="${trip.id}" data-day="${d.no}" data-id="${x.id}" ${x.used ? 'checked' : ''}><span><b>${esc(x.n)}</b>${x.memo ? `<small>코드·메모: <span class="cpn-code">${esc(x.memo)}</span></small>` : ''}${x.until ? `<small class="${exp ? 'cpn-exp' : ''}">${exp ? `⚠️ 이 날(${esc(E.label(d.date))})보다 먼저 만료돼요 — ` : ''}${esc(E.label(x.until))}까지</small>` : ''}<small class="cpn-state">${x.used ? '✓ 썼어요' : '쓰면 체크하세요'}</small></span></label>
+        <button type="button" class="btn small ghost" data-act="cpn-del" data-trip="${trip.id}" data-day="${d.no}" data-id="${x.id}" aria-label="${esc(x.n)} 쿠폰 지우기">지우기</button></li>`; }).join('')}</ul>` : ''}
+      <div class="cpn-add" role="group" aria-label="${d.no}일차 쿠폰 저장">
+        <label>쿠폰 이름<input id="cpn-n-${d.no}" type="text" maxlength="40" placeholder="예: 돈키호테 10% 쿠폰"></label>
+        <label>코드·메모 <span class="hint">(선택)</span><input id="cpn-m-${d.no}" type="text" maxlength="60" placeholder="예: 앱 화면 보여주기"></label>
+        <label>만료일 <span class="hint">(선택)</span><input id="cpn-u-${d.no}" type="date"></label>
+        <button type="button" class="btn small" data-act="cpn-add" data-trip="${trip.id}" data-day="${d.no}">쿠폰 저장</button></div>
+    </details>`;
   }
 
   /* 일정 탭 — 예약이 필요한 곳의 마감일 배지 (할 일과 같은 날짜) */
@@ -235,7 +308,7 @@
         <span class="box" aria-hidden="true"></span>
         <span class="t-body"><span class="t-title">${esc(x.t)}</span>
           <span class="t-when">${esc(when)}${owner ? ` · 담당 ${esc(owner)}` : ''}${opts.showTrip ? ` · ${esc(E.course(trip.courseId).name)}` : ''}</span>${why ? `<span class="t-late">${why}</span>` : ''}</span></label>
-      ${!x.done && trip ? (() => { const bl = taskBookLinks(x, trip); return bl.length ? `<div class="t-book" role="group" aria-label="${esc(x.t)} 예약 링크">${bl.map((l) => `<a class="book-link" href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}<span class="sr-only"> (새 창)</span> ↗</a>`).join('')}</div>` : ''; })() : ''}
+      ${!x.done && trip ? (() => { const bl = taskBookLinks(x, trip); return bl.length ? `<div class="t-book" role="group" aria-label="${esc(x.t)} 예약 링크">${bl.map((l) => l.u.startsWith('#') ? `<a class="book-link" href="${esc(l.u)}">${esc(l.t)} ›</a>` : `<a class="book-link" href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}<span class="sr-only"> (새 창)</span> ↗</a>`).join('')}</div>` : ''; })() : ''}
       ${opts.expand ? `<details class="t-more"><summary>자세히</summary>
         ${x.why ? `<p>${esc(x.why)}</p>` : ''}
         <div class="t-actions">
@@ -325,7 +398,7 @@
       <nav class="x-tabs" aria-label="나라">${ids.map((x) => `<a href="#/explore/${x}" ${x === id ? 'aria-current="page"' : ''}>${esc(COUNTRIES[x].name)}</a>`).join('')}</nav>
       <main class="x-body">
         <section class="info"><h2>${esc(k.name)} 기본 정보</h2>
-          <dl><dt>비자</dt><dd>${esc(k.visa)}</dd><dt>돈</dt><dd>${esc(k.cur)}</dd><dt>전기</dt><dd>${esc(k.plug)}</dd></dl>${payBlock(k)}</section>
+          <dl><dt>비자</dt><dd>${esc(k.visa)}</dd><dt>돈</dt><dd>${esc(k.cur)}</dd><dt>전기</dt><dd>${esc(k.plug)}</dd></dl>${payBlock(k)}${shopBlock(id)}</section>
         ${cs.map((c) => {
           const hs = (HOTELS[c.id] || []).slice().sort((a, b) => b.reviews - a.reviews);
           return `<article class="x-course">${ART.scene(c.id, 'xc-art')}
@@ -881,6 +954,12 @@
       ${cr.mobility ? '<p class="note">어르신·걷기 힘든 가족이 있어 계단·오르막 많은 곳에 쉬운 길을 함께 적었어요.</p>' : ''}
       ${days.some((d) => d.s.some((sp) => sp.x)) ? '<p class="note">🚇 지하철·전철로 가는 곳엔 가까운 역과 나갈 출구를 적었어요. 출구 번호는 공사로 바뀔 수 있으니 역 안내판도 함께 보세요.</p>' : ''}
       ${(() => { const rs = tl.filter((x) => x.id.startsWith('r-') && !x.done).sort((x, y) => x.date.localeCompare(y.date)); return rs.length ? `<p class="note plan-due">📅 미리 예약할 곳 ${rs.length}곳 — 가장 빠른 마감은 <b>${esc(E.label(rs[0].date))}</b> (${esc(rs[0].t.replace(/ 예약$/, ''))})예요. 각 장소에 마감일을 적었어요.</p>` : ''; })()}
+      ${(() => { const got = (trip.cpn || {}).got || {}, all = days.flatMap((d) => dayCoupons(trip, d)), mine = (trip.cpn || {}).mine || [];
+        const exp = mine.filter((x) => !x.used && x.until && E.diff((days.find((d) => d.no === x.day) || {}).date || trip.start, x.until) < 0).length;
+        const city = c.name.split(/[·+ ]/)[0], mo = Number(trip.start.slice(5, 7)), hotN = days.reduce((n, d) => n + hotOf(trip, d).length, 0);
+        const fest = `<p class="note plan-hot">🔥 날짜마다 "이 날 핫한 정보"에 꼭 알아둘 것${hotN ? ` ${hotN}개` : ''}와 최신 후기 찾기 링크를 넣었어요. <a href="https://www.google.com/search?q=${encodeURIComponent(`${city} ${mo}월 축제 행사 ${trip.start.slice(0, 4)}`)}" target="_blank" rel="noopener">여행 기간(${mo}월) ${esc(city)} 축제·행사 찾기<span class="sr-only"> (새 창)</span> ↗</a></p>`;
+        return fest + (all.length || mine.length ? `<p class="note plan-cpn">🎟️ 날짜마다 아래 "이 날 챙길 특가 쿠폰"에 모았어요 — 추천 ${all.length}개 중 ${all.filter((x) => got[x.key]).length}개 챙김${mine.length ? ` · 내 쿠폰 ${mine.filter((x) => !x.used).length}개 아직 안 씀` : ''}${exp ? ` · <b class="cpn-exp">⚠️ 쓰기 전에 만료되는 쿠폰 ${exp}개</b>` : ''}</p>` : ''); })()}
+      ${shopBlock(c.c, trip)}
       <ol class="days">${days.map((d) => {
         const w = wx[d.date];
         const foods = (d.f || []).filter((x) => foodOk(x[2]));
@@ -910,6 +989,9 @@
             ${extra.length ? `<ul>${extra.map(([n, q, tags]) => `<li>${ico(emo(n, EMO_FOOD, '🍽️'))}<a href="${maps(q)}" target="_blank" rel="noopener">${esc(n)}</a>${tags.includes('h') ? ' <small>🌶️ 매움</small>' : ''}</li>`).join('')}</ul>`
               : used ? '' : '<p class="note">필터에 맞는 추천이 없어요. 아래 지도에서 찾아보세요.</p>'}
             <a class="more-link" href="${maps(`${(d.s[d.s.length - 1] || d.s[0]).q} 맛집`)}" target="_blank" rel="noopener">이 근처 맛집 지도에서 더 보기</a></div>` : ''}
+          ${dayShop(trip, d, d.no === days.length)}
+          ${hotBox(trip, d)}
+          ${couponBox(trip, d)}
         </li>`;
       }).join('')}</ol>`;
   }
@@ -1123,6 +1205,16 @@
     if (a === 'w-party') { W.party = W.party || []; const k = b.dataset.id; W.party = W.party.includes(k) ? W.party.filter((x) => x !== k) : [...W.party, k]; render(); }
     if (a === 'trip-party') { const t = tripOf(b.dataset.trip), cur = partyOf(t), k = b.dataset.id; t.party = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]; save(); render(); }
     if (a === 'w-mode') { const st = $('#w-start'); if (st && st.value) W.start = st.value; if ($('#w-from')) W.from = $('#w-from').value; W.mode = b.dataset.v; render(); }
+    if (a === 'shop-sort') { const t = tripOf(b.dataset.trip); t.shopSort = b.dataset.v; save(); shopOpen = true; render(); const nb = document.querySelector(`[data-act="shop-sort"][data-v="${t.shopSort}"]`); if (nb) nb.focus(); return; }
+    if (a === 'cpn-add') {
+      const t = tripOf(b.dataset.trip), day = Number(b.dataset.day), n = ($(`#cpn-n-${day}`).value || '').trim();
+      if (!n) { toast('쿠폰 이름을 적어 주세요.'); $(`#cpn-n-${day}`).focus(); return; }
+      t.cpn = t.cpn || {}; t.cpn.mine = t.cpn.mine || [];
+      t.cpn.mine.push({ id: uid(), day, n, memo: ($(`#cpn-m-${day}`).value || '').trim(), until: $(`#cpn-u-${day}`).value || '', used: false });
+      save(); cpnOpen = day; render(); toast(`${day}일차에 "${n}" 쿠폰을 저장했어요.`); const f = $(`#cpn-n-${day}`); if (f) f.focus(); return; }
+    if (a === 'cpn-del') {
+      const t = tripOf(b.dataset.trip), day = Number(b.dataset.day); t.cpn.mine = (t.cpn.mine || []).filter((x) => x.id !== b.dataset.id);
+      save(); cpnOpen = day; render(); toast('쿠폰을 지웠어요.'); const f = $(`#cpn-n-${day}`); if (f) f.focus(); return; }
     if (a === 'rank-sort') { rankSort = b.dataset.v; render(); const nb = document.querySelector(`[data-act="rank-sort"][data-v="${rankSort}"]`); if (nb) nb.focus(); }
     if (a === 'w-style') { const v = b.dataset.v; W.styles = W.styles.includes(v) ? W.styles.filter((x) => x !== v) : [...W.styles, v]; if (W.styles.length && rankSort === 'pop') rankSort = 'fit'; render(); const nb = document.querySelector(`[data-act="w-style"][data-v="${v}"]`); if (nb) nb.focus(); }
     if (a === 'w-temp') { W.temp = b.dataset.v; render(); const nb = document.querySelector(`[data-act="w-temp"][data-v="${W.temp}"]`); if (nb) nb.focus(); }
@@ -1246,6 +1338,13 @@
       toast(`${E.label(el.value)} 귀국 · ${n}박 ${n + 1}일로 바꿨어요.${n > before && n + 1 > E.course(t.courseId).days.length ? ' 늘어난 날은 자유 일정으로 넣었어요.' : ''}`);
     }
     if (a === 'owner') setTask(el.dataset.trip, el.dataset.task, { owner: el.value });
+    if (a === 'shop-want') { const t = tripOf(el.dataset.trip); t.shop = t.shop || {}; t.shop[el.dataset.key] = el.checked; save(); shopOpen = true; render(); const f = document.querySelector(`[data-act="shop-want"][data-key="${CSS.escape(el.dataset.key)}"]`); if (f) f.focus(); return; }
+    if (a === 'cpn-got' || a === 'cpn-used') {
+      const t = tripOf(el.dataset.trip); t.cpn = t.cpn || {}; const day = Number(el.dataset.day);
+      if (a === 'cpn-got') { t.cpn.got = t.cpn.got || {}; t.cpn.got[el.dataset.key] = el.checked; }
+      else { const x = (t.cpn.mine || []).find((m) => m.id === el.dataset.id); if (x) x.used = el.checked; }
+      save(); cpnOpen = day; render();
+      const f = document.querySelector(a === 'cpn-got' ? `[data-act="cpn-got"][data-key="${CSS.escape(el.dataset.key)}"]` : `[data-act="cpn-used"][data-id="${el.dataset.id}"]`); if (f) f.focus(); return; }
     if (a === 'nogo') { const t = tripOf(el.dataset.trip); t.nogo = t.nogo || {}; t.nogo[el.dataset.item] = el.checked; save(); render(); const f = document.querySelector(`[data-act="nogo"][data-item="${el.dataset.item}"]`); if (f) f.focus(); return; }
     if (a === 'pack') { const t = tripOf(el.dataset.trip); t.packed = t.packed || {}; t.packed[el.dataset.item] = el.checked; save(); render(); }
     if (a === 'door') { const t = tripOf(el.dataset.trip); t.door = t.door || {}; t.door[el.dataset.name] = el.checked; save(); render(); if (E.DOOR.every((n) => t.door[n])) toast('다 챙겼어요. 좋은 여행 되세요!'); }
