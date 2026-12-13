@@ -169,3 +169,34 @@ test("dishes.js 없어도 카드가 오류 없이 안내를 보여 준다", asyn
     assert.deepStrictEqual(errors, []);
   } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+/* ───── 어린이집 오늘 점심 반영 ───── */
+function todayIso() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+const lunchStore = (lunch) => ({ cj_daycare_menu: JSON.stringify({ [todayIso()]: { lunch, snack: ["우유"] } }) });
+const DC_LINE = "🏫 오늘 점심 닭갈비덮밥 — 겹치지 않게 골랐어요";
+
+test("아이랑: 오늘 점심과 같은 요리를 피하고 🏫 한 줄을 보여 준다", () => withApp(async page => {
+  await answer(page, "kid", 0);
+  assert.ok((await q(page)).includes(DC_LINE), await q(page));
+  for (let i = 0; i < 15; i++) {
+    const n = await dishName(page);
+    assert.strictEqual(await page.evaluate(n => dishHits(HOME.find(h => h.name === n), ["닭갈비덮밥", "우유"]), n), false, n);
+    assert.notStrictEqual(await page.evaluate(n => dishProtein(HOME.find(h => h.name === n)), n), "닭", n);
+    await page.click('#todayPick [data-today="next"]');
+  }
+}, { storage: lunchStore(["닭갈비덮밥"]) }));
+
+test("가족 다도 적용된다", () => withApp(async page => {
+  await answer(page, "family", 0, 0);
+  assert.ok((await q(page)).includes(DC_LINE));
+}, { storage: lunchStore(["닭갈비덮밥"]) }));
+
+test("혼자면 적용하지 않는다", () => withApp(async page => {
+  await answer(page, "solo", 0, 0);
+  assert.ok(!(await q(page)).includes("🏫"));
+}, { storage: lunchStore(["닭갈비덮밥"]) }));
+
+test("오늘 식단이 없으면 🏫 문구가 없다", () => withApp(async page => {
+  await answer(page, "kid", 0);
+  assert.ok(!(await q(page)).includes("🏫"));
+}));

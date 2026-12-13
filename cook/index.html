@@ -3260,12 +3260,21 @@ function pickToday(a,exclude){
   const base=HOME.filter(h=>!h.mine); // 내 레시피는 오늘 추천에서 뺀다(검증 안 된 레시피)
   let relaxed=false, pool=base.filter(h=>fits(h,true,true));
   if(!pool.length){ pool=base.filter(h=>fits(h,false,true)); relaxed=pool.length>0; }
-  if(!pool.length) return {dish:null,relaxed:false};
+  if(!pool.length) return {dish:null,relaxed:false,lunch:null};
+  // 어린이집 낮 메뉴: 아이랑·가족 다일 때만. 같은 요리는 빼고(다 빠지면 그대로), 같은 주재료·종류는 뒤로
+  const day=(a.who==="kid"||a.who==="family")&&typeof daycareFor==="function"?daycareFor(isoDate(new Date())):null;
+  let lp=new Set(), lt=new Set();
+  if(day){
+    const menu=[...day.lunch,...day.snack], keep=pool.filter(h=>!dishHits(h,menu));
+    if(keep.length) pool=keep;
+    lp=new Set(day.lunch.map(mainProtein).filter(Boolean)); lt=new Set(day.lunch.map(dishType).filter(Boolean));
+  }
   let left=pool.filter(h=>!ex.includes(h.name));
   if(!left.length) left=pool.length>1?pool.filter(h=>h.name!==ex[ex.length-1]):pool;
-  const rank=h=>(no[h.name]&&no[h.name].no>0?10:0)+(h.level||1);
+  const dc=h=>{ if(!day) return 0; const p=dishProtein(h); return (p&&lp.has(p)?5:0)+(lt.has(dishType(h.name))?5:0); };
+  const rank=h=>(no[h.name]&&no[h.name].no>0?10:0)+(h.level||1)+dc(h);
   left=left.map(h=>({h,r:rank(h)+Math.random()*0.5})).sort((x,y)=>x.r-y.r);
-  return {dish:left[0].h,relaxed};
+  return {dish:left[0].h,relaxed,lunch:day&&day.lunch.length?day.lunch[0]:null};
 }
 var _today={step:"who",who:"",time:0,spicy:false,shown:[],relaxed:false,dish:null};
 function loadTodayLast(){
@@ -3275,7 +3284,7 @@ function loadTodayLast(){
 }
 function todayPickNow(){
   const p=pickToday({who:_today.who,time:_today.time,spicy:_today.spicy},_today.shown);
-  _today.dish=p.dish; _today.relaxed=p.relaxed; _today.step="result";
+  _today.dish=p.dish; _today.relaxed=p.relaxed; _today.lunch=p.lunch||null; _today.step="result";
   if(p.dish){ if(_today.shown.includes(p.dish.name)) _today.shown=[p.dish.name]; else _today.shown.push(p.dish.name); }
   try{ localStorage.setItem(TODAY_KEY,JSON.stringify({who:_today.who,time:_today.time,spicy:_today.spicy})); }catch(e){}
 }
@@ -3296,7 +3305,7 @@ function renderToday(){
     body=`<p class="today-q">매운 거 괜찮아요?</p><div class="today-ans"><button data-today-spicy="0">🙅 안 매운 거</button><button data-today-spicy="1">🌶 좋아요</button></div>`;
   } else {
     const d=t.dish;
-    body=d?`<p class="today-q">오늘은 이거 어때요?</p>`+(t.relaxed?`<p class="today-note">조건을 조금 넓혀서 골랐어요</p>`:"")+
+    body=d?`<p class="today-q">오늘은 이거 어때요?</p>`+(t.relaxed?`<p class="today-note">조건을 조금 넓혀서 골랐어요</p>`:"")+(t.lunch?`<p class="today-note dc">🏫 오늘 점심 ${esc(t.lunch)} — 겹치지 않게 골랐어요</p>`:"")+
       `<div class="today-dish" data-name="${escAttr(d.name)}">${esc(d.emoji||"")} ${esc(d.name)}</div><div class="today-meta">🍳 ${esc(levelText(d.level))} · ⏱ ${esc(d.time)}</div>`+(t.who==="kid"&&d.kidTip?`<p class="today-note">👶 ${esc(d.kidTip)}</p>`:"")+
       `<div class="today-btns"><button class="today-go" data-today="go">이걸로 할게요</button><button data-today="next">다른 거 보기</button><button data-today="reset">처음부터</button></div>`
       :`<p class="today-none">맞는 요리를 못 찾았어요. 찾기에서 이름으로 찾아 보세요.</p><div class="today-btns"><button class="today-find">🔍 찾기로 가기</button><button data-today="reset">처음부터</button></div>`;
