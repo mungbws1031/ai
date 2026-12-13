@@ -193,3 +193,39 @@ test("움직임 줄이기면 시계가 깜빡이지 않는다", () => withClock(
   const a = await page.locator(`${card(3)} .ck-over`).first().evaluate(el => getComputedStyle(el).animationName);
   assert.strictEqual(a, "none");
 }, { reducedMotion: "reduce" }));
+
+/* ── 최종 검토 수정 ── */
+test("검토: 자동 스크롤·모음 누르기 뒤 다음 단계 첫머리가 위쪽 머리에 가리지 않는다", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await page.clock.runFor(3 * 60 * 1000 + 1500);
+  await page.waitForSelector(`#dishSheet .cook-card.now[data-step="4"]`);
+  const gap = await page.evaluate(() => {
+    const head = document.querySelector("#dishSheet .cook-head").getBoundingClientRect().bottom;
+    return document.querySelector('#dishSheet .cook-card[data-step="4"] .cook-num').getBoundingClientRect().top - head;
+  });
+  assert.ok(gap >= 0, String(gap));
+  await toStep(page, 1);
+  await page.click("#dishSheet .cook-dock .dock-t");
+  await page.waitForSelector(`#dishSheet .cook-card.now[data-step="3"]`);
+  const gap2 = await page.evaluate(() => document.querySelector('#dishSheet .cook-card[data-step="3"] .cook-num').getBoundingClientRect().top - document.querySelector("#dishSheet .cook-head").getBoundingClientRect().bottom);
+  assert.ok(gap2 >= 0, String(gap2));
+}, { reducedMotion: "reduce" }));
+
+test("검토: 1초 갱신이 위쪽 모음 버튼을 새로 만들지 않는다 (글자만 바꿈)", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await page.clock.runFor(1000);
+  await page.evaluate(() => { document.querySelector("#dishSheet .cook-dock .dock-t").__mark = 1; });
+  const t0 = await page.innerText("#dishSheet .cook-dock .dock-t");
+  await page.clock.runFor(2000);
+  assert.strictEqual(await page.evaluate(() => document.querySelector("#dishSheet .cook-dock .dock-t").__mark), 1);
+  assert.notStrictEqual(await page.innerText("#dishSheet .cook-dock .dock-t"), t0);
+}));
+
+test("검토: 시작하자마자 멈춰도 '이어서'로 보인다", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await page.click(`${card(3)} [data-ck="timer"]`);
+  assert.match(await page.innerText(`${card(3)} .cook-timer`), /▶ 이어서 \(3:00\)/);
+}));
