@@ -36,6 +36,9 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const won = (n) => n >= 1e8 ? `${(n / 1e8).toFixed(1)}억원` : `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원`;
   const wonRange = ([a, b]) => `${won(a)}~${won(b)}`;
+  // 고를 때마다 옆에 붙는 빨간 어림 금액
+  const est = (t, cls = '') => `<span class="est${cls ? ' ' + cls : ''}">≈ ${t}</span>`;
+  const estTotal = (trip) => { const co = E.cost(trip), ship = E.byShip(trip), n = (trip.members || []).length; return `<p class="est-total" aria-live="polite"><span class="est-k">💸 지금 고른 대로면</span> ${est(wonRange(co.total), 'big')}<small>${ship ? '배' : '항공'}${n ? ` ${n}명` : ' 1명'} + 숙소 ${trip.nights}박${co.rooms > 1 ? ` ${co.rooms}실` : ''}${co.pick ? ` (${esc(co.pick)})` : ''} · 식비·입장료 빼고 · 어림값이에요</small></p>`; };
   const rankBadge = (id) => RANK[id] ? `<span class="rank${RANK[id][0] <= 3 ? ' top' : ''}">추천 ${RANK[id][0]}위</span>` : '';
   const flights = (from, to, a, b) => `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${from} to ${to} on ${a} through ${b}`)}&hl=ko&curr=KRW`;
   const hotelLink = (n, c) => `https://www.google.com/travel/hotels?q=${encodeURIComponent(`${n} ${c}`)}&hl=ko&curr=KRW`;
@@ -282,7 +285,7 @@
       body = `<h2 class="q">${esc(COUNTRIES[W.c].name)} — 어떤 코스로 갈까요?</h2>
         <ul class="courses">${COURSES.filter((c) => c.c === W.c).sort((a, b) => (RANK[a.id] ? RANK[a.id][0] : 99) - (RANK[b.id] ? RANK[b.id][0] : 99)).map((c) => `<li><button class="course${W.courseId === c.id ? ' on' : ''}" data-act="pick-course" data-id="${c.id}">${ART.scene(c.id, 'c-art')}
           <strong>${rankBadge(c.id)}${esc(c.name)}</strong>
-          ${FARE[c.id] ? `<span class="c-price">항공 1인 왕복 약 ${FARE[c.id][0]}~${FARE[c.id][1]}만원${isFinite(cheapest(c.id)) ? ` · 인기 숙소 1박 ${won(cheapest(c.id))}부터` : ''}</span>` : ''}<span class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</span>${shipBadge(c.id)}
+          ${FARE[c.id] ? `<span class="c-price">${est(`항공 1인 왕복 ${FARE[c.id][0]}~${FARE[c.id][1]}만원`)}${isFinite(cheapest(c.id)) ? ` ${est(`숙소 1박 ${won(cheapest(c.id))}부터`)}` : ''}</span>` : ''}<span class="c-meta">${c.nights}박 ${c.nights + 1}일 · ${esc(c.airName)} · 숙소 ${esc(c.base)}</span>${shipBadge(c.id)}
           <span class="c-days">${c.days.map((d) => esc(d.t)).join(' → ')}</span>
           <span class="c-tip">${esc(c.tip)}</span></button></li>`).join('')}</ul>`;
     }
@@ -292,12 +295,13 @@
         <div class="form">
           <label>출발일<input type="date" id="w-start" value="${W.start}" min="${E.today()}"></label>
           <label>며칠 묵어요? <span class="hint">추천 ${c.nights}박 — 줄이면 덜 중요한 날부터 빠지고, 늘리면 쉬는 날이 들어가요.</span>
-            <div class="stepper"><button class="btn ghost" data-act="nights" data-d="-1" aria-label="하루 줄이기">−</button><output id="w-nights">${W.nights}박 ${W.nights + 1}일</output><button class="btn ghost" data-act="nights" data-d="1" aria-label="하루 늘리기">+</button></div></label>
+            <div class="stepper"><button class="btn ghost" data-act="nights" data-d="-1" aria-label="하루 줄이기">−</button><output id="w-nights">${W.nights}박 ${W.nights + 1}일</output><button class="btn ghost" data-act="nights" data-d="1" aria-label="하루 늘리기">+</button>${E.cost(W).night ? est(`숙소 ${W.nights}박 ${won(E.cost(W).hotel)}`) : ''}</div></label>
           ${FERRY[W.courseId] ? `<div class="mode-pick"><span class="lbl">어떻게 가요?</span><div class="seg-tabs" role="group" aria-label="이동 수단">
-            <button type="button" aria-pressed="${W.mode !== 'ship'}" data-act="w-mode" data-v="air">✈ 비행기</button>
-            <button type="button" aria-pressed="${W.mode === 'ship'}" data-act="w-mode" data-v="ship">⛴ 배</button></div></div>` : ''}
+            <button type="button" aria-pressed="${W.mode !== 'ship'}" data-act="w-mode" data-v="air">✈ 비행기${FARE[W.courseId] ? est(`1인 ${FARE[W.courseId][0]}~${FARE[W.courseId][1]}만원`, 'in-btn') : ''}</button>
+            <button type="button" aria-pressed="${W.mode === 'ship'}" data-act="w-mode" data-v="ship">⛴ 배${est(`1인 ${FERRY[W.courseId].fare[0]}~${FERRY[W.courseId].fare[1]}만원`, 'in-btn')}</button></div></div>` : ''}
           ${W.mode === 'ship' && FERRY[W.courseId] ? ferryBox(FERRY[W.courseId]) : airportField()}
-        </div>`;
+        </div>
+        ${estTotal(W)}`;
     }
     if (W.step === 4) {
       const saved = S.family.filter((f) => !W.members.some((m) => m.id === f.id));
@@ -334,7 +338,8 @@
     return head + `<main class="wiz-main">${stepsBar}<div class="wiz">${body}</div></main>` + foot;
   }
   function airportField() {
-    return `<label>출발 공항<select id="w-from">${AIRPORTS.map(([code, n]) => `<option value="${code}" ${W.from === code ? 'selected' : ''}>${n} (${code})</option>`).join('')}</select></label>`;
+    const f = FARE[W.courseId];
+    return `<label>출발 공항<select id="w-from">${AIRPORTS.map(([code, n]) => `<option value="${code}" ${W.from === code ? 'selected' : ''}>${n} (${code})</option>`).join('')}</select>${f ? est(`1인 왕복 ${f[0]}~${f[1]}만원${W.from && W.from !== 'ICN' ? ' · 지방 공항은 편수가 적어 더 비쌀 수 있어요' : ''}`) : ''}</label>`;
   }
   function shipBadge(id) {
     const fy = FERRY[id];
@@ -342,7 +347,7 @@
   }
   function ferryBox(fy) {
     return `<div class="ferry-box"><strong>⛴ ${esc(fy.from)} → ${esc(fy.to)}</strong>
-      <span>${esc(fy.time)}</span><span>왕복 1인 약 ${fy.fare[0]}~${fy.fare[1]}만원 (객실 등급에 따라 달라요)</span>
+      <span>${esc(fy.time)}</span><span>${est(`왕복 1인 ${fy.fare[0]}~${fy.fare[1]}만원`)} <small>(객실 등급에 따라 달라요)</small></span>
       <p class="note">${esc(fy.tip)} 운항사·시간표가 자주 바뀌니 예약 전에 꼭 운항 여부를 확인하세요.</p>
       <a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(fy.search)}" target="_blank" rel="noopener">배편 시간표·예약 찾아보기</a></div>`;
   }
@@ -365,7 +370,14 @@
         const v = QC[`${k}-${sx}`] || 0;
         return `<td data-l="${SEX[sx]}"><div class="stepper"><button type="button" data-act="qc" data-k="${k}-${sx}" data-d="-1"${at} aria-label="${n} ${SEX[sx]} 빼기" ${v ? '' : 'disabled'}>−</button><output aria-label="${n} ${SEX[sx]}">${v}</output><button type="button" data-act="qc" data-k="${k}-${sx}" data-d="1"${at} aria-label="${n} ${SEX[sx]} 더하기">+</button></div></td>`;
       }).join('')}</tr>`).join('')}</tbody></table>
-      <button class="btn wide" data-act="qc-apply"${at} ${tot ? '' : 'disabled'}>${tot ? `${tot}명 추가하기` : '인원을 골라 주세요'}</button></section>`;
+      <button class="btn wide" data-act="qc-apply"${at} ${tot ? '' : 'disabled'}>${tot ? `${tot}명 추가하기` : '인원을 골라 주세요'}</button>${hcEst(tripId, draft)}</section>`;
+  }
+  // 인원 고르는 중에도 (아직 추가 안 한 사람까지 넣어서) 어림 총액
+  function hcEst(tripId, draft) {
+    const t = tripId ? tripOf(tripId) : W; if (!t || !t.courseId) return '';
+    const base = tripId ? (draft && FD ? FD.members : t.members) : W.members;
+    const ms = base.concat(qcMembers(base));
+    return ms.length ? estTotal({ ...t, members: ms }) : '';
   }
   function qcMembers(existing) {
     const out = [];
@@ -613,14 +625,15 @@
     const money = `<section class="money"><h2>예상 경비 <small>${ship ? '배' : '항공'}+숙소 · ${trip.members.length}명 · ${trip.nights}박</small></h2>
         <p class="m-total">${wonRange(co.total)}</p>
         <dl><dt>${ship ? '배편' : '항공권'}</dt><dd>${co.air[1] ? `${wonRange(co.air)} <small>(왕복 1인 ${(ship ? FERRY[trip.courseId].fare : FARE[trip.courseId]).join('~')}만원 기준${trip.members.some((m) => m.type === 'infant') ? ' · 아기는 약 10%' : ''})</small>` : '정보 없음'}</dd>
-          <dt>숙소</dt><dd>${co.hotel ? `${won(co.hotel)} <small>(1박 ${won(co.night)} × ${trip.nights}박${co.rooms > 1 ? ` × ${co.rooms}실` : ''})</small>` : '정보 없음'}</dd></dl>
+          <dt>숙소</dt><dd>${co.hotel ? `${won(co.hotel)} <small>(${co.pick ? esc(co.pick) + ' · ' : '가장 싼 인기 숙소 · '}1박 ${won(co.night)} × ${trip.nights}박${co.rooms > 1 ? ` × ${co.rooms}실` : ''})</small>` : '정보 없음'}</dd></dl>
         ${ship ? `<p class="note">⛴ ${esc(FERRY[trip.courseId].from)} → ${esc(FERRY[trip.courseId].to)} · ${esc(FERRY[trip.courseId].time)}. 운항 여부·요금은 운항사에서 꼭 확인하세요.</p>` : ''}
         <p class="note">${ship ? '배편' : '항공권'}은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p></section>
       ${hs.length ? `<section class="hotels"><h2>인기 숙소 <small>${esc(c.base)} 근처</small></h2>
         <ul>${hs.map((h) => `<li class="hotel">
           <div class="h-main"><a class="h-name" href="${maps(h.n)}" target="_blank" rel="noopener">${esc(h.n)}</a>
             <span class="h-meta">${'★'.repeat(h.star)} · 평점 ${h.score} · 리뷰 ${h.reviews.toLocaleString('ko-KR')}개</span></div>
-          <div class="h-price"><b>${won(h.krw)}</b><small>1박부터</small><a href="${hotelLink(h.n, c.base)}" target="_blank" rel="noopener">가격 비교</a></div></li>`).join('')}</ul>
+          <div class="h-price"><b>${won(h.krw)}</b><small>1박부터</small>${est(`${trip.nights}박${co.rooms > 1 ? `·${co.rooms}실` : ''} ${won(h.krw * trip.nights * co.rooms)}`)}<a href="${hotelLink(h.n, c.base)}" target="_blank" rel="noopener">가격 비교</a></div>
+          <button type="button" class="tag-btn h-pick" data-act="pick-hotel" data-trip="${trip.id}" data-v="${esc(h.n)}" aria-pressed="${co.pick === h.n}">${co.pick === h.n ? '✓ 이 숙소로 계산 중' : '이 숙소로 계산'}</button></li>`).join('')}</ul>
         <p class="note">trivago에서 ${esc(HOTEL_QUERY.who)}, ${esc(E.label(HOTEL_QUERY.date))} 1박으로 조회한 최저가예요 (${esc(HOTEL_QUERY.checked)} 기준). 날짜·인원에 따라 달라지니 예약 전 "가격 비교"로 확인하세요.</p></section>` : ''}`;
     return money;
   }
@@ -862,6 +875,7 @@
     if (a === 'rank-sort') { rankSort = b.dataset.v; render(); }
     if (a === 'pick-ranked') { W.c = E.course(b.dataset.id).c; W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); window.scrollTo(0, 0); }
     if (a === 'pick-course') { W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); }
+    if (a === 'pick-hotel') { const t = tripOf(b.dataset.trip); t.hotel = t.hotel === b.dataset.v ? '' : b.dataset.v; save(); render(); const co = E.cost(t); toast(t.hotel ? `${t.hotel}로 계산하면 숙소 ${won(co.hotel)}, 전체 약 ${wonRange(co.total)}이에요.` : '가장 싼 숙소 기준으로 되돌렸어요.'); return; }
     if (a === 'nights') { W.nights = Math.min(14, Math.max(1, W.nights + Number(b.dataset.d))); render(); }
     if (a === 'w-back') { W.step--; render(); }
     if (a === 'w-next') {

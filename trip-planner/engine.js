@@ -159,10 +159,11 @@ window.TripEngine = (function () {
     const ms = trip.members || [];
     const seats = ms.reduce((n, m) => n + (m.type === 'infant' ? 0.1 : 1), 0) || 1;
     const rooms = Math.max(1, Math.ceil(ms.length / 4));
-    const night = hs.length ? Math.min(...hs.map((h) => h.krw)) : 0;
+    const pick = hs.find((h) => h.n === trip.hotel); // 고른 숙소가 있으면 그 가격, 없으면 가장 싼 곳
+    const night = pick ? pick.krw : hs.length ? Math.min(...hs.map((h) => h.krw)) : 0;
     const hotel = night * trip.nights * rooms;
     const air = fare ? [fare[0] * 10000 * seats, fare[1] * 10000 * seats] : [0, 0];
-    return { air, hotel, night, rooms, total: [air[0] + hotel, air[1] + hotel] };
+    return { air, hotel, night, rooms, pick: pick ? pick.n : '', total: [air[0] + hotel, air[1] + hotel] };
   }
 
   /* ── 예산 (실제 지출 기록) ── */
