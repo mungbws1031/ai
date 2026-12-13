@@ -77,7 +77,9 @@ window.TripEngine = (function () {
     const fy = byShip(trip) ? FERRY[trip.courseId] : null;
     if (fy) add('flight', -60, `배편(승선권) 예약하기 — ${fy.from} → ${fy.to}`, { cat: '예약', red: true, link: `https://www.google.com/search?q=${encodeURIComponent(fy.search)}`, why: `${fy.time}. 운항 일정이 자주 바뀌니 운항사 공지에서 출항 요일·시간을 먼저 확인하세요. ${fy.tip}` });
     else add('flight', -60, '항공권 예약하기', { cat: '예약', link: sky, why: cr.infant ? '아기는 좌석 없이 무릎에 앉아요(만 2세 미만). 예약할 때 배시넷 좌석을 같이 요청하세요.' : '아이 요금은 만 나이 기준이에요. 가족이 붙어 앉도록 좌석 지정까지 해두세요.' });
-    add('hotel', -45, '숙소 예약하기', { cat: '예약', link: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('family hotel near ' + c.base + ' ' + k.name)}`, why: `추천 위치: ${c.base}. ${c.tip} 패밀리룸·엘리베이터·아기 침대 가능 여부를 확인하세요.` });
+    const myHotel = (HOTELS[trip.courseId] || []).find((h) => h.n === trip.hotel);
+    if (myHotel) add('hotel', -45, `숙소 예약하기 — ${myHotel.n}`, { cat: '예약', link: `https://www.google.com/travel/hotels?q=${encodeURIComponent(myHotel.n + ' ' + c.base)}&hl=ko&curr=KRW`, why: `예산 탭에서 고른 우리 숙소예요. 패밀리룸·엘리베이터·아기 침대 가능 여부를 확인하세요.` });
+    else add('hotel', -45, '숙소 예약하기', { cat: '예약', link: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('family hotel near ' + c.base + ' ' + k.name)}`, why: `추천 위치: ${c.base}. ${c.tip} 패밀리룸·엘리베이터·아기 침대 가능 여부를 확인하세요. 예산 탭에서 숙소를 고르면 여기에 반영돼요.` });
 
     // 코스 속 예약 필요 장소
     itinerary(trip).forEach((d) => d.s.forEach((sp, j) => {

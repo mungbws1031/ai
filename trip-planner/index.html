@@ -915,6 +915,51 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .h-pros li::before { color: #5FD3A8; } }
 :root[data-theme="dark"] .h-pros li::before { color: #5FD3A8; }
 .jp-stay { margin-top: 16px; }
+
+/* v22 — 여행 스타일·날씨 필터 */
+.wish { border: 1.5px solid var(--line); border-radius: var(--radius-l); background: var(--paper); padding: 12px 14px; margin: 0 0 16px; }
+.wish h3 { font-size: 1rem; margin: 0 0 8px; }
+.wish h3 small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
+.style-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.wish-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+.w-month { display: inline-flex; gap: 8px; align-items: center; font-size: .9375rem; }
+.w-month select { font: inherit; min-height: 44px; padding: 6px 10px; border-radius: var(--radius-s); border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); }
+.temp-tabs { flex: 1 1 260px; }
+.temp-b { display: inline-block; width: fit-content; font-size: .75rem; font-weight: 500; padding: 2px 8px; border-radius: 99px; margin-top: 4px; }
+.temp-b.warm { background: #FFF1D6; color: #8A4B00; }
+.temp-b.cool { background: #E1EEFB; color: #1F4F86; }
+.rk-why { display: block; font-size: .8125rem; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+.rk-main { min-width: 0; }
+.chip.dim { opacity: .75; border-style: dashed; }
+/* 숙소 고르기·위치 지도 */
+.h-chosen { font-size: .875rem; background: color-mix(in srgb, var(--ok) 10%, var(--paper)); border-radius: var(--radius-s); padding: 8px 12px; margin: 8px 0; }
+.h-loc { margin-top: 8px; }
+.h-loc summary { cursor: pointer; font-size: .875rem; min-height: 44px; display: flex; align-items: center; }
+.mini-map { position: relative; overflow: hidden; width: 100%; max-width: 512px; aspect-ratio: 16 / 9; border-radius: var(--radius-s); border: 1px solid var(--line); background: #E8E4DC; }
+.mm-tiles { position: absolute; width: 768px; height: 768px; }
+.mm-tiles img { position: absolute; width: 256px; height: 256px; max-width: none; }
+.mm-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); font-size: 2rem; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+.mm-attr { position: absolute; right: 0; bottom: 0; font-size: .6875rem; background: rgba(255,255,255,.85); color: #333; padding: 1px 6px; }
+.h-maplink { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; }
+.plan-hotel { font-size: .9375rem; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.plan-hotel a { min-height: 44px; display: inline-flex; align-items: center; }
+/* 할 일 예약 링크 */
+.t-book { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px 50px; }
+.book-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 99px; background: var(--paper); color: var(--ink); text-decoration: none; font-size: .875rem; font-weight: 500; }
+.book-link:hover { border-color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .temp-b.warm { background: #4A3410; color: #FFD58A; }
+  :root:not([data-theme="light"]) .temp-b.cool { background: #16324F; color: #A9D0FA; }
+}
+:root[data-theme="dark"] .temp-b.warm { background: #4A3410; color: #FFD58A; }
+:root[data-theme="dark"] .temp-b.cool { background: #16324F; color: #A9D0FA; }
+@media (max-width: 400px) { .t-book { padding-left: 14px; } }
+.badge.book { white-space: normal; line-height: 1.4; }
+.badge.book.done { border-color: var(--ok); color: var(--ok); }
+.badge.book.late { border-color: #A61E29; color: #A61E29; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .badge.book.late { border-color: #FF8A92; color: #FF8A92; } }
+:root[data-theme="dark"] .badge.book.late { border-color: #FF8A92; color: #FF8A92; }
+.plan-due b { color: var(--ink); }
 </style>
 </head>
 <body>
