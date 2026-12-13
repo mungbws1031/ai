@@ -173,13 +173,12 @@ async function toDone(page, name) {
   await startCook(page, name);
   await passPrep(page);
   const n = await page.evaluate(n => dishSteps(findDish(n).dish).steps.length, name);
-  for (let i = 0; i < n; i++) await page.click('#dishSheet [data-ck="next"]');
+  await page.click('#dishSheet [data-ck="taste"]');
 }
 
 test("준비 단계: 모두 체크하기 전엔 못 넘어가고, 체크하면 1 / N, 다시 열면 초기화", () => withApp(async page => {
   await startCook(page, "된장찌개");
   assert.ok((await page.innerText("#dishSheet")).includes("불 켜기 전에, 이것만 준비해요"));
-  assert.ok((await page.innerText("#dishSheet .cook-prog")).includes("준비"));
   const boxes = page.locator("#dishSheet .cook-prep input[type=checkbox]");
   assert.ok((await boxes.count()) >= 3);
   assert.ok(await page.isDisabled('#dishSheet [data-ck="prepdone"]'));
@@ -201,8 +200,8 @@ test("요리 모드: 우리 집 요리도 양념 단계에서 숟가락 양을 �
   let found = "";
   const n = await page.evaluate(() => dishSteps(findDish("된장찌개").dish).steps.length);
   for (let i = 0; i < n; i++) {
-    if (await page.locator("#dishSheet .cook-seas").count()) found += await page.innerText("#dishSheet .cook-seas");
-    if (i < n - 1) await page.click('#dishSheet [data-ck="next"]');
+    const s = page.locator(`#dishSheet .cook-card[data-step="${i + 1}"] .cook-seas`);
+    if (await s.count()) found += await s.innerText();
   }
   assert.ok(idx >= 0 && /큰술|작은술|컵/.test(found), found);
 }));

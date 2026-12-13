@@ -60,7 +60,7 @@ test("글을 고치면 시간도", async () => {
     await page.click("#dishSheet .dish-close");
     await cookTo(page, "곰네 달걀장", 1);
     assert.strictEqual(await timerText(page), "⏱ 9:00 타이머 시작");
-    await page.click('#dishSheet [data-ck="next"]');
+    await require("./helpers").toStep(page, 2);
     assert.strictEqual(await timerText(page), "⏱ 약 2:00 타이머 시작");
     const s = (await saved(page))[0].steps[0];
     assert.strictEqual(s.sec, 540); assert.strictEqual(s.estimated, false);
@@ -201,7 +201,7 @@ test("복사본 요리 모드", async () => {
     await page.waitForSelector("#dishSheet .dish-cook");
     await page.click("#dishSheet .dish-close");
     await cookTo(page, src.name + " (내 레시피)", 1);
-    const why = await page.locator("#dishSheet .cook-why").textContent();
+    const why = await page.locator("#dishSheet .cook-card.now .cook-why").textContent();
     assert.ok(why.includes(src.w)); if (src.sig) assert.ok(why.includes(src.sig));
   });
 });

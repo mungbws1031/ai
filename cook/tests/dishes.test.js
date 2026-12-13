@@ -211,9 +211,9 @@ test("요리 모드에서 직접 쓴 왜가 공통 문구보다 먼저 나온다
   await page.click("#dishSheet .dish-cook");
   for (const c of await page.locator("#dishSheet .cook-prep input").all()) await c.check();
   await page.click('#dishSheet [data-ck="prepdone"]');
-  for (let k = 0; k < info.i; k++) await page.click('#dishSheet [data-ck="next"]');
-  const why = page.locator("#dishSheet .cook-why").first();
+  await require("./helpers").toStep(page, info.i + 1);
+  const why = page.locator("#dishSheet .cook-card.now .cook-why");
   await why.evaluate(e => e.open = true);
   assert.ok((await why.textContent()).includes(info.y.w));
-  assert.ok((await page.locator("#dishSheet .cook-sig").first().textContent()).includes(info.y.sig));
+  assert.ok((await page.locator("#dishSheet .cook-card.now .cook-sig").textContent()).includes(info.y.sig));
 }));

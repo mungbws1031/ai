@@ -32,7 +32,7 @@ async function openCook(page, name) {
   for (const c of await page.locator("#dishSheet .cook-prep input").all()) await c.check();
   await page.click('#dishSheet [data-ck="prepdone"]');
 }
-async function toStep(page, n) { for (let i = 1; i < n; i++) await page.click('#dishSheet [data-ck="next"]'); }
+const { toStep } = require("./helpers");
 
 /* ── Task 1: 불 세기 ── */
 test("stepFire: 불 이름과 첫 등장 순서", () => withApp(async page => {
@@ -42,23 +42,23 @@ test("stepFire: 불 이름과 첫 등장 순서", () => withApp(async page => {
 
 test("요리 모드 단계에 불 배지·냄비 상태가 나오고, 불 없는 손질 단계엔 없다", () => withApp(async page => {
   await openCook(page, "된장찌개");
-  assert.strictEqual(await page.locator("#dishSheet .cook-fire").count(), 0);
-  assert.strictEqual(await page.locator("#dishSheet .cook-why").count(), 0);
+  assert.strictEqual(await page.locator("#dishSheet .cook-card.now .cook-fire").count(), 0);
+  assert.strictEqual(await page.locator("#dishSheet .cook-card.now .cook-why").count(), 0);
   await toStep(page, 2);
-  let t = await page.innerText("#dishSheet .cook-fire");
+  let t = await page.innerText("#dishSheet .cook-card.now .cook-fire");
   assert.ok(t.includes("🔥 강불") && t.includes("큰 기포가 팔팔"), t);
-  await toStep(page, 2);
-  t = await page.innerText("#dishSheet .cook-fire");
+  await toStep(page, 3);
+  t = await page.innerText("#dishSheet .cook-card.now .cook-fire");
   assert.ok(t.includes("🍳 중불") && t.includes("가장자리만 보글보글"), t);
 }));
 
 test("💡 왜?는 처음 나오는 칸만 펼쳐져 있다", () => withApp(async page => {
   await openCook(page, "된장찌개");
   await toStep(page, 2);
-  assert.strictEqual(await page.evaluate(() => document.querySelector("#dishSheet details.cook-why").open), true);
-  await toStep(page, 2);
-  assert.strictEqual(await page.evaluate(() => document.querySelector("#dishSheet details.cook-why").open), false);
-  assert.ok((await page.evaluate(() => document.querySelector("#dishSheet details.cook-why").textContent)).includes("중불이면 열이 고르게 퍼져"));
+  assert.strictEqual(await page.evaluate(() => document.querySelector("#dishSheet .cook-card.now details.cook-why").open), true);
+  await toStep(page, 3);
+  assert.strictEqual(await page.evaluate(() => document.querySelector("#dishSheet .cook-card.now details.cook-why").open), false);
+  assert.ok((await page.evaluate(() => document.querySelector("#dishSheet .cook-card.now details.cook-why").textContent)).includes("중불이면 열이 고르게 퍼져"));
 }));
 
 test("만드는 법 시트에 불 감각표와 인덕션 안내가 있다", () => withApp(async page => {
@@ -68,11 +68,11 @@ test("만드는 법 시트에 불 감각표와 인덕션 안내가 있다", () =
 }));
 
 /* ── Task 2: 타이머 ── */
-const timerText = page => page.innerText("#dishSheet .cook-timer");
+const timerText = page => page.innerText("#dishSheet .cook-card.now .cook-timer");
 test("타이머는 끝나는 시각 기준: 화면이 꺼졌다 켜져도 남은 시간이 맞다", () => withClock(async page => {
   await openCook(page, "된장찌개");
   await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
   const t0 = await page.evaluate(() => Date.now());
   await page.clock.setSystemTime(t0 + 60000);
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -82,24 +82,24 @@ test("타이머는 끝나는 시각 기준: 화면이 꺼졌다 켜져도 남은
 test("끝나면 시간 다 됐어요 + 지난 시간 + 30초 더", () => withClock(async page => {
   await openCook(page, "된장찌개");
   await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
   await page.clock.runFor(7 * 60 * 1000 + 12000);
   const t = await page.innerText("#dishSheet");
   assert.ok(t.includes("시간 다 됐어요") && t.includes("+0:12"), t);
-  assert.strictEqual(await page.locator('#dishSheet [data-ck="more30"]').count(), 1);
-  assert.strictEqual(await page.locator("#dishSheet .cookmode.cook-over").count(), 1);
-  await page.click('#dishSheet [data-ck="more30"]');
+  assert.strictEqual(await page.locator('#dishSheet .cook-card.now [data-ck="more30"]').count(), 1);
+  assert.strictEqual(await page.locator("#dishSheet .cook-card.cook-over").count(), 1);
+  await page.click('#dishSheet .cook-card.now [data-ck="more30"]');
   await page.clock.runFor(1000);
-  assert.ok((await timerText(page)).includes("0:29"), await timerText(page));
+  assert.match(await timerText(page), /0:(29|30) 남음/); // 1초 갱신 주기가 이어져서 0:30일 수도
   assert.strictEqual(await page.locator("#dishSheet .cook-over").count(), 0);
 }));
 
 test("일시정지·이어서는 그대로", () => withClock(async page => {
   await openCook(page, "된장찌개");
   await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
   await page.clock.runFor(5000);
-  await page.click('#dishSheet [data-ck="timer"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
   await page.clock.runFor(60000);
   assert.ok((await timerText(page)).includes("이어서 (6:55)"), await timerText(page));
 }));
@@ -117,12 +117,12 @@ test("overWarn: 문장 종류와 넘긴 정도로 경고 단계", () => withApp(
 test("시간을 넘기면 경고가 올라간다", () => withClock(async page => {
   await openCook(page, "된장찌개");
   await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
   await page.clock.runFor(7 * 60 * 1000 + 90000);
-  let t = await page.innerText("#dishSheet .cook-warn");
+  let t = await page.innerText("#dishSheet .cook-card.now .cook-warn");
   assert.ok(t.includes("⚠️") && t.includes("국물이 졸고 있어요"), t);
   await page.clock.runFor(150000);
-  t = await page.innerText("#dishSheet .cook-warn.lv2");
+  t = await page.innerText("#dishSheet .cook-card.now .cook-warn.lv2");
   assert.ok(t.includes("‼️") && t.includes("국물이 많이 줄었어요"), t);
 }));
 
@@ -192,7 +192,7 @@ test("koCount: 열 번까지 우리말, 그다음은 숫자", () => withApp(asyn
 test("동작 칸: 그림·빠르기·따라 하기", () => withApp(async page => {
   await openCook(page, "돼지고기 숙주볶음");
   await toStep(page, 3);
-  const mv = page.locator("#dishSheet .cook-move");
+  const mv = page.locator("#dishSheet .cook-card.now .cook-move");
   assert.strictEqual(await mv.locator("svg").count(), 1);
   const txt = await mv.textContent();
   assert.ok(txt.includes("볶기") && txt.includes("2초마다"), txt);
@@ -203,39 +203,39 @@ test("동작 칸: 그림·빠르기·따라 하기", () => withApp(async page =>
 test("따라 하기는 주기마다 세고, 기본 시간이 끝나면 알린다", () => withClock(async page => {
   await openCook(page, "주먹밥");
   await toStep(page, 2); // 고루 섞어요(시간 없음) → 섞기 20초
-  await page.click('#dishSheet [data-ck="move"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="move"]');
   await page.clock.runFor(3100);
-  assert.strictEqual((await page.locator("#dishSheet .move-count").textContent()).trim(), "세 번");
-  assert.ok((await page.locator("#dishSheet .cook-move").textContent()).includes("0:17"));
+  assert.strictEqual((await page.locator("#dishSheet .cook-card.now .move-count").textContent()).trim(), "세 번");
+  assert.ok((await page.locator("#dishSheet .cook-card.now .cook-move").textContent()).includes("0:17"));
   await page.clock.runFor(20000);
-  assert.ok((await page.locator("#dishSheet .cook-move").textContent()).includes("다 했어요"));
+  assert.ok((await page.locator("#dishSheet .cook-card.now .cook-move").textContent()).includes("다 했어요"));
 }));
 
 test("뒤집기는 하나, 둘, 셋 다음에 뒤집어요", () => withClock(async page => {
   await openCook(page, "두부부침");
   await toStep(page, 3); // 뒤집어 3~4분
-  await page.click('#dishSheet [data-ck="move"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="move"]');
   await page.clock.runFor(1100);
-  assert.strictEqual((await page.locator("#dishSheet .move-count").textContent()).trim(), "둘");
+  assert.strictEqual((await page.locator("#dishSheet .cook-card.now .move-count").textContent()).trim(), "둘");
   await page.clock.runFor(2000);
-  assert.ok((await page.locator("#dishSheet .move-count").textContent()).includes("뒤집어요"));
+  assert.ok((await page.locator("#dishSheet .cook-card.now .move-count").textContent()).includes("뒤집어요"));
 }));
 
 test("시간이 있는 볶기 단계에서 따라 하기를 누르면 단계 타이머도 돈다", () => withClock(async page => {
   await openCook(page, "돼지고기 숙주볶음");
   await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="move"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="move"]');
   await page.clock.runFor(4100);
-  assert.ok((await page.locator("#dishSheet .cook-timer").textContent()).includes("남음"));
-  assert.strictEqual((await page.locator("#dishSheet .move-count").textContent()).trim(), "두 번");
-  await page.click('#dishSheet [data-ck="next"]');
+  assert.ok((await page.locator("#dishSheet .cook-card.now .cook-timer").textContent()).includes("남음"));
+  assert.strictEqual((await page.locator("#dishSheet .cook-card.now .move-count").textContent()).trim(), "두 번");
+  await page.click('#dishSheet [data-ck="taste"]'); // 맛보기로 가면 따라 하기는 멈춘다
   assert.strictEqual(await page.evaluate(() => _cook.mv), null);
 }));
 
 test("움직임 줄이기면 그림 애니메이션이 꺼진다", () => withClock(async page => {
   await openCook(page, "돼지고기 숙주볶음");
   await toStep(page, 3);
-  const names = await page.evaluate(() => [...document.querySelectorAll("#dishSheet .cook-move svg *")].map(e => getComputedStyle(e).animationName));
+  const names = await page.evaluate(() => [...document.querySelectorAll("#dishSheet .cook-card.now .cook-move svg *")].map(e => getComputedStyle(e).animationName));
   assert.ok(names.length > 0 && names.every(n => n === "none"), names.join());
 }, { reducedMotion: "reduce" }));
 
@@ -278,25 +278,25 @@ test("검토: '불을 약하게'도 약불 배지", () => withApp(async page => 
 test("검토: 타이머가 도는 동안 열어 둔 '왜'가 닫히지 않고, 경고는 한 번만 새로 그린다", () => withClock(async page => {
   await openCook(page, "돼지고기 숙주볶음");
   await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]');
-  await page.locator("#dishSheet .cook-why summary").click();
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
+  await page.locator("#dishSheet .cook-card.now .cook-why summary").click();
   await page.clock.runFor(3000);
-  assert.strictEqual(await page.locator("#dishSheet .cook-why").evaluate(e => e.open), true);
-  assert.ok((await page.locator("#dishSheet .cook-timer").textContent()).includes("2:57"));
+  assert.strictEqual(await page.locator("#dishSheet .cook-card.now .cook-why").evaluate(e => e.open), true);
+  assert.ok((await page.locator("#dishSheet .cook-card.now .cook-timer").textContent()).includes("2:57"));
   await page.clock.runFor(180000 + 70000);
-  const a = await page.locator("#dishSheet .cook-warn").elementHandle();
+  const a = await page.locator("#dishSheet .cook-card.now .cook-warn").elementHandle();
   await page.clock.runFor(3000);
   assert.strictEqual(await a.evaluate(e => e.isConnected), true);
-  assert.ok((await page.locator("#dishSheet .cook-done").textContent()).includes("+1:16"));
+  assert.ok((await page.locator("#dishSheet .cook-card.now .cook-done").textContent()).includes("+1:16"));
 }));
 
 test("검토: 시간이 다 된 뒤 따라 하기는 동작 기본 시간으로 센다", () => withClock(async page => {
   await openCook(page, "돼지고기 숙주볶음");
   await toStep(page, 3);
-  await page.evaluate(() => { _cook.over = Date.now() - 5000; });
-  await page.click('#dishSheet [data-ck="move"]');
+  await page.evaluate(() => { (_cook.timers[_cook.i]=_cook.timers[_cook.i]||{}).over = Date.now() - 5000; });
+  await page.click('#dishSheet .cook-card.now [data-ck="move"]');
   await page.clock.runFor(1100);
-  assert.ok(!(await page.locator("#dishSheet .cook-move").textContent()).includes("다 했어요"));
+  assert.ok(!(await page.locator("#dishSheet .cook-card.now .cook-move").textContent()).includes("다 했어요"));
 }));
 
 module.exports = { withApp, withClock, openCook, toStep };

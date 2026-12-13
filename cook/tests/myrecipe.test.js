@@ -70,9 +70,9 @@ test("요리 모드로 끝까지", async () => {
     await page.click("#dishSheet .dish-cook");
     for (const c of await page.locator("#dishSheet .cook-prep input").all()) await c.check();
     await page.click('#dishSheet [data-ck="prepdone"]');
-    assert.match(await page.locator("#dishSheet .cook-step").innerText(), /중불에서 7분 삶아요/);
-    await page.click('#dishSheet [data-ck="next"]');
-    assert.match(await page.locator('#dishSheet [data-ck="next"]').innerText(), /다 했어요/);
+    assert.match(await page.locator('#dishSheet .cook-card[data-step="1"] .cook-step').innerText(), /중불에서 7분 삶아요/);
+    await page.click('#dishSheet [data-ck="taste"]');
+    assert.match(await page.locator("#dishSheet").innerText(), /이제 맛을 보세요/);
   });
 });
 

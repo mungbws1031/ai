@@ -39,7 +39,7 @@ async function openCook(page, name) {
   for (const c of await page.locator("#dishSheet .cook-prep input").all()) await c.check();
   await page.click('#dishSheet [data-ck="prepdone"]');
 }
-async function toStep(page, n) { for (let i = 1; i < n; i++) await page.click('#dishSheet [data-ck="next"]'); }
+const { toStep } = require("./helpers");
 const calls = (page, p) => page.evaluate(p => window.__calls.filter(c => !p || c.p === p), p);
 const notif = page => calls(page, "LocalNotifications");
 const tick = page => page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -51,84 +51,98 @@ const near = (at, want) => { const t = new Date(at).getTime(); assert.ok(t >= wa
 test("타이머를 켜면 끝 시각에 알림을 예약한다", () => withNative(async page => {
   await openCook(page, DISH); await toStep(page, 3);
   const t0 = await page.evaluate(() => Date.now());
-  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
   const s = (await notif(page)).filter(c => c.fn === "schedule");
   assert.strictEqual(s.length, 1, JSON.stringify(s));
   const n = s[0].arg.notifications[0];
-  assert.strictEqual(n.id, 7001);
+  assert.strictEqual(n.id, 7103); // 7101 + 단계(0부터) — 3단계
   near(n.schedule.at, t0 + 180000);
   assert.strictEqual(n.title, "⏰ 시간 됐어요!");
   assert.strictEqual(n.body, "돼지고기 숙주볶음 3단계 — 상태를 보고 다음 단계로");
   assert.strictEqual(n.schedule.allowWhileIdle, true);
 }));
 
-test("예약은 하나만: 새로 걸기 전엔 늘 취소, 멈춤·다음 단계는 취소만", () => withNative(async page => {
+test("단계마다 예약 하나: 새로 걸기 전엔 그 번호만 취소, 멈춤은 그 단계만 취소", () => withNative(async page => {
   await openCook(page, DISH); await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
   await page.clock.runFor(10000);
   let mark = (await notif(page)).length;
-  await page.click('#dishSheet [data-ck="timer"]'); await tick(page); // 멈춤
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page); // 멈춤
   let after = (await notif(page)).slice(mark);
   assert.ok(after.length && after.every(c => c.fn === "cancel"), JSON.stringify(after));
   const t1 = await page.evaluate(() => Date.now());
   mark = (await notif(page)).length;
-  await page.click('#dishSheet [data-ck="timer"]'); await tick(page); // 이어서
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page); // 이어서
   after = (await notif(page)).slice(mark);
   const sc = after.filter(c => c.fn === "schedule");
   assert.strictEqual(sc.length, 1);
   near(sc[0].arg.notifications[0].schedule.at, t1 + 170000);
+  // 2단계 타이머를 따로 켜면 7102로 예약, 3단계 예약은 건드리지 않음
+  await toStep(page, 2);
   mark = (await notif(page)).length;
-  await page.click('#dishSheet [data-ck="next"]'); await tick(page);
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
+  after = (await notif(page)).slice(mark).filter(c => c.fn !== "checkPermissions");
+  assert.deepStrictEqual(after.map(c => [c.fn, c.arg.notifications.map(n => n.id)]), [["cancel", [7102]], ["schedule", [7102]]]);
+  // 3단계를 멈추면 7103만 취소
+  await toStep(page, 3);
+  mark = (await notif(page)).length;
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
   after = (await notif(page)).slice(mark);
-  assert.ok(after.length && after.every(c => c.fn === "cancel"), JSON.stringify(after));
+  assert.deepStrictEqual(after.map(c => [c.fn, c.arg.notifications.map(n => n.id)]), [["cancel", [7103]]]);
   const all = await notif(page);
   all.forEach((c, k) => { if (c.fn === "schedule") {
-    const prev = all.slice(0, k).filter(x => x.fn === "schedule" || x.fn === "cancel").pop();
-    assert.ok(prev && prev.fn === "cancel" && prev.arg.notifications[0].id === 7001, "schedule 앞에 cancel");
+    const id = c.arg.notifications[0].id;
+    const prev = all.slice(0, k).filter(x => (x.fn === "schedule" || x.fn === "cancel") && x.arg.notifications.some(n => n.id === id)).pop();
+    assert.ok(prev && prev.fn === "cancel", "schedule 앞에 같은 번호 cancel");
   } });
 }));
 
-test("나가면 취소: 요리 모드를 나가거나 맛보기로 넘어가면 남은 알림을 지운다", () => withNative(async page => {
-  await openCook(page, DISH); await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+test("나가면 전부 취소, 맛보기는 그대로: 두 타이머가 돌다 나가면 두 알림 다 지운다", () => withNative(async page => {
+  await openCook(page, DISH); await toStep(page, 2);
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
+  await toStep(page, 3);
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
   await page.click('#dishSheet [data-ck="exit"]'); await tick(page);
   let all = (await notif(page)).filter(c => c.fn !== "checkPermissions");
-  assert.strictEqual(all[all.length - 1].fn, "cancel");
+  const last = all[all.length - 1];
+  assert.strictEqual(last.fn, "cancel");
+  const ids = last.arg.notifications.map(n => n.id);
+  assert.ok(ids.includes(7102) && ids.includes(7103), JSON.stringify(ids));
   await page.click("#dishSheet .dish-cook");
   for (const c of await page.locator("#dishSheet .cook-prep input").all()) await c.check();
   await page.click('#dishSheet [data-ck="prepdone"]');
   await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
-  await toStep(page, 3); await page.click('#dishSheet [data-ck="next"]'); await tick(page); // 맛보기
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
+  await page.click('#dishSheet [data-ck="taste"]'); await tick(page); // 맛보기
   assert.ok(await page.locator("#dishSheet .cook-taste").count());
   all = (await notif(page)).filter(c => c.fn !== "checkPermissions");
-  assert.strictEqual(all[all.length - 1].fn, "cancel");
+  assert.strictEqual(all[all.length - 1].fn, "schedule", "맛보기 중에도 타이머 알림은 남는다");
 }));
 
 test("권한 거부: 예약하지 않고 화면 타이머는 돌며, 안내는 한 번만", () => withNative(async page => {
   await openCook(page, DISH); await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
-  assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("남음"));
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
+  assert.ok((await page.innerText("#dishSheet .cook-card.now .cook-timer")).includes("남음"));
   assert.strictEqual((await notif(page)).filter(c => c.fn === "schedule").length, 0);
   assert.strictEqual(await page.innerText("#toastMsg"), "알림이 꺼져 있어요. 타이머는 화면을 켜 두면 울려요");
   const n0 = (await notif(page)).filter(c => /Permissions/.test(c.fn)).length;
-  await page.click('#dishSheet [data-ck="timer"]'); await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
   assert.strictEqual((await notif(page)).filter(c => /Permissions/.test(c.fn)).length, n0);
 }, { perm: "denied" }));
 
 test("플러그인 없음: 앱이어도 오류 없이 화면 타이머로", () => withNative(async page => {
   await openCook(page, DISH); await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]');
-  assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("남음"));
-  await page.click('#dishSheet [data-ck="timer"]');
-  await page.click('#dishSheet [data-ck="next"]');
-  await page.click('#dishSheet [data-ck="exit"]');
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
+  assert.ok((await page.innerText("#dishSheet .cook-card.now .cook-timer")).includes("남음"));
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
+  await page.click('#dishSheet [data-ck="taste"]');
+  await page.click('#dishSheet [data-ck="close"]');
 }, { plugins: [] }));
 
 test("웹에서는 예약하지 않는다(회귀)", () => withNative(async page => {
   await openCook(page, DISH); await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]');
-  assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("남음"));
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
+  assert.ok((await page.innerText("#dishSheet .cook-card.now .cook-timer")).includes("남음"));
   await page.click('#dishSheet [data-ck="exit"]');
 }, { native: false }));
 
@@ -170,12 +184,12 @@ test("KeepAwake 없음: 요리 모드 진입·종료 오류 없음", () => withN
 /* ── 검토: 정확한 알람(설정 화면 튀어나옴) 쓰지 않기 ── */
 test("검토: 타이머·냉장고 알림은 정확한 알람을 요구하지 않는다(isExactNotification:false)", () => withNative(async page => {
   await openCook(page, DISH); await toStep(page, 3);
-  await page.click('#dishSheet [data-ck="timer"]'); await tick(page);
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
   await page.click('#dishSheet [data-ck="exit"]');
   await page.evaluate(() => { closeDishSheet && closeDishSheet(); saveFridge([{ name: "두부", bought: frAddDays(frToday(), -2), days: 3 }]); showView("fridge"); });
   await page.click("#frNotif"); await tick(page); await tick(page);
   const s = (await notif(page)).filter(c => c.fn === "schedule").map(c => c.arg.notifications[0]);
-  assert.deepStrictEqual(s.map(n => [n.id, n.isExactNotification]), [[7001, false], [7002, false]]);
+  assert.deepStrictEqual(s.map(n => [n.id, n.isExactNotification]), [[7103, false], [7002, false]]);
 }));
 
 test("검토: 앱 매니페스트에서 정확한 알람 권한을 뺀다", () => {

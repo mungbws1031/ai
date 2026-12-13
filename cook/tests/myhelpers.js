@@ -74,9 +74,9 @@ async function cookTo(page, name, n) {
   await page.click("#dishSheet .dish-cook");
   for (const c of await page.locator("#dishSheet [data-prep]").all()) await c.check();
   await page.click('#dishSheet [data-ck="prepdone"]');
-  for (let i = 1; i < n; i++) await page.click('#dishSheet [data-ck="next"]');
+  await require("./helpers").toStep(page, n);
   await page.waitForSelector(`#dishSheet .cook-prog:has-text("${n} /")`);
 }
-const timerText = page => page.locator("#dishSheet .cook-timer").innerText();
+const timerText = page => page.locator("#dishSheet .cook-card.now .cook-timer").innerText();
 
 module.exports = { API, RECIPE, HDR, withApp, mine, convert, qty, closeSheet, SAVED, store, cookTo, timerText };

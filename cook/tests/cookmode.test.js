@@ -29,8 +29,8 @@ async function seasPerStep(page, name) {
   const steps = await page.evaluate(n => dishSteps(findDish(n).dish).steps, name);
   const out = [];
   for (let i = 0; i < steps.length; i++) {
-    out.push((await page.locator("#dishSheet .cook-seas").count()) ? await page.innerText("#dishSheet .cook-seas") : "");
-    if (i < steps.length - 1) await page.click('#dishSheet [data-ck="next"]');
+    const s = page.locator(`#dishSheet .cook-card[data-step="${i + 1}"] .cook-seas`);
+    out.push((await s.count()) ? await s.innerText() : "");
   }
   return { steps, out };
 }
@@ -38,7 +38,7 @@ async function toDone(page, name) {
   await startCook(page, name);
   await passPrep(page);
   const n = await page.evaluate(n => dishSteps(findDish(n).dish).steps.length, name);
-  for (let i = 0; i < n; i++) await page.click('#dishSheet [data-ck="next"]');
+  await page.click('#dishSheet [data-ck="taste"]');
 }
 
 /* 1. dishes.js 를 못 불러와도 앱이 멈추지 않는다 (index.html 만 다른 폴더에 복사해서 연다) */
@@ -129,7 +129,7 @@ test("😢 안 먹었어요 뒤 마지막 단계로 갔다 와도 반응 버튼�
   await page.click('#dishSheet [data-kid="no"]');
   assert.strictEqual(await page.locator("#dishSheet [data-kid]").count(), 0);
   await page.click('#dishSheet [data-ck="back"]');
-  await page.click('#dishSheet [data-ck="next"]');
+  await page.click('#dishSheet [data-ck="taste"]');
   assert.strictEqual(await page.locator("#dishSheet [data-kid]").count(), 0);
   assert.ok((await page.innerText("#cookKid")).includes("속상하셨죠"));
   assert.strictEqual(await page.evaluate(() => loadKidLog()["된장찌개"].no), 1);
@@ -219,13 +219,12 @@ test("더보기 화면(요리 레시피)에서 연 요리 모드도 뒤로가기
   assert.ok(await page.evaluate(() => $("view-more").classList.contains("active")));
 }));
 
-test("1단계에서 ◀ 준비 를 누르면 준비 체크로 돌아가고, 체크한 것은 그대로다", () => withApp(async page => {
+test("준비 카드는 목록 맨 위에 있고, 위로 스크롤해 돌아가도 체크한 것은 그대로다", () => withApp(async page => {
   await startCook(page, "된장찌개");
   await passPrep(page);
-  const prev = page.locator('#dishSheet [data-ck="prev"]');
-  assert.strictEqual(await prev.isDisabled(), false);
-  assert.ok((await prev.innerText()).includes("준비"));
-  await prev.click();
+  await page.locator("#dishSheet .cookmode").evaluate(el => el.scrollTop = 0);
+  const first = await page.locator("#dishSheet .cookmode > section").first().getAttribute("class");
+  assert.ok(first.includes("cook-prepcard"));
   assert.ok((await page.innerText("#dishSheet")).includes("불 켜기 전에"));
   const boxes = await page.locator("#dishSheet .cook-prep input").all();
   for (const b of boxes) assert.strictEqual(await b.isChecked(), true);
