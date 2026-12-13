@@ -1469,6 +1469,7 @@ window.addEventListener("popstate", e=>{
   if(_sheetBack){ _sheetBack=false; return; } // 버튼으로 닫으며 시트 기록을 되감은 것
   const sh=$("dishSheet");
   if(sh&&sh.classList.contains("show")&&!s.sheet){
+    if(typeof cookLeaveOk==="function"&&!cookLeaveOk()){ sheetPush(); return; } // 남기로 하면 시트 기록을 되살린다
     closeDishSheet(true);
     const a=document.querySelector(".view.active"); if(a&&s.v&&a.id==="view-"+s.v) return;
   }
@@ -3204,6 +3205,11 @@ function kidAltDishes(name){
   const easy=shuffle(rest.filter(d=>lv(d)<=1)), more=shuffle(rest.filter(d=>lv(d)>1));
   return liked.concat(easy,more).slice(0,3);
 }
+/* 요리 모드에서 도는 타이머가 있으면 나가기 전에 한 번 묻는다 (실수로 나가 알람을 놓치지 않게) */
+function cookLeaveOk(){
+  const c=_cook; if(!c||!c.timers||!Object.values(c.timers).some(T=>T&&T.endAt)) return true;
+  return confirm("타이머가 돌고 있어요. 나가면 타이머와 알림이 모두 꺼져요. 나갈까요?");
+}
 function endCookMode(){ stopCookTimer(); timerAlertCancel(); if(_cook&&_cook.mvTid) clearInterval(_cook.mvTid); cookWake(false); _cook=null; }
 function startCookMode(styleId,dish,serv,onBack){
   const steps=dishSteps(dish).steps; if(!steps.length) return;
@@ -3426,7 +3432,7 @@ function startCookMode(styleId,dish,serv,onBack){
     if(go){ const gi=+go.dataset.go; scrollToStep(gi,true); setNow(gi); return; }
     const b=e.target.closest("[data-ck]"), fx=e.target.closest("[data-fix]");
     if(fx){ [...sh.querySelectorAll(".cook-taste .chip")].forEach(x=>x.classList.toggle("on",x===fx)); $("cookFix").innerHTML=fixHtml(weight, fx.dataset.fix); return; }
-    if(!b){ if(e.target===sh){ endCookMode(); closeDishSheet(); } return; }
+    if(!b){ if(e.target===sh&&cookLeaveOk()){ endCookMode(); closeDishSheet(); } return; }
     const k=b.dataset.ck, bi=+b.dataset.i;
     if(k==="prepdone"){ if(prepLines.every((_,j)=>c.prep[j])) scrollToStep(0,true); }
     else if(k==="taste"){ stopMove(); c.done=true; drawDone(); }
@@ -3441,8 +3447,8 @@ function startCookMode(styleId,dish,serv,onBack){
     else if(k==="dismiss"){ delete c.timers[bi]; timerAlertCancel(bi); updateTimer(bi); updateDock(); }
     else if(k==="move"){ const st=c.mv&&c.mv.i===bi&&moveState(); if(st&&!st.fin) stopMove(); else startMove(bi); refreshMove(bi); }
     else if(k==="good"){ endCookMode(); closeDishSheet(); toast("잘 만들었어요! 😋"); }
-    else if(k==="close"){ endCookMode(); closeDishSheet(); }
-    else if(k==="exit"){ endCookMode(); onBack&&onBack(); }
+    else if(k==="close"){ if(cookLeaveOk()){ endCookMode(); closeDishSheet(); } }
+    else if(k==="exit"){ if(cookLeaveOk()){ endCookMode(); onBack&&onBack(); } }
   };
   if(!sh._whyToggle){ sh._whyToggle=true; // 열고 닫은 '왜'를 기억
     sh.addEventListener("toggle",e=>{ const d=e.target; if(_cook&&d.dataset&&d.dataset.why!=null) (_cook.whyOpen=_cook.whyOpen||{})[d.dataset.why]=d.open; },true); }

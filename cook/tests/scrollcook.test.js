@@ -150,7 +150,7 @@ test("도는 타이머가 위쪽 모음에 보이고 누르면 그 단계로", (
   await d.click();
   await page.waitForSelector(`#dishSheet .cook-card.now[data-step="3"]`);
   assert.match(await page.innerText("#dishSheet .cook-prog"), /3 \//);
-}));
+}, { reducedMotion: "reduce" })); // 가짜 시계에선 부드러운 스크롤이 끝나지 않아 즉시 스크롤로 확인
 
 test("지금 단계 타이머가 끝나면 다음 단계로 스크롤", () => withClock(async page => {
   await openCook(page); await toStep(page, 3);
@@ -228,4 +228,44 @@ test("검토: 시작하자마자 멈춰도 '이어서'로 보인다", () => with
   await startAt(page, 3);
   await page.click(`${card(3)} [data-ck="timer"]`);
   assert.match(await page.innerText(`${card(3)} .cook-timer`), /▶ 이어서 \(3:00\)/);
+}));
+
+/* ── 타이머가 도는 중 나가기 확인 ── */
+const LEAVE = "타이머가 돌고 있어요. 나가면 타이머와 알림이 모두 꺼져요. 나갈까요?";
+test("타이머가 돌 때 '← 만드는 법'은 한 번 묻고, 취소하면 그대로 요리 모드", () => withApp(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  const msgs = [];
+  page.once("dialog", d => { msgs.push(d.message()); d.dismiss(); });
+  await page.click('#dishSheet [data-ck="exit"]');
+  assert.deepStrictEqual(msgs, [LEAVE]);
+  assert.strictEqual(await page.locator("#dishSheet .cookmode").count(), 1);
+  assert.ok(await page.evaluate(() => !!_cook.timers[2].endAt));
+  page.once("dialog", d => d.accept());
+  await page.click('#dishSheet [data-ck="exit"]');
+  assert.strictEqual(await page.locator("#dishSheet .cookmode").count(), 0);
+  assert.strictEqual(await page.evaluate(() => _cook), null);
+}));
+
+test("타이머가 돌 때 휴대폰 뒤로가기도 묻고, 취소하면 남고 다시 뒤로가기도 묻는다", () => withApp(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  let n = 0;
+  page.on("dialog", d => { n++; n === 1 ? d.dismiss() : d.accept(); });
+  await page.goBack();
+  await page.waitForTimeout(150);
+  assert.strictEqual(await page.locator("#dishSheet .cookmode").count(), 1);
+  await page.goBack();
+  await page.waitForTimeout(150);
+  assert.strictEqual(n, 2);
+  assert.strictEqual(await page.locator("#dishSheet.show").count(), 0);
+}));
+
+test("타이머가 안 돌면 묻지 않고 바로 나간다", () => withApp(async page => {
+  await openCook(page);
+  let asked = false;
+  page.on("dialog", d => { asked = true; d.accept(); });
+  await page.click('#dishSheet [data-ck="exit"]');
+  assert.strictEqual(asked, false);
+  assert.strictEqual(await page.locator("#dishSheet .cookmode").count(), 0);
 }));

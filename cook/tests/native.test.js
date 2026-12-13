@@ -98,6 +98,7 @@ test("단계마다 예약 하나: 새로 걸기 전엔 그 번호만 취소, 멈
 }));
 
 test("나가면 전부 취소, 맛보기는 그대로: 두 타이머가 돌다 나가면 두 알림 다 지운다", () => withNative(async page => {
+  await page.evaluate(() => { window.confirm = () => true; }); // 타이머가 돌 때 나가기 확인 → 나간다
   await openCook(page, DISH); await toStep(page, 2);
   await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
   await toStep(page, 3);
