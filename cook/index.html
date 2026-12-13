@@ -229,6 +229,15 @@
   .dc-row label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:4px}
   .dc-row input{flex:1;min-width:0;min-height:40px;font-family:var(--body);font-size:13px;color:var(--text);background:var(--bg,#fff);border:1px solid var(--border);border-radius:9px;padding:6px 10px}
   .dcsaved{margin:0 16px 10px;font-size:12.5px;color:var(--muted)}
+  .wk-hd{margin:14px 16px 6px;font-size:15px;font-weight:800}
+  .wk-note{margin:0 16px 8px;font-size:12.5px;color:var(--muted)}
+  .wk-row{display:flex;align-items:center;gap:8px;margin:0 16px 8px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+  .wk-row.past{opacity:.5}
+  .wk-row .wk-d{flex-shrink:0;width:44px;font-size:12px;font-weight:800}
+  .wk-row .wk-l{flex:1;min-width:0;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wk-dinner{flex:1.3;min-width:0;min-height:44px;font-family:var(--body);font-size:13px;font-weight:700;text-align:left;color:var(--text);background:var(--accent-soft);border:none;border-radius:10px;padding:4px 10px;cursor:pointer}
+  .wk-swap{flex-shrink:0;width:44px;height:44px;font-size:18px;background:none;border:1px solid var(--border);border-radius:10px;cursor:pointer}
+  .wk-cart{display:block;width:calc(100% - 32px);margin:6px 16px 16px;min-height:48px;font-weight:700;font-size:14px;color:#1a130c;background:var(--accent);border:none;border-radius:12px;cursor:pointer}
   .fritem{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 16px 8px;padding:11px 13px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
   .fritem.soon{border-color:rgba(224,162,60,.5);background:rgba(224,162,60,.06)}
   .fritem.exp{border-color:rgba(214,72,60,.5);background:rgba(214,72,60,.07)}
@@ -1453,6 +1462,7 @@ const STORAGE_KEY="electronic_tongue_saved_recipes";
 
 /* ── 네비게이션 ── */
 var _findReady=false; /* 찾기 목록 함수가 준비되기 전(새로고침 직후 화면 복원)에는 그리지 않는다 */
+var _dcReady=false; // 어린이집 식단 코드가 읽힌 뒤에만 그린다(새로고침 때 화면 복원이 먼저 올 수 있음)
 const MORE_VIEWS=["calc","recipe","sauce","meal","daycare","fridge","fix","saved","explore"];
 var _kidList=false;
 const KID_LOG_KEY="cj_kid_log";
@@ -1482,7 +1492,7 @@ function showView(viewId, opts={}){
   $("frame").classList.toggle("inmore",more);
   if(viewId==="saved") renderSaved();
   if(viewId==="fridge") renderFridge();
-  if(viewId==="daycare") renderDaycare();
+  if(viewId==="daycare"&&_dcReady) renderDaycare();
   if(viewId==="cart") renderCart();
   if(viewId==="find"&&_findReady){ _kidList=false; renderDishSearch(); }
   window.scrollTo(0,0);
@@ -3091,6 +3101,127 @@ $("dcEdit").addEventListener("click",e=>{
     saveDaycareMonth(d.year,d.month,days); _dc.draft=null; renderDaycare(); toast(`${d.month}월 식단을 저장했어요`);
   }
 });
+
+/* ═════ 낮 메뉴와 안 겹치는 아이 저녁 ═════ */
+const PROTEIN_WORDS=[
+  ["해물",["새우","오징어","홍합","조개","바지락","게살","꽃게","해물","낙지","쭈꾸미","주꾸미","전복","관자"]],
+  ["생선",["고등어","생선","연어","갈치","삼치","동태","명태","대구","참치","멸치","어묵","오뎅","가자미","꽁치","조기","코다리","임연수"]],
+  ["닭",["닭","치킨","삼계"]],
+  ["돼지",["돼지","돈까스","돈가스","삼겹","목살","제육","수육","보쌈","햄","소시지","베이컨","동그랑땡"]],
+  ["소",["소고기","쇠고기","불고기","갈비","장조림","규동","차돌","사태","양지","육개장","스테이크","함박","미트"]],
+  ["계란",["계란","달걀","메추리알","에그","오므","스크램블"]],
+  ["두부",["두부","유부"]]
+];
+const PLAIN_RICE=/^(쌀밥|흰밥|흰쌀밥|잡곡밥|보리밥|현미밥|흑미밥|콩밥|밥|기장밥|차조밥)$/;
+function mainProtein(text){
+  const t=String(text||"").replace(/\s+/g,"");
+  for(const [p,ws] of PROTEIN_WORDS) if(ws.some(w=>t.includes(w))) return p;
+  return null;
+}
+function dishProtein(h){ if(!h) return null; return mainProtein(h.name)||mainProtein((h.ing||[]).map(i=>i.n).join(" ")); }
+function dishType(text){
+  const t=String(text||"").replace(/\s+/g,"");
+  if(!t||PLAIN_RICE.test(t)) return null;
+  if(/(면|국수|파스타|스파게티|우동|라면|짬뽕|수제비)/.test(t)) return "면";
+  if(/(찌개|전골|수프|스프)/.test(t)||(/(국|탕)$/.test(t)&&!/맛탕$/.test(t))) return "국";
+  if(/(밥|라이스|카레|리조또|규동)/.test(t)) return "밥";
+  if(/(튀김|까스|가스|커틀릿|부침|땡|치킨|탕수)/.test(t)||/전$/.test(t)) return "튀김";
+  return null;
+}
+function sameDish(a,b){
+  const x=String(a||"").replace(/\s+/g,""), y=String(b||"").replace(/\s+/g,"");
+  if(!x||!y) return false;
+  if(x===y) return true;
+  return x.length>=2&&y.length>=2&&(x.includes(y)||y.includes(x));
+}
+function dishHits(h,menuNames){
+  if(!h) return false;
+  const ns=[h.name,...(h.alias||[])];
+  return (menuNames||[]).some(m=>ns.some(n=>sameDish(n,m)));
+}
+function dinnerPool(){ return HOME.filter(h=>h.kid&&!h.mine); }
+function pickDinner({iso,day,usedNames=[],prevProtein=null,exclude=[]}={}){
+  const pool=dinnerPool(); if(!pool.length) return {dish:null,relaxed:false};
+  const menu=day?[...(day.lunch||[]),...(day.snack||[])]:[];
+  const lunch=day?day.lunch||[]:[];
+  const lp=new Set(lunch.map(mainProtein).filter(Boolean)), lt=new Set(lunch.map(dishType).filter(Boolean));
+  const notEx=h=>!exclude.includes(h.name), notUsed=h=>!usedNames.includes(h.name), notMenu=h=>!dishHits(h,menu);
+  let relaxed=false, c=pool.filter(h=>notEx(h)&&notUsed(h)&&notMenu(h));
+  if(!c.length){ relaxed=true; c=pool.filter(h=>notEx(h)&&notUsed(h)); }
+  if(!c.length) c=pool.filter(notEx);
+  if(!c.length) c=pool;
+  const no=loadKidLog();
+  const score=h=>{ const p=dishProtein(h);
+    return (p&&lp.has(p)?10:0)+(lt.has(dishType(h.name))?6:0)+(p&&p===prevProtein?4:0)+(no[h.name]&&no[h.name].no>0?3:0)+(h.level||1)*0.5+Math.random()*2; };
+  return {dish:c.map(h=>({h,s:score(h)})).sort((a,b)=>a.s-b.s)[0].h,relaxed};
+}
+function weekRange(now){
+  const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()), dow=d.getDay();
+  const weekend=dow===0||dow===6, mon=new Date(d);
+  mon.setDate(d.getDate()+(dow===6?2:dow===0?1:1-dow));
+  const today=isoDate(d), days=[];
+  for(let i=0;i<5;i++){ const x=new Date(mon); x.setDate(mon.getDate()+i); days.push(isoDate(x)); }
+  return {start:days[0],days,active:days.map(x=>weekend||x>=today),next:weekend};
+}
+function loadWeek(){
+  try{ const o=JSON.parse(localStorage.getItem(WEEK_KEY)||"null");
+    if(o&&typeof o.start==="string"&&Array.isArray(o.days)&&o.days.length===5) return {start:o.start,days:o.days.map(n=>typeof n==="string"&&HOME.some(h=>h.name===n)?n:null)}; }catch(e){}
+  return null;
+}
+function saveWeek(w){ try{ localStorage.setItem(WEEK_KEY,JSON.stringify(w)); }catch(e){} }
+function planWeek(now,force){
+  const r=weekRange(now), saved=loadWeek();
+  const w=saved&&saved.start===r.start&&!force?saved:{start:r.start,days:[null,null,null,null,null]};
+  let changed=w!==saved, prev=null;
+  r.days.forEach((iso,i)=>{
+    if(r.active[i]&&!w.days[i]){
+      const used=w.days.filter(Boolean);
+      const p=pickDinner({iso,day:daycareFor(iso),usedNames:used,prevProtein:prev});
+      w.days[i]=p.dish?p.dish.name:null; changed=true;
+    }
+    if(w.days[i]) prev=dishProtein(HOME.find(h=>h.name===w.days[i]));
+  });
+  if(changed) saveWeek(w);
+  return w;
+}
+function swapDinner(i){
+  const now=new Date(), r=weekRange(now), w=planWeek(now); if(!r.active[i]) return;
+  const prevName=i>0?w.days[i-1]:null;
+  const p=pickDinner({iso:r.days[i],day:daycareFor(r.days[i]),usedNames:w.days.filter((n,k)=>n&&k!==i),
+    prevProtein:prevName?dishProtein(HOME.find(h=>h.name===prevName)):null,exclude:w.days[i]?[w.days[i]]:[]});
+  if(p.dish){ w.days[i]=p.dish.name; saveWeek(w); }
+}
+function shortDate(iso){ return +iso.slice(5,7)+"/"+(+iso.slice(8)); }
+function renderWeekDinner(){
+  const el=$("dcWeek"); if(!el) return;
+  if(!dinnerPool().length){ el.innerHTML=""; return; }
+  const now=new Date(), r=weekRange(now), w=planWeek(now);
+  const missing=r.days.some((iso,i)=>r.active[i]&&!daycareFor(iso));
+  let n=0;
+  const rows=r.days.map((iso,i)=>{
+    const day=daycareFor(iso), lunch=day&&day.lunch.length?day.lunch[0]:"식단 없음";
+    const head=`<span class="wk-d">${DOW[(i+1)%7]} ${shortDate(iso)}</span><span class="wk-l">낮: ${esc(lunch)}</span>`;
+    if(!r.active[i]) return `<div class="wk-row past" data-iso="${iso}">${head}</div>`;
+    const name=w.days[i], h=name&&HOME.find(x=>x.name===name); if(h) n++;
+    return `<div class="wk-row" data-iso="${iso}">${head}`+(h?`<button type="button" class="wk-dinner" data-name="${escAttr(h.name)}">${esc(h.emoji||"")} ${esc(h.name)}</button>`:"")+
+      `<button type="button" class="wk-swap" data-i="${i}" aria-label="${DOW[(i+1)%7]}요일 저녁 바꾸기">🔄</button></div>`;
+  }).join("");
+  el.innerHTML=`<div class="wk-hd">${r.next?"다음 주":"이번 주"} 저녁 (${shortDate(r.days[0])}~${shortDate(r.days[4])})</div>`+
+    (missing?`<p class="wk-note">식단표를 넣으면 더 잘 맞춰요</p>`:"")+rows+
+    (n?`<button type="button" class="wk-cart" id="wkCart">🛒 저녁 ${n}가지 재료 장바구니에 담기</button>`:"");
+}
+$("dcWeek").addEventListener("click",e=>{
+  const sw=e.target.closest(".wk-swap"), dn=e.target.closest(".wk-dinner");
+  if(sw){ swapDinner(+sw.dataset.i); renderWeekDinner(); return; }
+  if(dn){ openReady(dn.dataset.name,TODAY_SERV.kid||2,{kid:true}); return; }
+  if(e.target.closest("#wkCart")){
+    const now=new Date(), r=weekRange(now), w=planWeek(now), serv=TODAY_SERV.kid||2;
+    w.days.forEach((name,i)=>{ if(!r.active[i]||!name) return; const f=findDish(name); if(f) addToCart(dishLines(f.styleId,f.dish,serv),name); });
+    updateCartBadge(); toast("담았어요 · 장바구니 "+loadCart().length+"개");
+  }
+});
+_dcReady=true;
+if($("view-daycare").classList.contains("active")) renderDaycare();
 /* https:// 없이 붙여 넣은 유튜브 주소도 받는다 */
 function normalizeLink(v){ const t=String(v||"").trim(); return /^(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/)/i.test(t)?"https://"+t:t; }
 const SHORTS_CHANNELS=[

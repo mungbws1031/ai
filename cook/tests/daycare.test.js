@@ -180,3 +180,125 @@ test("사진은 어디에도 저장하지 않는다", () => withApp(async page =
   assert.ok(!all.includes(sent.slice(0, 40)));
   assert.ok(!all.includes("base64"));
 }));
+
+/* ───── Task 3: 저녁 고르기 규칙 + 이번 주 저녁 ───── */
+const WEEK_MENU = JSON.stringify({
+  "2026-12-07": { lunch: ["카레라이스", "미역국"], snack: ["바나나"] },
+  "2026-12-08": { lunch: ["닭갈비덮밥", "콩나물국"], snack: ["고구마"] },
+  "2026-12-09": { lunch: ["짜장밥", "계란국"], snack: ["우유"] },
+  "2026-12-10": { lunch: ["잔치국수"], snack: ["떡"] },
+  "2026-12-11": { lunch: ["고등어구이", "된장찌개"], snack: ["사과"] },
+});
+
+test("sameDish: 포함·공백·한 글자", () => withApp(async page => {
+  const r = await page.evaluate(() => [["닭갈비덮밥", "닭갈비"], ["카레 라이스", "카레라이스"], ["국", "미역국"], ["김밥", "김치"], ["미역국", "미역국"]].map(([a, b]) => sameDish(a, b)));
+  assert.deepStrictEqual(r, [true, true, false, false, true]);
+}));
+
+test("mainProtein·dishType 낱말표", () => withApp(async page => {
+  const r = await page.evaluate(() => ["닭갈비덮밥", "고등어구이", "미역국", "새우볶음밥", "두부조림", "짜장면", "돈까스", "고구마맛탕", "잡곡밥"].map(t => [mainProtein(t), dishType(t)]));
+  assert.deepStrictEqual(r, [["닭", "밥"], ["생선", null], [null, "국"], ["해물", "밥"], ["두부", null], [null, "면"], ["돼지", "튀김"], [null, null], [null, null]]);
+}));
+
+test("점심과 같은 요리는 저녁에 안 나온다 (이름·별칭)", () => withApp(async page => {
+  const bad = await page.evaluate(() => {
+    const out = [];
+    for (const lunch of [["카레라이스"], ["카레"], ["된찌"]]) for (let i = 0; i < 50; i++) {
+      const p = pickDinner({ iso: "2026-12-09", day: { lunch, snack: [] }, usedNames: [], prevProtein: null, exclude: [] });
+      if (p.dish && dishHits(p.dish, lunch)) out.push(lunch[0] + "→" + p.dish.name);
+    }
+    return out;
+  });
+  assert.deepStrictEqual(bad, []);
+}));
+
+test("되도록 점심 주재료를 피한다", () => withApp(async page => {
+  const n = await page.evaluate(() => {
+    let c = 0;
+    for (let i = 0; i < 50; i++) { const p = pickDinner({ iso: "2026-12-08", day: { lunch: ["닭갈비덮밥"], snack: [] }, usedNames: [], prevProtein: null, exclude: [] }); if (dishProtein(p.dish) === "닭") c++; }
+    return c;
+  });
+  assert.strictEqual(n, 0);
+}));
+
+test("되도록 규칙이 다 막아도 하나는 고른다", () => withApp(async page => {
+  const r = await page.evaluate(() => {
+    const kids = HOME.filter(h => h.kid && !h.mine).map(h => h.name);
+    const last = kids[kids.length - 1];
+    const a = pickDinner({ iso: "2026-12-09", day: null, usedNames: kids.slice(0, -1), prevProtein: null, exclude: [] });
+    const b = pickDinner({ iso: "2026-12-09", day: null, usedNames: kids, prevProtein: null, exclude: [] });
+    return [a.dish.name === last, a.relaxed, !!b.dish, b.relaxed];
+  });
+  assert.deepStrictEqual(r, [true, false, true, true]);
+}));
+
+test("weekRange 경계", () => withApp(async page => {
+  const r = await page.evaluate(() => ["2026-12-09", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-30"].map(s => weekRange(new Date(s + "T09:00:00"))));
+  assert.strictEqual(r[0].start, "2026-12-07");
+  assert.deepStrictEqual(r[0].active, [false, false, true, true, true]);
+  assert.deepStrictEqual(r[1].active, [false, false, false, false, true]);
+  assert.strictEqual(r[2].start, "2026-12-14");
+  assert.deepStrictEqual(r[2].active, [true, true, true, true, true]);
+  assert.strictEqual(r[3].start, "2026-12-14");
+  assert.deepStrictEqual(r[4].days, ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"]);
+}));
+
+test("이번 주 저녁: 5줄, 주 안 중복 없음, 다시 열어도 같다", () => withApp(async page => {
+  await open(page);
+  const rows = await page.$$eval("#dcWeek .wk-row", rs => rs.map(r => ({ iso: r.dataset.iso, past: r.classList.contains("past"), name: r.querySelector(".wk-dinner") ? r.querySelector(".wk-dinner").dataset.name : null, text: r.innerText })));
+  assert.strictEqual(rows.length, 5);
+  assert.deepStrictEqual(rows.map(r => r.past), [true, true, false, false, false]);
+  assert.deepStrictEqual(rows.slice(0, 2).map(r => r.name), [null, null]);
+  assert.ok(rows[0].text.includes("카레라이스"), rows[0].text);
+  const names = rows.slice(2).map(r => r.name);
+  assert.ok(names.every(Boolean));
+  assert.strictEqual(new Set(names).size, 3);
+  assert.ok((await page.innerText("#dcWeek")).includes("12/7~12/11"));
+  await page.reload();
+  await open(page);
+  const again = await page.$$eval("#dcWeek .wk-dinner", bs => bs.map(b => b.dataset.name));
+  assert.deepStrictEqual(again, names);
+}, { storage: { cj_daycare_menu: WEEK_MENU } }));
+
+test("🔄은 그 날만 바꾸고 낮 메뉴·주 중복 규칙을 지킨다", () => withApp(async page => {
+  await open(page);
+  const before = await page.$$eval("#dcWeek .wk-dinner", bs => bs.map(b => b.dataset.name));
+  for (let k = 0; k < 10; k++) {
+    await page.click('#dcWeek .wk-swap[data-i="3"]');
+    const now = await page.$$eval("#dcWeek .wk-dinner", bs => bs.map(b => b.dataset.name));
+    assert.strictEqual(now[0], before[0]); assert.strictEqual(now[2], before[2]);
+    assert.strictEqual(new Set(now).size, 3);
+    assert.strictEqual(await page.evaluate(n => dishHits(HOME.find(h => h.name === n), ["잔치국수", "떡"]), now[1]), false);
+  }
+}, { storage: { cj_daycare_menu: WEEK_MENU } }));
+
+test("식단을 다시 저장하면 주 저녁을 새로 짠다", () => withApp(async page => {
+  await open(page);
+  assert.ok(await page.evaluate(() => localStorage.getItem("cj_week_dinner")));
+  await page.evaluate(() => saveDaycareMonth(2026, 12, [{ day: 9, lunch: ["떡국"], snack: [] }]));
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem("cj_week_dinner")), null);
+}, { storage: { cj_daycare_menu: WEEK_MENU } }));
+
+test("식단 없는 주는 평소 규칙 + 한 줄", () => withApp(async page => {
+  await open(page);
+  assert.ok((await page.innerText("#dcWeek .wk-note")).includes("식단표를 넣으면 더 잘 맞춰요"));
+  const names = await page.$$eval("#dcWeek .wk-dinner", bs => bs.map(b => b.dataset.name));
+  assert.strictEqual(names.length, 5);
+  assert.ok((await page.innerText("#dcWeek")).includes("다음 주"));
+}, { now: "2026-12-12T09:00:00" }));
+
+test("장바구니에 남은 날 재료를 한 번에 담는다", () => withApp(async page => {
+  await open(page);
+  assert.ok((await page.innerText("#wkCart")).includes("3가지"));
+  const names = await page.$$eval("#dcWeek .wk-dinner", bs => bs.map(b => b.dataset.name));
+  await page.click("#wkCart");
+  const from = await page.evaluate(() => [...new Set(loadCart().flatMap(i => i.from || []))]);
+  for (const n of names) assert.ok(from.includes(n), n + " " + from);
+  assert.ok((await page.innerText("#toastMsg")).includes("담았어요"));
+}, { storage: { cj_daycare_menu: WEEK_MENU } }));
+
+test("저녁 이름을 누르면 만드는 법 시트가 열린다", () => withApp(async page => {
+  await open(page);
+  await page.click("#dcWeek .wk-dinner");
+  assert.ok(await page.isVisible("#dishSheet.show"));
+}, { storage: { cj_daycare_menu: WEEK_MENU } }));
