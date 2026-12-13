@@ -181,6 +181,7 @@
     }
     return `<header class="top"><h1>챙겨줘 트립</h1><span class="top-links"><a class="icon-link" href="#/intro" aria-label="앱 소개">ⓘ</a><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></span></header>
       <main class="home">${nt ? `<a class="board-link" href="#/trip/${nt.id}/tasks">${board(nt, true)}</a>` : ''}
+      ${nt && phase(nt).d <= 1 && phase(nt).kind !== 'during' ? departCard(nt, { home: true }) : ''}
       <section class="today">
         <h2>오늘 할 일 <span class="count">${due.length}</span></h2>
         ${due.length ? `<ul class="tasks">${due.slice(0, 3).map((x) => taskRow(x, { trip: x.trip, showTrip: S.trips.length > 1 })).join('')}</ul>
@@ -346,7 +347,7 @@
       <a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(fy.search)}" target="_blank" rel="noopener">배편 시간표·예약 찾아보기</a></div>`;
   }
   function memberLine(m, act, opt = {}) {
-    const bits = [TYPES[m.type].split(' ')[0] + (SEX[m.sex] ? `·${SEX[m.sex]}` : ''), m.age ? `${m.age}세` : '', m.passport ? `여권 ~${m.passport}` : '여권 만료일 없음', ...(m.tags || []).map((t) => TAGS[t])].filter(Boolean);
+    const bits = [TYPES[m.type].split(' ')[0] + (SEX[m.sex] ? `·${SEX[m.sex]}` : ''), m.age ? `${m.age}세` : '', m.passport ? `여권 ~${m.passport}` : '', ...(m.tags || []).map((t) => TAGS[t])].filter(Boolean);
     return `<li><span><strong>${esc(m.name)}</strong><small>${esc(bits.join(' · '))}</small></span>${opt.edit ? `<button class="btn small ghost" data-act="mem-edit" data-scope="${opt.edit}" data-id="${m.id}" aria-label="${esc(m.name)} 정보 고치기">고치기</button>` : ''}<button class="btn small ghost" data-act="${act}" data-id="${m.id}"${opt.attr || ''} aria-label="${esc(m.name)} 빼기">빼기</button></li>`;
   }
   /* 인원 수로 빠르게 넣기 — 구분 × 성별 */
@@ -387,7 +388,7 @@
         <label>성별<select name="sex"><option value="">선택 안 함</option><option value="m"${sel('m', m.sex)}>남</option><option value="f"${sel('f', m.sex)}>여</option></select></label>
         <label>나이<input name="age" type="number" min="0" max="110" inputmode="numeric" placeholder="선택" value="${m.age ?? ''}"></label>
       </div>
-      <label>여권 만료일 <span class="hint">모르면 비워 두세요 — 확인하라고 알려드려요</span><input name="passport" type="date" value="${esc(m.passport || '')}"></label>
+      <label>여권 만료일 <span class="hint">선택 — 넣으면 귀국일 기준 6개월이 안 남았을 때 알려드려요</span><input name="passport" type="date" value="${esc(m.passport || '')}"></label>
       <div class="tags" role="group" aria-label="챙길 점">${Object.entries(TAGS).map(([k, v]) => `<label class="tag"><input type="checkbox" name="tag" value="${k}"${(m.tags || []).includes(k) ? ' checked' : ''}><span>${v}</span></label>`).join('')}</div>
       <label>알레르기 재료 <span class="hint">알레르기가 있을 때만</span><input name="allergy" placeholder="예: 땅콩, 새우" maxlength="30" value="${esc(m.allergy || '')}"></label>
       ${o.keep === false ? '' : '<label class="tag inline"><input type="checkbox" name="keep" checked><span>다음 여행에도 쓰게 가족 정보 저장</span></label>'}
@@ -462,6 +463,61 @@
       <main class="trip-body">${body}</main>`;
   }
 
+
+  /* ── 🧭 출발하기: 집 → 공항·여객터미널 내비 연결 ──
+   * 좌표는 터미널 입구 근처 대략값. 내비는 현재 위치에서 출발해요(집 주소는 저장하지 않음). */
+  const DEP = {
+    ICN: [{ n: '인천국제공항 제1여객터미널', k: 'T1', lat: 37.4492, lng: 126.4505 }, { n: '인천국제공항 제2여객터미널', k: 'T2', lat: 37.4691, lng: 126.4330 }],
+    GMP: [{ n: '김포국제공항 국제선청사', lat: 37.5624, lng: 126.8015 }],
+    PUS: [{ n: '김해국제공항 국제선청사', lat: 35.1734, lng: 128.9467 }],
+    CJU: [{ n: '제주국제공항', lat: 33.5070, lng: 126.4929 }],
+    TAE: [{ n: '대구국제공항', lat: 35.8963, lng: 128.6553 }],
+    CJJ: [{ n: '청주국제공항', lat: 36.7166, lng: 127.4991 }],
+    MWX: [{ n: '무안국제공항', lat: 34.9914, lng: 126.3828 }],
+    '부산항 국제여객터미널': [{ n: '부산항국제여객터미널', lat: 35.1163, lng: 129.0458 }],
+    '인천항 국제여객터미널': [{ n: '인천항국제여객터미널', lat: 37.3490, lng: 126.5950 }]
+  };
+  function depInfo(trip) {
+    const ship = E.byShip(trip), key = ship ? FERRY[trip.courseId].from : trip.from;
+    const list = DEP[key] || DEP.ICN, spot = list.find((x) => x.k === trip.term) || list[0];
+    const early = ship ? 90 : trip.from === 'ICN' ? 180 : 150; // 분: 출발 전 도착 권장
+    const m = trip.depTime || (((trip.memo || {}).flightOut || '').match(/([01]?\d|2[0-3]):([0-5]\d)/) || [])[0] || '';
+    let arrive = '';
+    if (m) { const [h, mi] = m.split(':').map(Number), x = (h * 60 + mi - early + 1440) % 1440; arrive = `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; }
+    return { ship, list, spot, early, time: m, arrive };
+  }
+  const NAV = {
+    kakao: { n: '카카오맵', e: '🟡', web: (p) => `https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}` },
+    naver: { n: '네이버지도', e: '🟢', app: (p) => `nmap://route/car?dlat=${p.lat}&dlng=${p.lng}&dname=${encodeURIComponent(p.n)}&appname=chaenggyeo-trip.vercel.app`, web: (p) => `https://map.naver.com/p/search/${encodeURIComponent(p.n)}` },
+    tmap: { n: 'T맵', e: '🔵', app: (p) => `tmap://route?goalname=${encodeURIComponent(p.n)}&goalx=${p.lng}&goaly=${p.lat}`, web: (p) => `https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}` },
+    google: { n: '구글지도', e: '🔴', web: (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving` }
+  };
+  // 앱 주소(nmap:// 등)로 먼저 열고, 1.5초 안에 앱이 안 뜨면 웹 지도로
+  function openNav(app, p) {
+    const x = NAV[app]; if (!x) return;
+    if (!x.app) { window.open(x.web(p), '_blank', 'noopener'); return; }
+    let left = false; const mark = () => { left = true; };
+    document.addEventListener('visibilitychange', mark, { once: true }); window.addEventListener('pagehide', mark, { once: true });
+    location.href = x.app(p);
+    setTimeout(() => { if (!left && !document.hidden) window.open(x.web(p), '_blank', 'noopener'); }, 1500);
+  }
+  function departCard(trip, opt = {}) {
+    const ph = phase(trip); if (ph.kind === 'after' || ph.kind === 'during') return '';
+    const soon = ph.d <= 3, i = depInfo(trip), p = i.spot;
+    const what = i.ship ? '배' : '비행기', where = i.ship ? '터미널' : '공항';
+    const body = `
+      <p class="dep-to"><span class="dep-pin" aria-hidden="true">${i.ship ? '⛴️' : '✈️'}</span><span><small>목적지</small><b>${esc(p.n)}</b></span></p>
+      ${i.list.length > 1 ? `<div class="dep-term" role="group" aria-label="터미널 고르기">${i.list.map((x) => `<button type="button" class="tag-btn" data-act="dep-term" data-trip="${trip.id}" data-v="${x.k}" aria-pressed="${x === p}">${x.k}</button>`).join('')}<small>항공권·e티켓에 적힌 터미널을 골라 주세요. 대한항공·델타·에어프랑스·KLM 등은 제2터미널이에요.</small></div>` : ''}
+      <label class="dep-time"><span>${i.ship ? '⛴️ 배' : '✈️ 비행기'} 출발 시각</span><input type="time" data-act="dep-time" data-trip="${trip.id}" value="${esc(i.time)}"></label>
+      <p class="dep-goal">${i.arrive ? `🕒 <b>${i.arrive}</b>까지 ${where} 도착 <small>(${what} 출발 ${Math.floor(i.early / 60)}시간${i.early % 60 ? ` ${i.early % 60}분` : ''} 전 · 아이와 수속·짐 맡기기·출국심사 여유 포함)</small>` : `🕒 ${what} 출발 시각을 넣으면 ${where}에 몇 시까지 가야 하는지 알려드려요.`}</p>
+      <p class="note">🚗 집에서 걸리는 시간은 아래 내비에서 확인하고, 그만큼 더 일찍 나서세요. 내비는 지금 위치에서 출발해요.</p>
+      <p class="nav-h">🚗 길안내 앱 고르기</p><div class="nav-grid">${Object.entries(NAV).map(([k, x]) => `<a class="nav-btn" href="${x.web(p)}" target="_blank" rel="noopener" data-act="nav" data-app="${k}" data-trip="${trip.id}"><span aria-hidden="true">${x.e}</span>${x.n}<span class="sr-only"> 길안내 열기</span></a>`).join('')}</div>
+      <a class="more-link" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=transit" target="_blank" rel="noopener">🚌 대중교통·${i.ship ? '버스' : '공항 리무진'}으로 가는 길 보기</a>`;
+    if (opt.home) return `<section class="depart soon" aria-label="출발하기"><h2>🧭 ${ph.kind === 'day' ? '오늘 출발해요' : `${ph.text} · 곧 출발해요`}</h2>${body}</section>`;
+    return `<details class="depart${soon ? ' soon' : ''}"${soon || depOpen === trip.id ? ' open' : ''}><summary>🧭 출발하기 <small>${esc(p.n)}${i.arrive ? ` · ${i.arrive} 도착` : ''}</small></summary>${body}</details>`;
+  }
+  let depOpen = null;
+
   function viewTasks(trip) {
     const all = taskList(trip), t = E.today();
     const late = all.filter((x) => !x.done && x.date < t), now = all.filter((x) => !x.done && x.date === t);
@@ -471,6 +527,7 @@
     const sec = (title, list, note) => list.length ? `<section class="t-sec"><h2>${title}<span class="count">${list.length}</span></h2>${note ? `<p class="note">${note}</p>` : ''}<ul class="tasks">${list.map((x) => taskRow(x, { trip, expand: true })).join('')}</ul></section>` : '';
     const notifOn = 'Notification' in window && Notification.permission === 'granted';
     return `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><span style="width:${pct}%"></span><em>${done.length}/${all.length} 끝냄</em></div>
+      ${departCard(trip)}
       ${!notifOn ? `<div class="banner"><p>알림을 켜면 할 일을 끝낼 때까지 ${INTENSITY[S.settings.intensity][1]} 알려드려요.</p><button class="btn small primary" data-act="notif">알림 켜기</button></div>` : ''}
       ${sec('지금 처리할 것', late, '날짜가 지났어요. 빨간 줄은 놓치면 되돌릴 수 없는 일이에요.')}
       ${sec('오늘', now)}
@@ -744,6 +801,8 @@
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
     const a = b.dataset.act;
+    if (a === 'nav') { const t = tripOf(b.dataset.trip); if (t) { e.preventDefault(); openNav(b.dataset.app, depInfo(t).spot); } return; }
+    if (a === 'dep-term') { const t = tripOf(b.dataset.trip); t.term = b.dataset.v; depOpen = t.id; save(); render(); return; }
     if (a === 'spend-cur') { spendCur = b.dataset.v; const v = app.querySelector('.spend-form [name=amt]').value; render(); const n = app.querySelector('.spend-form [name=amt]'); if (n) n.value = v; }
     if (a === 'spend-del') {
       const t = tripOf(b.dataset.trip), x = (t.spend || []).find((y) => y.id === b.dataset.id);
@@ -847,6 +906,7 @@
   app.addEventListener('change', (e) => {
     const el = e.target, a = el.dataset.act; if (!a) return;
     if (a === 'spend-cat') { spendCat = el.value; return; }
+    if (a === 'dep-time') { const t = tripOf(el.dataset.trip); t.depTime = el.value; depOpen = t.id; save(); render(); const i = depInfo(t); if (i.arrive) toast(`${i.arrive}까지 ${i.ship ? '터미널' : '공항'}에 도착하면 돼요.`); return; }
     if (a === 'budget') {
       const t = tripOf(el.dataset.trip), v = Math.round(Number(el.value));
       if (!(v >= 1)) { toast('1만원 이상으로 넣어 주세요.'); render(); return; }

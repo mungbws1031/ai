@@ -68,9 +68,8 @@ window.TripEngine = (function () {
 
     // 여권 — 사람마다
     trip.members.forEach((m) => {
-      if (!m.passport) {
-        add(`pp-${m.id}`, -90, `${m.name} 여권 만료일 확인하기`, { red: true, cat: '서류', link: 'https://www.passport.go.kr/', why: '만료일을 아직 안 넣었어요. 귀국일 기준 6개월 넘게 남아야 안전해요. 확인하면 가족 정보에 입력해 주세요.' });
-      } else if (m.passport < sixMonth) {
+      // 만료일을 넣은 사람만 확인 (안 넣으면 할 일을 만들지 않음)
+      if (m.passport && m.passport < sixMonth) {
         add(`pp-${m.id}`, -90, `${m.name} 여권 새로 발급받기`, { red: true, cat: '서류', link: 'https://www.passport.go.kr/', why: `만료일 ${m.passport} — 귀국일 기준 6개월 미만이라 입국을 거절당할 수 있어요. 발급까지 1~2주 걸려요.` });
       }
     });
