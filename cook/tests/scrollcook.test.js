@@ -116,3 +116,80 @@ test("1초 갱신이 목록을 다시 그리지 않는다", () => withClock(asyn
   assert.strictEqual(await page.evaluate(() => document.querySelector('#dishSheet .cook-card[data-step="3"]').__mark), 1);
   if (await why.count()) assert.strictEqual(await why.evaluate(d => d.open), true);
 }));
+
+/* ── Task 2: 시계 아이콘 · 위쪽 모음 · 끝나면 다음 단계로 ── */
+test("타이머는 시계 아이콘 버튼: 64px 이상, 이름 '3분 타이머 시작'", () => withApp(async page => {
+  await openCook(page); await toStep(page, 3);
+  const b = page.locator(`${NOW} .cook-timer`);
+  assert.strictEqual(await b.locator("svg").count(), 1);
+  const sz = await b.evaluate(el => [el.offsetWidth, el.offsetHeight]);
+  assert.ok(sz[0] >= 64 && sz[1] >= 64, sz.join());
+  assert.strictEqual(await b.getAttribute("aria-label"), "3분 타이머 시작");
+  assert.ok((await b.innerText()).includes("3:00"));
+}));
+
+test("돌면 부채꼴이 남은 만큼 줄어든다", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await page.clock.runFor(90000);
+  const f = +(await page.locator(`${card(3)} path.ck-wedge`).getAttribute("data-frac"));
+  assert.ok(Math.abs(f - 0.5) <= 0.02, String(f));
+  assert.match(await page.locator(`${card(3)} .cook-timer`).getAttribute("aria-label"), /1:[23]\d 남음/);
+}));
+
+test("도는 타이머가 위쪽 모음에 보이고 누르면 그 단계로", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await toStep(page, 1);
+  await page.clock.runFor(2000);
+  const d = page.locator("#dishSheet .cook-dock .dock-t");
+  assert.strictEqual(await d.count(), 1);
+  assert.match(await d.innerText(), /3.*2:\d\d/);
+  const h = await d.evaluate(el => el.offsetHeight);
+  assert.ok(h >= 44, String(h));
+  await d.click();
+  await page.waitForSelector(`#dishSheet .cook-card.now[data-step="3"]`);
+  assert.match(await page.innerText("#dishSheet .cook-prog"), /3 \//);
+}));
+
+test("지금 단계 타이머가 끝나면 다음 단계로 스크롤", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await page.clock.runFor(3 * 60 * 1000 + 1500);
+  await page.waitForSelector(`#dishSheet .cook-card.now[data-step="4"]`);
+  assert.strictEqual(await page.locator(`${card(3)}.cook-over`).count(), 1);
+}));
+
+test("두 타이머가 같은 순간 끝나면 둘 다 넘침, 스크롤은 지금 단계 것만 한 번 (Review 2)", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await toStep(page, 4);
+  await startAt(page, 4);
+  await page.evaluate(() => { const t = Date.now() + 1500; _cook.timers[2].endAt = t; _cook.timers[3].endAt = t; });
+  await page.clock.runFor(2500);
+  await page.waitForSelector(`#dishSheet .cook-card.now[data-step="5"]`);
+  await page.clock.runFor(2000);
+  assert.strictEqual(await page.locator("#dishSheet .cook-card.now").getAttribute("data-step"), "5");
+  assert.strictEqual(await page.locator(`${card(3)}.cook-over`).count(), 1);
+  assert.strictEqual(await page.locator(`${card(4)}.cook-over`).count(), 1);
+  assert.strictEqual(await page.locator("#dishSheet .cook-dock .dock-t").count(), 2);
+}, { reducedMotion: "reduce" })); // 가짜 시계에선 부드러운 스크롤이 끝나지 않아 즉시 스크롤로 확인
+
+test("다른 단계를 보는 중 끝나면 스크롤하지 않는다", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await toStep(page, 1);
+  await page.clock.runFor(3 * 60 * 1000 + 1500);
+  await page.clock.runFor(1000);
+  assert.strictEqual(await page.locator("#dishSheet .cook-card.now").getAttribute("data-step"), "1");
+  assert.match(await page.locator("#dishSheet .cook-dock .dock-t").innerText(), /⏰ 3단계 \+/);
+}));
+
+test("움직임 줄이기면 시계가 깜빡이지 않는다", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await toStep(page, 1);
+  await page.clock.runFor(3 * 60 * 1000 + 1500);
+  const a = await page.locator(`${card(3)} .ck-over`).first().evaluate(el => getComputedStyle(el).animationName);
+  assert.strictEqual(a, "none");
+}, { reducedMotion: "reduce" }));

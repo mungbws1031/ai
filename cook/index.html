@@ -372,6 +372,25 @@
   .cook-ok{flex:1;min-height:44px;font-family:var(--body);font-weight:800;font-size:15px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);margin-bottom:14px;cursor:pointer}
   .cook-end{margin-top:6px}
   .cook-tail{height:40dvh}
+  .cook-timer.cook-clock{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:64px;padding:10px 14px}
+  .ck{width:64px;height:64px;flex:none;overflow:visible}
+  .ck-face{fill:var(--bg-frame);stroke:var(--accent);stroke-width:1.5}
+  .ck-tick{stroke:var(--muted);stroke-width:.8}
+  .ck-tick.big{stroke:var(--text);stroke-width:1.8}
+  .ck-wedge{fill:var(--accent);opacity:.75}
+  .ck-pause .ck-wedge{fill:var(--muted);opacity:.55}
+  .ck-hand{stroke:var(--accent);stroke-width:3;stroke-linecap:round}
+  .ck-pin{fill:var(--text)}
+  .ck-over .ck-face{fill:#d6392f;stroke:#d6392f}
+  .ck-over .ck-tick,.ck-over .ck-tick.big{stroke:#fff}
+  .ck-over{animation:ckBlink 1s steps(2,jump-none) infinite}
+  @keyframes ckBlink{50%{opacity:.35}}
+  .ck-overrow{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .ck-overrow .cook-done{margin:0}
+  .cook-dock{display:flex;flex-wrap:wrap;gap:6px}
+  .cook-dock:empty{display:none}
+  .dock-t{min-height:44px;font-family:var(--mono);font-size:14px;font-weight:800;border-radius:12px;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);padding:0 12px;cursor:pointer}
+  .dock-t.over{background:#d6392f;border-color:#d6392f;color:#fff}
   .cook-prog{font-size:13px;color:var(--muted);margin:4px 0 6px}
   .cook-prog b{color:var(--accent);font-size:15px}
   .cook-bar{height:6px;background:var(--surface);border-radius:99px;overflow:hidden;margin-bottom:16px}
@@ -449,7 +468,7 @@
   .cookmode.cook-over{box-shadow:inset 0 0 0 3px var(--accent);animation:cookFlash 1s ease-in-out 3}
   .cookmode.cook-over2{box-shadow:inset 0 0 0 4px #d6392f}
   @keyframes cookFlash{50%{box-shadow:inset 0 0 0 6px var(--accent)}}
-  @media (prefers-reduced-motion: reduce){.cookmode.cook-over,.cook-card.cook-over{animation:none}.cook-card{transition:none}}
+  @media (prefers-reduced-motion: reduce){.cookmode.cook-over,.cook-card.cook-over,.ck-over{animation:none}.cook-card{transition:none}}
   .measure-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
   .measure-tools .chip{min-height:44px}
   .measure-note{font-size:12px;color:var(--muted);margin:4px 0 8px}
@@ -2483,6 +2502,17 @@ function ensureNotifPermission(){
 /* 정확한 알람(isExactNotification)은 쓰지 않는다: 켜 두면 안드로이드 12+에서 예약할 때마다 시스템 설정 화면이 튀어나오고,
    플레이 심사 부담도 생긴다. 대신 몇 분 늦게 올 수 있어 화면 안 타이머가 기본이다
    요리 타이머 알림: 언제나 '지금 끝나는 시각' 하나만 예약돼 있게, 새로 걸기 전에 항상 지운다 */
+/* 아날로그 시계: 지름 64, 60칸 눈금(5칸마다 굵게), 12시부터 시계 방향으로 frac(남은/전체)만큼 부채꼴 */
+function clockSvg(frac,state){
+  const R=28, cx=32, cy=32, f=Math.max(0,Math.min(1,state==="idle"||state==="over"?0:frac||0));
+  let ticks=""; for(let k=0;k<60;k++){ const a=k*Math.PI/30, big=k%5===0, r1=big?23.5:26;
+    ticks+=`<line x1="${(cx+r1*Math.sin(a)).toFixed(2)}" y1="${(cy-r1*Math.cos(a)).toFixed(2)}" x2="${(cx+29*Math.sin(a)).toFixed(2)}" y2="${(cy-29*Math.cos(a)).toFixed(2)}" class="ck-tick${big?" big":""}"/>`; }
+  let d="";
+  if(f>=0.9995) d=`M${cx} ${cy-R}A${R} ${R} 0 1 1 ${cx} ${cy+R}A${R} ${R} 0 1 1 ${cx} ${cy-R}Z`;
+  else if(f>0){ const a=f*2*Math.PI; d=`M${cx} ${cy}L${cx} ${cy-R}A${R} ${R} 0 ${f>0.5?1:0} 1 ${(cx+R*Math.sin(a)).toFixed(2)} ${(cy-R*Math.cos(a)).toFixed(2)}Z`; }
+  const hands=state==="idle"?`<line x1="32" y1="32" x2="32" y2="15" class="ck-hand"/><line x1="32" y1="32" x2="43" y2="32" class="ck-hand"/>`:"";
+  return `<svg class="ck ck-${state}" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="30.5" class="ck-face"/><path class="ck-wedge" data-frac="${f.toFixed(2)}" d="${d}"/>${ticks}${hands}<circle cx="32" cy="32" r="2.6" class="ck-pin"/></svg>`;
+}
 /* 요리 단계마다 알림 하나: id = TIMER_STEP_ID + 단계(0부터). 7002는 냉장고 알림이라 겹치지 않게 따로 둔다 */
 const TIMER_STEP_ID=7101;
 async function timerAlertSchedule(endAt,title,body,i=0){
@@ -3195,44 +3225,69 @@ function startCookMode(styleId,dish,serv,onBack){
     const c=_cook, T=c.timers[i]||{}, now=Date.now(), t=steps[i], sec=cookStepSec(dish,i);
     if(T.over){
       const o=Math.floor((now-T.over)/1000), w=overWarn(t,sec,o);
-      return `<p class="cook-done">⏰ 시간 다 됐어요! <b>+${fmtClock(o)}</b></p>`+
+      return `<div class="ck-overrow">${clockSvg(0,"over")}<p class="cook-done">⏰ 시간 다 됐어요! <b>+${fmtClock(o)}</b></p></div>`+
         (w.lv?`<p class="cook-warn lv${w.lv}" role="alert">${w.lv===2?"‼️":"⚠️"} ${esc(w.msg)}</p>`:"")+
         `<div class="cook-tm-row"><button class="cook-timer" data-ck="more30" data-i="${i}">⏱ 30초 더</button><button class="cook-ok" data-ck="dismiss" data-i="${i}">✓ 됐어요</button></div>`;
     }
-    if(T.endAt) return `<button class="cook-timer on" data-ck="timer" data-i="${i}">⏸ ${fmtClock(Math.max(0,Math.ceil((T.endAt-now)/1000)))} 남음</button>`;
-    return `<button class="cook-timer" data-ck="timer" data-i="${i}">${T.left>0&&T.left<sec?`▶ 이어서 (${fmtClock(T.left)})`:`⏱ ${est(i)?"약 ":""}${fmtClock(sec)} 타이머 시작`}</button>`;
+    const v=clockView(i);
+    return `<button class="cook-timer cook-clock${T.endAt?" on":""}" data-ck="timer" data-i="${i}" aria-label="${v.label}">${clockSvg(v.frac,v.state)}<span class="ck-txt">${v.txt}</span></button>`;
+  };
+  /* 시계 하나의 모양·글자: 도는 중(run)·멈춤(pause)·시작 전(idle). 부채꼴 = 남은 시간 / 이번에 건 시간 */
+  const clockView=i=>{
+    const T=_cook.timers[i]||{}, sec=cookStepSec(dish,i), base=T.total||sec*1000;
+    if(T.endAt){ const left=Math.max(0,Math.ceil((T.endAt-Date.now())/1000));
+      return {state:"run",frac:Math.max(0,Math.min(1,(T.endAt-Date.now())/base)),txt:`⏸ ${fmtClock(left)} 남음`,label:`${fmtClock(left)} 남음`}; }
+    if(T.left>0&&T.left<sec) return {state:"pause",frac:Math.min(1,T.left*1000/base),txt:`▶ 이어서 (${fmtClock(T.left)})`,label:`이어서 (${fmtClock(T.left)})`};
+    const m=Math.floor(sec/60), r=sec%60, name=(m?`${m}분`:"")+(m&&r?" ":"")+(r?`${r}초`:"");
+    return {state:"idle",frac:0,txt:`⏱ ${est(i)?"약 ":""}${fmtClock(sec)} 타이머 시작`,label:`${est(i)?"약 ":""}${name} 타이머 시작`};
   };
   const cardEl=i=>sh.querySelector(`.cook-card[data-step="${i+1}"]`);
   /* 타이머 칸만 바꾼다. 모양(도는지·넘쳤는지·경고 단계)이 같으면 글자만 바꿔 열어 둔 '왜'·스크롤·경고 알림을 건드리지 않게 */
   const updateTimer=i=>{
     const c=_cook, el=cardEl(i); if(!c||!el) return;
     const box=el.querySelector(".cook-tm"); if(!box) return;
-    const T=c.timers[i]||{}, key=[!!T.endAt,!!T.over,T.lv||0].join("|");
+    const T=c.timers[i]||{}, key=[!!T.endAt,!!T.over,T.lv||0,clockView(i).state].join("|");
     el.classList.toggle("cook-over",!!T.over); el.classList.toggle("cook-over2",!!T.over&&T.lv===2);
     const tmp=document.createElement("div"); tmp.innerHTML=timerHtml(i);
     if(box.dataset.k===key){
       const sw=s=>{ const a=box.querySelector(s), b=tmp.querySelector(s); if(a&&b&&a.textContent!==b.textContent) a.textContent=b.textContent; };
-      sw(".cook-timer"); sw(".cook-done b"); return;
+      sw(".ck-txt"); sw(".cook-done b");
+      const a=box.querySelector("[data-ck=timer]"), b=tmp.querySelector("[data-ck=timer]");
+      if(a&&b){ a.setAttribute("aria-label",b.getAttribute("aria-label"));
+        const wa=a.querySelector(".ck-wedge"), wb=b.querySelector(".ck-wedge");
+        if(wa&&wb&&wa.dataset.frac!==wb.dataset.frac){ wa.setAttribute("d",wb.getAttribute("d")); wa.dataset.frac=wb.dataset.frac; } }
+      return;
     }
     box.dataset.k=key; box.innerHTML=tmp.innerHTML;
   };
-  const updateDock=()=>{};
+  /* 위쪽 모음: 도는·넘친 타이머마다 버튼 하나, 누르면 그 단계로 */
+  const updateDock=()=>{
+    const c=_cook, d=sh.querySelector(".cook-dock"); if(!c||!d) return;
+    const now=Date.now();
+    const h=Object.keys(c.timers).map(Number).sort((a,b)=>a-b).map(i=>{ const T=c.timers[i];
+      if(T.endAt) return `<button class="dock-t" data-go="${i}">🕒 ${i+1}단계 ${fmtClock(Math.max(0,Math.ceil((T.endAt-now)/1000)))}</button>`;
+      if(T.over) return `<button class="dock-t over" data-go="${i}">⏰ ${i+1}단계 +${fmtClock(Math.floor((now-T.over)/1000))}</button>`;
+      return ""; }).join("");
+    if(d.innerHTML!==h) d.innerHTML=h;
+  };
   /* 1초마다: 끝난 타이머를 알리고, 도는 카드의 시계만 바꾼다. 남은 시간은 끝나는 시각(endAt) 기준이라 화면이 꺼져 있던 시간도 반영 */
   const tick=()=>{
     const c=_cook; if(!c) return;
-    const now=Date.now(); let active=false;
+    const now=Date.now(); let active=false, nowEnded=false;
     Object.keys(c.timers).forEach(k=>{
       const i=+k, T=c.timers[k];
-      if(T.endAt&&now>=T.endAt){ T.over=T.endAt; T.endAt=null; T.left=0; T.lv=0; cookBeep(); toast(`⏰ ${i+1}단계 시간 됐어요!`); }
+      if(T.endAt&&now>=T.endAt){ T.over=T.endAt; T.endAt=null; T.left=0; T.lv=0; cookBeep(); toast(`⏰ ${i+1}단계 시간 됐어요!`); if(i===c.i) nowEnded=true; }
       if(T.over){ const w=overWarn(steps[i],cookStepSec(dish,i),Math.floor((now-T.over)/1000)); if(w.lv>(T.lv||0)){ T.lv=w.lv; cookBeep(); } }
       if(T.endAt||T.over) active=true;
       if(!c.done) updateTimer(i);
     });
     if(!c.done) updateDock();
+    // 지금 보고 있는 단계의 타이머가 끝났을 때만, 같은 순간 여러 개 끝나도 한 번만 다음 단계로
+    if(nowEnded&&!c.done&&c.i<steps.length-1){ const nx=c.i+1; scrollToStep(nx,true); setNow(nx); }
     if(!active) stopCookTimer();
   };
-  const runTimer=(i,ms)=>{ const c=_cook, T=c.timers[i]||(c.timers[i]={});
-    Object.assign(T,{endAt:Date.now()+ms,over:null,lv:0,left:0,total:ms});
+  const runTimer=(i,ms,total=ms)=>{ const c=_cook, T=c.timers[i]||(c.timers[i]={});
+    Object.assign(T,{endAt:Date.now()+ms,over:null,lv:0,left:0,total});
     if(!c.tid) c.tid=setInterval(tick,1000);
     timerAlertSchedule(T.endAt,"⏰ 시간 됐어요!",`${dish.name} ${i+1}단계 — 상태를 보고 다음 단계로`,i); };
   const fireHtml=t=>{ const f=stepFire(t); return f?`<div class="cook-fire"><b>${FIRE[f].emoji} ${FIRE[f].label}</b> <span>냄비: ${esc(FIRE[f].pot)}</span></div>`:""; };
@@ -3298,7 +3353,7 @@ function startCookMode(styleId,dish,serv,onBack){
     if(best!==c.i||!box.querySelector(".cook-card.now")) setNow(best);
   };
   const reduceMotion=()=>!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const scrollToStep=(i,smooth)=>{ const el=cardEl(i); if(el) el.scrollIntoView({block:"center",behavior:smooth&&!reduceMotion()?"smooth":"auto"}); };
+  const scrollToStep=(i,smooth)=>{ const el=cardEl(i); if(!el) return; el.scrollIntoView({block:"center",behavior:smooth&&!reduceMotion()?"smooth":"auto"}); };
   const drawList=()=>{
     const c=_cook; if(!c) return;
     sh.innerHTML=`<div class="dishsheet cookmode" role="dialog" aria-label="요리 모드">`+
@@ -3347,6 +3402,8 @@ function startCookMode(styleId,dish,serv,onBack){
     }
     const dp=e.target.closest(".cook-kid-pick [data-dish]");
     if(dp){ endCookMode(); openHowTo(dp.dataset.dish); return; }
+    const go=e.target.closest(".cook-dock [data-go]");
+    if(go){ const gi=+go.dataset.go; scrollToStep(gi,true); setNow(gi); return; }
     const b=e.target.closest("[data-ck]"), fx=e.target.closest("[data-fix]");
     if(fx){ [...sh.querySelectorAll(".cook-taste .chip")].forEach(x=>x.classList.toggle("on",x===fx)); $("cookFix").innerHTML=fixHtml(weight, fx.dataset.fix); return; }
     if(!b){ if(e.target===sh){ endCookMode(); closeDishSheet(); } return; }
@@ -3357,7 +3414,8 @@ function startCookMode(styleId,dish,serv,onBack){
     else if(k==="timer"){
       const T=c.timers[bi]||{};
       if(T.endAt){ T.left=Math.max(1,Math.ceil((T.endAt-Date.now())/1000)); T.endAt=null; timerAlertCancel(bi); updateTimer(bi); updateDock(); return; }
-      runTimer(bi,(T.left>0?T.left:cookStepSec(dish,bi))*1000); updateTimer(bi); updateDock();
+      const full=cookStepSec(dish,bi)*1000; // 이어서면 부채꼴은 처음 건 시간 기준 그대로
+      runTimer(bi,T.left>0?T.left*1000:full,T.left>0?(T.total||full):full); updateTimer(bi); updateDock();
     }
     else if(k==="more30"){ runTimer(bi,30000); updateTimer(bi); updateDock(); }
     else if(k==="dismiss"){ delete c.timers[bi]; timerAlertCancel(bi); updateTimer(bi); updateDock(); }

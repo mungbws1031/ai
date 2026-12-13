@@ -86,11 +86,11 @@ test("끝나면 시간 다 됐어요 + 지난 시간 + 30초 더", () => withClo
   await page.clock.runFor(7 * 60 * 1000 + 12000);
   const t = await page.innerText("#dishSheet");
   assert.ok(t.includes("시간 다 됐어요") && t.includes("+0:12"), t);
-  assert.strictEqual(await page.locator('#dishSheet .cook-card.now [data-ck="more30"]').count(), 1);
+  assert.strictEqual(await page.locator('#dishSheet .cook-card[data-step="3"] [data-ck="more30"]').count(), 1);
   assert.strictEqual(await page.locator("#dishSheet .cook-card.cook-over").count(), 1);
-  await page.click('#dishSheet .cook-card.now [data-ck="more30"]');
+  await page.click('#dishSheet .cook-card[data-step="3"] [data-ck="more30"]');
   await page.clock.runFor(1000);
-  assert.match(await timerText(page), /0:(29|30) 남음/); // 1초 갱신 주기가 이어져서 0:30일 수도
+  assert.match(await page.innerText('#dishSheet .cook-card[data-step="3"] .cook-timer'), /0:(29|30) 남음/); // 1초 갱신 주기가 이어져서 0:30일 수도
   assert.strictEqual(await page.locator("#dishSheet .cook-over").count(), 0);
 }));
 
@@ -119,10 +119,10 @@ test("시간을 넘기면 경고가 올라간다", () => withClock(async page =>
   await toStep(page, 3);
   await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
   await page.clock.runFor(7 * 60 * 1000 + 90000);
-  let t = await page.innerText("#dishSheet .cook-card.now .cook-warn");
+  let t = await page.innerText('#dishSheet .cook-card[data-step="3"] .cook-warn');
   assert.ok(t.includes("⚠️") && t.includes("국물이 졸고 있어요"), t);
   await page.clock.runFor(150000);
-  t = await page.innerText("#dishSheet .cook-card.now .cook-warn.lv2");
+  t = await page.innerText('#dishSheet .cook-card[data-step="3"] .cook-warn.lv2');
   assert.ok(t.includes("‼️") && t.includes("국물이 많이 줄었어요"), t);
 }));
 
@@ -176,7 +176,7 @@ test("localStorage가 막혀도 도구를 바꾸면 화면이 바뀌고 오류�
 test("개인정보처리방침에 계량 도구 저장이 적혀 있고 캐시는 v25", () => {
   const fs = require("fs"), path = require("path");
   assert.ok(fs.readFileSync(path.join(__dirname, "..", "privacy.html"), "utf8").includes("고른 계량 도구"));
-  assert.ok(fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").includes("jeonjahyeo-v25"));
+  assert.ok(fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").includes("jeonjahyeo-v26"));
 });
 
 /* ── Task 5: 동작 안내 ── */
@@ -284,10 +284,10 @@ test("검토: 타이머가 도는 동안 열어 둔 '왜'가 닫히지 않고, �
   assert.strictEqual(await page.locator("#dishSheet .cook-card.now .cook-why").evaluate(e => e.open), true);
   assert.ok((await page.locator("#dishSheet .cook-card.now .cook-timer").textContent()).includes("2:57"));
   await page.clock.runFor(180000 + 70000);
-  const a = await page.locator("#dishSheet .cook-card.now .cook-warn").elementHandle();
+  const a = await page.locator('#dishSheet .cook-card[data-step="3"] .cook-warn').elementHandle();
   await page.clock.runFor(3000);
   assert.strictEqual(await a.evaluate(e => e.isConnected), true);
-  assert.ok((await page.locator("#dishSheet .cook-card.now .cook-done").textContent()).includes("+1:16"));
+  assert.ok((await page.locator('#dishSheet .cook-card[data-step="3"] .cook-done').textContent()).includes("+1:16"));
 }));
 
 test("검토: 시간이 다 된 뒤 따라 하기는 동작 기본 시간으로 센다", () => withClock(async page => {
