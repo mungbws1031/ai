@@ -863,6 +863,58 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 .tix .est { white-space: normal; }
 .tix-list .est-row { margin: 8px -12px 0; padding: 8px 12px 0; }
 @media (max-width: 359px) { .tix-list .est-row { grid-template-columns: 1fr; } .tix-list .est-row .est { text-align: left; } }
+
+/* ── 💳 결제 ── */
+.pay { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.pay h3 { margin: 0 0 8px; font-size: 1rem; }
+.pay-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pay-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
+.pay-row:first-child { border-top: 0; }
+.pay-k { font-weight: 700; font-size: .9375rem; }
+.pay-lv { font-weight: 700; font-size: .875rem; white-space: nowrap; }
+.pay-lv.lv0 { color: var(--est); }
+.pay-row small { grid-column: 1 / -1; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
+.pay-tip { margin: 8px 0 4px; font-size: .875rem; line-height: 1.55; }
+@media (max-width: 359px) { .pay-row { grid-template-columns: minmax(0, 1fr); } .pay-lv { white-space: normal; } }
+
+/* ── 🚫 가방 규정 · 🧳 짐싸기 요령 ── */
+.nogo, .pack-tips { margin: 16px 0; padding: 0 16px 8px; border-radius: var(--radius-l); background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
+.nogo > summary, .pack-tips > summary { cursor: pointer; min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 700; font-size: 1rem; }
+.nogo > summary small, .pack-tips > summary small { font-weight: 500; color: var(--muted); font-size: .8125rem; }
+.nogo .note { margin: 0 0 8px; }
+.nogo-h { margin: 16px 0 4px; font-size: .875rem; color: var(--est); }
+.nogo-list { margin: 0; }
+.nogo-list .t-when { line-height: 1.5; }
+.tips { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 0; }
+.tips li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.tips li:first-child { border-top: 0; }
+.tip-e { font-size: 1.25rem; line-height: 1.4; }
+.tips b { display: block; font-size: .9375rem; }
+.tips small { display: block; color: var(--muted); font-size: .8125rem; line-height: 1.5; margin-top: 2px; }
+
+/* ── 🚇 역 · 출구 ── */
+.st-row { display: grid; gap: 4px; padding: 8px 12px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.st-row p { margin: 0; font-size: .875rem; line-height: 1.5; }
+.st-name b { font-weight: 700; }
+.st-exit { color: var(--ink); }
+.st-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.st-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+
+/* ── 🏨 숙소 순위 ── */
+.h-for { margin: 0 0 8px; font-size: .875rem; color: var(--muted); }
+.h-sort { margin-bottom: 8px; }
+.h-list { list-style: none; margin: 0; padding: 0; }
+.h-img { position: relative; margin: 0 0 4px; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
+.h-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.h-img .rank { position: absolute; left: 8px; top: 8px; margin: 0; background: var(--paper); }
+.h-img .rank.rank-top { background: var(--sign); }
+.h-rank { justify-self: start; }
+.h-pros { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.h-pros li { position: relative; padding-left: 20px; font-size: .875rem; line-height: 1.5; }
+.h-pros li::before { content: '✓'; position: absolute; left: 2px; top: 0; font-weight: 700; color: #0F7A5A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .h-pros li::before { color: #5FD3A8; } }
+:root[data-theme="dark"] .h-pros li::before { color: #5FD3A8; }
+.jp-stay { margin-top: 16px; }
 </style>
 </head>
 <body>

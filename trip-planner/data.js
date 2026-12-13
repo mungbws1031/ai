@@ -2,7 +2,7 @@
  * 코스·국가 규칙은 손으로 검수한 정적 데이터다. 입국 규정은 자주 바뀌므로
  * 화면에서 항상 "출발 전 공식 사이트 확인"을 함께 안내한다.
  *
- * spot 필드: n 이름, q 지도 검색어, t 이전 장소에서 이동, k 아이들이 좋아함,
+ * spot 필드: n 이름, q 지도 검색어, t 이전 장소에서 이동, x [가까운 역, 출구·걷는 길, 역 지도 검색어], k 아이들이 좋아함,
  *   s 계단·오르막·장거리 도보, alt s일 때 대안, c 복장 규정,
  *   r [며칠 전까지 예약, 무엇을] → D-day 할 일로 자동 등록
  * food: [이름, 지도 검색어, 태그] 태그 k=아이 동반 무난, v=채식 가능, h=매움
@@ -12,9 +12,13 @@ window.TRIP_DATA = (function () {
   const COUNTRIES = {
     jp: { name: '일본', region: '일본', cur: '엔화(JPY)', plug: 'A타입 100V — 돼지코 어댑터 필요', adapter: true,
       visa: '무비자 90일',
+      ban: ['육류·육가공품 (육포·소시지·햄·고기 들어간 라면 스프 포함) — 걸리면 벌금', '생과일·채소·씨앗·흙 묻은 것'],
+      pay: { cash: [2, '작은 식당·라멘 식권 자판기·신사·시골은 현금만'], card: [2, '편의점·체인점·백화점은 거의 다 돼요'], apple: [2, '아이폰 지갑에 Suica(교통카드)를 넣어 쓰면 편해요. 한국 카드 애플페이는 컨택리스 단말에서 일부'], samsung: [1, '해외에선 마그네틱 결제가 안 돼요. NFC 해외결제 되는 카드만 일부'], tip: '현금은 1인 하루 5천~1만엔 정도 챙기고, 동전 지갑이 있으면 편해요. 트래블카드(비자·마스터 컨택리스)를 많이 써요.' },
       entry: [{ off: -7, t: 'Visit Japan Web 등록 (입국·세관 QR 미리 만들기)', link: 'https://www.vjw.digital.go.jp/', red: true }] },
     cn: { name: '중국', region: '중국·홍콩·대만', cur: '위안(CNY) — 현금보다 알리페이/위챗페이', plug: 'A·C·I타입 220V — 한국 플러그 대부분 사용 가능', adapter: false,
       visa: '무비자 30일 (한시 정책 — 연장 여부를 출발 전 꼭 확인)',
+      ban: ['육류·육가공품·과일·채소', '드론은 신고가 필요할 수 있어요'],
+      pay: { cash: [1, '받긴 하지만 거스름돈이 없거나 거절하는 곳이 많아요'], card: [1, '대형 호텔·백화점 외엔 해외 카드가 잘 안 돼요'], apple: [0, '사실상 안 돼요'], samsung: [0, '사실상 안 돼요'], tip: '알리페이·위챗페이에 한국 카드를 연결해 QR로 결제해요. 택시·편의점·노점까지 다 돼요. 비상용 현금 조금만.' },
       entry: [
         { off: -30, t: '중국 무비자 정책 유지 여부 확인', link: 'https://overseas.mofa.go.kr/cn-ko/index.do', red: true, why: '한시 정책이라 종료되면 비자가 필요해요. 비자 발급엔 1~2주 걸려요.' },
         { off: -7, t: '알리페이 설치 + 해외 카드 연결', link: 'https://global.alipay.com/', why: '현지는 거의 모든 결제가 QR이에요. 택시·편의점도 현금을 잘 안 받아요.' },
@@ -22,24 +26,38 @@ window.TRIP_DATA = (function () {
       ] },
     hk: { name: '홍콩·마카오', region: '중국·홍콩·대만', cur: '홍콩달러(HKD) — 마카오도 HKD 사용 가능', plug: 'G타입 220V — 어댑터 필요', adapter: true,
       visa: '무비자 90일',
+      ban: ['전자담배(가열·액상) — 반입 금지, 걸리면 벌금', '육류·과일 (신고 없이)'],
+      pay: { cash: [1, '차찬텡 같은 작은 식당·일부 택시·마카오 택시는 현금'], card: [2, '컨택리스 카드가 대부분 돼요'], apple: [2, '컨택리스 단말에서 잘 돼요. 아이폰 지갑에 옥토퍼스 카드도 넣을 수 있어요'], samsung: [1, 'NFC 해외결제 되는 카드만 일부'], tip: '옥토퍼스 카드 하나면 지하철·버스·편의점이 다 돼요. 마카오는 현금(파타카·홍콩달러)을 조금 챙기세요.' },
       entry: [{ off: -7, t: '옥토퍼스 카드 준비 (애플페이/공항 구매)', why: '지하철·버스·편의점·트램 모두 이 카드 하나로 돼요. 아이 요금 카드는 공항에서 따로 사요.' }] },
     tw: { name: '대만', region: '중국·홍콩·대만', cur: '대만달러(TWD)', plug: 'A타입 110V — 돼지코 어댑터 필요', adapter: true,
       visa: '무비자 90일',
+      ban: ['돼지고기 들어간 모든 것 (육포·소시지·고기 라면 스프) — 첫 적발에도 벌금이 아주 커요', '생과일·채소'],
+      pay: { cash: [2, '야시장·노점·작은 식당은 현금만'], card: [1, '편의점·백화점·호텔은 돼요'], apple: [1, '대형점 일부'], samsung: [1, 'NFC 해외결제 되는 카드만 일부'], tip: '현금 비중이 높아요. 이지카드(悠遊卡)로 지하철·버스·편의점을 결제해요.' },
       entry: [{ off: -3, t: '대만 온라인 입국신고서 작성', link: 'https://niaspeedy.immigration.gov.tw/webacard/', why: '미리 내면 입국 때 종이를 안 써도 돼요. 가족 모두 각자 작성해요.' }] },
     vn: { name: '베트남', region: '동남아', cur: '동(VND) — 0이 많으니 계산기 앱 준비', plug: 'A·C타입 220V — 한국 플러그 대부분 사용 가능', adapter: false,
       visa: '무비자 45일 · 여권 잔여 6개월 이상',
+      ban: ['육류·과일은 신고 대상', '전자담배는 판매·사용이 금지돼 있어요'],
+      pay: { cash: [2, '시장·노점·작은 식당·마사지는 현금'], card: [1, '호텔·대형 마트·쇼핑몰은 돼요'], apple: [1, '대형점 일부'], samsung: [1, 'NFC 해외결제 되는 카드만 일부'], tip: '그랩 앱에 카드를 연결하면 택시·배달은 카드로 돼요. 큰 지폐는 거스름돈이 없을 수 있어요.' },
       entry: [] },
     th: { name: '태국', region: '동남아', cur: '바트(THB)', plug: 'A·B·C·O타입 220V — 한국 플러그 대부분 사용 가능', adapter: false,
       visa: '무비자 (체류 기간이 자주 바뀌니 출발 전 확인)',
+      ban: ['전자담배·액상 — 반입·사용이 불법이에요 (벌금·구금)', '육류·과일 (신고 없이)'],
+      pay: { cash: [2, '야시장·툭툭·노점은 현금'], card: [2, '쇼핑몰·호텔·체인점은 잘 돼요'], apple: [1, '쇼핑몰·편의점 일부'], samsung: [1, 'NFC 해외결제 되는 카드만 일부'], tip: '그랩 앱 카드 결제가 편해요. 카드 결제 시 3% 수수료를 붙이는 가게도 있어요.' },
       entry: [{ off: -3, t: '태국 전자입국신고(TDAC) 제출 — 도착 3일 이내', link: 'https://tdac.immigration.go.th/', red: true, why: '도착 3일 전부터 제출할 수 있어요. 아이도 1명씩 따로 내야 해요.' }] },
     ph: { name: '필리핀', region: '동남아', cur: '페소(PHP)', plug: 'A·B타입 220V — 어댑터 필요', adapter: true,
       visa: '무비자 30일 · 여권 잔여 6개월 이상',
+      ban: ['육류·과일 (신고 없이)', '모조 총기·장난감 총도 문제될 수 있어요'],
+      pay: { cash: [2, '시장·지프니·작은 식당·섬 투어는 현금'], card: [1, '쇼핑몰·호텔은 돼요'], apple: [1, '대형점 일부'], samsung: [1, 'NFC 해외결제 되는 카드만 일부'], tip: '섬·리조트 지역은 ATM이 적어요. 현금을 넉넉히, 그랩은 앱으로 카드 결제.' },
       entry: [{ off: -3, t: '필리핀 eTravel 등록 — 출발 72시간 이내', link: 'https://etravel.gov.ph/', red: true, why: '등록 QR이 없으면 체크인 카운터에서 막혀요.' }] },
     my: { name: '말레이시아', region: '동남아', cur: '링깃(MYR)', plug: 'G타입 240V — 어댑터 필요', adapter: true,
       visa: '무비자 90일',
+      ban: ['육류·과일 (신고 없이)', '전자담배 액상은 주마다 규정이 달라요'],
+      pay: { cash: [1, '야시장·노점 일부'], card: [2, '컨택리스 카드가 대부분 돼요'], apple: [2, '컨택리스 단말에서 잘 돼요'], samsung: [1, 'NFC 해외결제 되는 카드만 일부'], tip: '그랩·쇼핑몰·편의점 모두 카드로 돼요. 터치앤고 카드로 대중교통을 타요.' },
       entry: [{ off: -3, t: '말레이시아 디지털 입국카드(MDAC) 제출 — 도착 3일 이내', link: 'https://imigresen-online.imi.gov.my/mdac/main', red: true }] },
     sg: { name: '싱가포르', region: '동남아', cur: '싱가포르달러(SGD)', plug: 'G타입 230V — 어댑터 필요', adapter: true,
       visa: '무비자 90일',
+      ban: ['껌 (판매·반입 금지)', '전자담배 — 소지만 해도 벌금', '담배는 1개비부터 세금 신고'],
+      pay: { cash: [1, '호커센터 일부 가게'], card: [2, '거의 어디서나 컨택리스 카드'], apple: [2, '아주 잘 돼요. 지하철·버스도 컨택리스 카드·폰으로 바로 타요'], samsung: [1, 'NFC 해외결제 되는 카드만 일부'], tip: '비자·마스터 컨택리스 카드 하나면 교통까지 해결돼요. 현금은 조금만.' },
       entry: [{ off: -3, t: 'SG Arrival Card 제출 — 도착 3일 이내', link: 'https://eservices.ica.gov.sg/sgarrivalcard/', red: true, why: '무료예요. 비슷하게 생긴 유료 대행 사이트를 조심하세요.' }] }
   };
 
@@ -53,29 +71,29 @@ window.TRIP_DATA = (function () {
       days: [
         { t: '도착 · 도톤보리', s: [
           { n: '간사이공항 → 난바', q: 'Namba Station', t: '난카이 라피트 약 40분 (짐이 많으면 리무진버스)' },
-          { n: '도톤보리 글리코 사인', q: 'Dotonbori Glico Sign', t: '숙소에서 도보', k: 1 },
-          { n: '신사이바시 상점가', q: 'Shinsaibashi-suji', t: '도보 5분', k: 1 }],
+          { n: '도톤보리 글리코 사인', x: ['난바역 (미도스지선)', '14번 출구 → 도보 3분', 'Namba Station Osaka Metro'], q: 'Dotonbori Glico Sign', t: '숙소에서 도보', k: 1 },
+          { n: '신사이바시 상점가', x: ['신사이바시역 (미도스지선)', '6번 출구 → 바로 상점가', 'Shinsaibashi Station'], q: 'Shinsaibashi-suji', t: '도보 5분', k: 1 }],
           f: [['타코야키', 'Dotonbori takoyaki', 'k'], ['오코노미야키', 'Dotonbori okonomiyaki', 'kv'], ['이치란 라멘 도톤보리', 'Ichiran Dotonbori', '']] },
         { t: '유니버설 스튜디오 재팬', p: 3, s: [
-          { n: '유니버설 스튜디오 재팬', q: 'Universal Studios Japan', t: 'JR 유니버설시티역 (난바에서 약 25분)', k: 1,
+          { n: '유니버설 스튜디오 재팬', x: ['JR 유니버설시티역', '개찰구 나와 직진 → 도보 5분', 'Universal City Station'], q: 'Universal Studios Japan', t: 'JR 유니버설시티역 (난바에서 약 25분)', k: 1,
             r: [30, 'USJ 입장권 + 닌텐도 월드 입장 확약권(익스프레스 패스)'] }],
           f: [['파크 안 키노피오 카페', 'Kinopio Cafe USJ', 'k']] },
         { t: '교토', p: 2, s: [
-          { n: '후시미 이나리 신사', q: 'Fushimi Inari Taisha', t: '게이한 전철 약 50분', s: 1, alt: '정상까지 2시간 — 아이와는 입구~첫 갈림길(30분)까지만' },
+          { n: '후시미 이나리 신사', x: ['JR 이나리역 (나라선)', '역 앞이 바로 입구 (게이한이면 후시미이나리역 도보 5분)', 'Inari Station Kyoto'], q: 'Fushimi Inari Taisha', t: '게이한 전철 약 50분', s: 1, alt: '정상까지 2시간 — 아이와는 입구~첫 갈림길(30분)까지만' },
           { n: '기요미즈데라', q: 'Kiyomizu-dera', t: '택시 15분', s: 1, alt: '언덕길이 길어요 — 택시로 고조자카 위쪽까지 올라가기' },
-          { n: '기온 · 하나미코지', q: 'Hanamikoji Street', t: '도보 15분' }],
+          { n: '기온 · 하나미코지', x: ['기온시조역 (게이한)', '6·7번 출구 → 도보 5분', 'Gion-Shijo Station'], q: 'Hanamikoji Street', t: '도보 15분' }],
           f: [['교토 우동·소바', 'Gion udon', 'kv'], ['말차 디저트', 'Gion matcha parfait', 'kv']] },
         { t: '나라 사슴공원', p: 2, s: [
-          { n: '나라공원 (사슴 센베 주기)', q: 'Nara Park', t: '긴테쓰 난바역 → 나라역 약 40분', k: 1 },
+          { n: '나라공원 (사슴 센베 주기)', x: ['긴테쓰 나라역', '2번 출구 → 도보 5분', 'Kintetsu Nara Station'], q: 'Nara Park', t: '긴테쓰 난바역 → 나라역 약 40분', k: 1 },
           { n: '도다이지 대불', q: 'Todaiji', t: '도보 10분', k: 1 }],
           f: [['카키노하즈시(감잎 초밥)', 'Nara kakinoha sushi', ''], ['나라 가마메시', 'Nara kamameshi', 'k']] },
         { t: '수족관 · 오사카성', p: 1, s: [
-          { n: '가이유칸 수족관', q: 'Osaka Aquarium Kaiyukan', t: '지하철 주오선 오사카코역', k: 1 },
+          { n: '가이유칸 수족관', x: ['오사카코역 (주오선)', '1번 출구 → 도보 5분', 'Osakako Station'], q: 'Osaka Aquarium Kaiyukan', t: '지하철 주오선 오사카코역', k: 1 },
           { n: '덴포잔 대관람차', q: 'Tempozan Ferris Wheel', t: '도보 3분', k: 1 },
-          { n: '오사카성 공원', q: 'Osaka Castle', t: '지하철 약 30분', k: 1 }],
+          { n: '오사카성 공원', x: ['다니마치욘초메역 (주오선·다니마치선)', '9번 출구 → 도보 10분 (JR이면 오사카조코엔역)', 'Tanimachi 4-chome Station'], q: 'Osaka Castle', t: '지하철 약 30분', k: 1 }],
           f: [['쿠시카츠 (신세카이)', 'Shinsekai kushikatsu Daruma', 'k']] },
         { t: '구로몬 시장 · 귀국', s: [
-          { n: '구로몬 시장', q: 'Kuromon Market', t: '숙소에서 도보', k: 1 },
+          { n: '구로몬 시장', x: ['닛폰바시역 (사카이스지선·센니치마에선)', '10번 출구 → 바로', 'Nippombashi Station'], q: 'Kuromon Market', t: '숙소에서 도보', k: 1 },
           { n: '간사이공항', q: 'Kansai International Airport', t: '난카이 라피트 약 40분 — 출발 3시간 전 도착' }],
           f: [['구로몬 시장 해산물 꼬치', 'Kuromon Market food', 'k']] }
       ] },
@@ -86,26 +104,26 @@ window.TRIP_DATA = (function () {
       days: [
         { t: '도착 · 아사쿠사', s: [
           { n: '공항 → 도쿄역', q: 'Tokyo Station', t: '리무진버스 약 60~80분 (유모차·짐 많을 때 편함)' },
-          { n: '센소지 · 나카미세 거리', q: 'Senso-ji', t: '지하철 약 20분', k: 1 },
-          { n: '도쿄 스카이트리', q: 'Tokyo Skytree', t: '도보 20분 또는 지하철 1정거장', k: 1 }],
+          { n: '센소지 · 나카미세 거리', x: ['아사쿠사역 (긴자선)', '1번 출구 → 가미나리몬 바로 앞', 'Asakusa Station Ginza Line'], q: 'Senso-ji', t: '지하철 약 20분', k: 1 },
+          { n: '도쿄 스카이트리', x: ['도쿄스카이트리역 (도부선) · 오시아게역', '정면 출구 → 건물과 바로 연결', 'Tokyo Skytree Station'], q: 'Tokyo Skytree', t: '도보 20분 또는 지하철 1정거장', k: 1 }],
           f: [['텐동', 'Asakusa tendon', 'k'], ['몬자야키 (쓰키시마)', 'Tsukishima monjayaki', 'k']] },
         { t: '도쿄 디즈니랜드', p: 3, s: [
-          { n: '도쿄 디즈니랜드', q: 'Tokyo Disneyland', t: 'JR 게이요선 마이하마역', k: 1,
+          { n: '도쿄 디즈니랜드', x: ['JR 마이하마역 (게이요선)', '남쪽 출구 → 도보 5분', 'Maihama Station'], q: 'Tokyo Disneyland', t: 'JR 게이요선 마이하마역', k: 1,
             r: [30, '디즈니 날짜 지정 티켓 + 프리미어 액세스'] }],
           f: [['파크 안 레스토랑 (앱으로 모바일 오더)', 'Tokyo Disneyland restaurant', 'k']] },
         { t: '도쿄 디즈니씨', p: 2, s: [
-          { n: '도쿄 디즈니씨', q: 'Tokyo DisneySea', t: '디즈니 리조트 라인', k: 1, r: [30, '디즈니씨 날짜 지정 티켓'] }],
+          { n: '도쿄 디즈니씨', x: ['도쿄디즈니씨역 (디즈니 리조트 라인)', '마이하마역 옆 리조트게이트웨이역에서 2정거장 → 바로 입구', 'Tokyo DisneySea Station'], q: 'Tokyo DisneySea', t: '디즈니 리조트 라인', k: 1, r: [30, '디즈니씨 날짜 지정 티켓'] }],
           f: [] },
         { t: '오다이바', p: 2, s: [
-          { n: '팀랩 플래닛', q: 'teamLab Planets Tokyo', t: '유리카모메 신토요스역', k: 1, r: [14, '팀랩 플래닛 시간 지정 티켓'] },
-          { n: '실물 크기 건담 (다이버시티)', q: 'DiverCity Tokyo Plaza Gundam', t: '유리카모메 약 10분', k: 1 },
+          { n: '팀랩 플래닛', x: ['신토요스역 (유리카모메)', '개찰구 나와 도보 1분', 'Shin-toyosu Station'], q: 'teamLab Planets Tokyo', t: '유리카모메 신토요스역', k: 1, r: [14, '팀랩 플래닛 시간 지정 티켓'] },
+          { n: '실물 크기 건담 (다이버시티)', x: ['다이바역 (유리카모메)', '남쪽 출구 → 도보 5분', 'Daiba Station Tokyo'], q: 'DiverCity Tokyo Plaza Gundam', t: '유리카모메 약 10분', k: 1 },
           { n: '오다이바 해변공원', q: 'Odaiba Marine Park', t: '도보 10분', k: 1 }],
           f: [['회전초밥', 'Odaiba conveyor belt sushi', 'k']] },
         { t: '시부야 · 하라주쿠', p: 1, s: [
-          { n: '메이지 신궁', q: 'Meiji Jingu', t: 'JR 하라주쿠역' },
-          { n: '다케시타 거리', q: 'Takeshita Street', t: '도보 5분', k: 1 },
-          { n: '포켓몬센터 시부야', q: 'Pokemon Center Shibuya', t: 'JR 1정거장', k: 1 },
-          { n: '시부야 스크램블 교차로', q: 'Shibuya Scramble Crossing', t: '도보 5분' }],
+          { n: '메이지 신궁', x: ['JR 하라주쿠역', '오모테산도 출구 → 신궁 입구 도보 1분', 'Harajuku Station'], q: 'Meiji Jingu', t: 'JR 하라주쿠역' },
+          { n: '다케시타 거리', x: ['JR 하라주쿠역', '다케시타 출구 → 바로 앞', 'Harajuku Station Takeshita exit'], q: 'Takeshita Street', t: '도보 5분', k: 1 },
+          { n: '포켓몬센터 시부야', x: ['시부야역', '하치코 출구 → 시부야 파르코 6층까지 도보 7분', 'Shibuya Station'], q: 'Pokemon Center Shibuya', t: 'JR 1정거장', k: 1 },
+          { n: '시부야 스크램블 교차로', x: ['시부야역', '하치코 출구 → 바로 앞', 'Shibuya Station Hachiko exit'], q: 'Shibuya Scramble Crossing', t: '도보 5분' }],
           f: [['함바그', 'Shibuya hamburg steak', 'k']] },
         { t: '귀국', s: [{ n: '공항', q: 'Narita International Airport', t: '리무진버스 — 출발 3시간 전 도착' }], f: [] }
       ] },
@@ -115,22 +133,22 @@ window.TRIP_DATA = (function () {
       tip: '공항에서 하카타역까지 지하철 5분. 아이와 가기 가장 가까운 해외예요.',
       days: [
         { t: '도착 · 하카타', s: [
-          { n: '후쿠오카공항 → 하카타역', q: 'Hakata Station', t: '지하철 5분' },
-          { n: '캐널시티 하카타 (분수쇼)', q: 'Canal City Hakata', t: '도보 10분', k: 1 },
-          { n: '나카스 포장마차 거리', q: 'Nakasu Yatai', t: '도보 10분' }],
+          { n: '후쿠오카공항 → 하카타역', x: ['하카타역 (지하철 공항선)', '하카타 출구 방향 → JR역과 연결', 'Hakata Station'], q: 'Hakata Station', t: '지하철 5분' },
+          { n: '캐널시티 하카타 (분수쇼)', x: ['구시다진자마에역 (나나쿠마선)', '4번 출구 → 도보 3분', 'Kushida Jinja-mae Station'], q: 'Canal City Hakata', t: '도보 10분', k: 1 },
+          { n: '나카스 포장마차 거리', x: ['나카스카와바타역 (공항선)', '1번 출구 → 강변까지 도보 5분', 'Nakasu-Kawabata Station'], q: 'Nakasu Yatai', t: '도보 10분' }],
           f: [['이치란 라멘 본점', 'Ichiran Honten Fukuoka', ''], ['모츠나베', 'Hakata motsunabe', ''], ['멘타이코 오니기리', 'Hakata mentaiko', 'k']] },
         { t: '유후인', p: 3, s: [
-          { n: '유후인노모리 관광열차', q: 'Yufuin Station', t: '하카타역에서 약 2시간 10분', k: 1, r: [30, '유후인노모리 지정석 (1개월 전 오전 10시 발매)'] },
+          { n: '유후인노모리 관광열차', x: ['JR 유후인역', '정면 출구 → 유노츠보 거리 도보 5분', 'Yufuin Station'], q: 'Yufuin Station', t: '하카타역에서 약 2시간 10분', k: 1, r: [30, '유후인노모리 지정석 (1개월 전 오전 10시 발매)'] },
           { n: '유노츠보 거리', q: 'Yunotsubo Street Yufuin', t: '도보', k: 1 },
           { n: '긴린코 호수', q: 'Lake Kinrin', t: '도보 15분' },
           { n: '가족탕 (대절 온천)', q: 'Yufuin family bath', t: '숙소 또는 도보', k: 1, r: [14, '가족탕(대절 온천) 시간 예약'] }],
           f: [['유후인 롤케이크', 'Yufuin roll cake B-speak', 'kv'], ['금상 고로케', 'Yufuin croquette', 'k']] },
         { t: '수족관 · 후쿠오카 타워', p: 1, s: [
-          { n: '마린월드 우미노나카미치', q: 'Marine World Uminonakamichi', t: 'JR 약 30분', k: 1 },
+          { n: '마린월드 우미노나카미치', x: ['JR 우미노나카미치역', '역 나와 도보 5분', 'Uminonakamichi Station'], q: 'Marine World Uminonakamichi', t: 'JR 약 30분', k: 1 },
           { n: '후쿠오카 타워', q: 'Fukuoka Tower', t: '버스 약 40분', k: 1 }],
           f: [['스시 (나가하마 시장 근처)', 'Fukuoka sushi', 'k']] },
         { t: '다자이후 · 귀국', s: [
-          { n: '다자이후 텐만구', q: 'Dazaifu Tenmangu', t: '하카타 버스터미널 직행버스 약 40분', k: 1 },
+          { n: '다자이후 텐만구', x: ['니시테츠 다자이후역 (전철로 갈 때)', '역 나와 참배길 따라 도보 5분', 'Dazaifu Station'], q: 'Dazaifu Tenmangu', t: '하카타 버스터미널 직행버스 약 40분', k: 1 },
           { n: '후쿠오카공항', q: 'Fukuoka Airport', t: '버스·지하철 약 30분 — 출발 2시간 전 도착' }],
           f: [['우메가에모치', 'Dazaifu umegaemochi', 'kv']] }
       ] },
@@ -165,16 +183,16 @@ window.TRIP_DATA = (function () {
       days: [
         { t: '도착 · 오도리 공원', s: [
           { n: '신치토세공항 → 삿포로역', q: 'Sapporo Station', t: 'JR 쾌속 에어포트 약 40분' },
-          { n: '오도리 공원 · TV타워', q: 'Odori Park', t: '지하철 1정거장', k: 1 }],
+          { n: '오도리 공원 · TV타워', x: ['오도리역 (난보쿠선·도자이선)', 'TV타워 방향 27번 출구 → 바로 앞', 'Odori Station Sapporo'], q: 'Odori Park', t: '지하철 1정거장', k: 1 }],
           f: [['수프카레', 'Sapporo soup curry', 'h'], ['징기스칸 (양고기 구이)', 'Sapporo jingisukan', '']] },
         { t: '오타루', p: 3, s: [
-          { n: '오타루 운하', q: 'Otaru Canal', t: 'JR 약 35분' },
+          { n: '오타루 운하', x: ['JR 오타루역', '중앙 출구 → 직진 도보 10분', 'Otaru Station'], q: 'Otaru Canal', t: 'JR 약 35분' },
           { n: '오르골당 본관', q: 'Otaru Music Box Museum', t: '도보 15분', k: 1 },
           { n: '르타오 본점', q: 'LeTAO Otaru', t: '도보 1분', k: 1 }],
           f: [['오타루 초밥 거리', 'Otaru sushi street', ''], ['르타오 치즈케이크', 'LeTAO Otaru', 'kv']] },
         { t: '삿포로 아이들 하루', p: 2, s: [
-          { n: '시로이 코이비토 파크', q: 'Shiroi Koibito Park', t: '지하철 도자이선 약 20분', k: 1 },
-          { n: '모이와산 로프웨이 야경', q: 'Mt. Moiwa Ropeway', t: '노면전차 + 셔틀', k: 1 }],
+          { n: '시로이 코이비토 파크', x: ['미야노사와역 (도자이선)', '5번 출구 → 도보 7분', 'Miyanosawa Station'], q: 'Shiroi Koibito Park', t: '지하철 도자이선 약 20분', k: 1 },
+          { n: '모이와산 로프웨이 야경', x: ['로프웨이이리구치 정류장 (노면전차)', '내려서 무료 셔틀버스 → 로프웨이 승강장', 'Ropeway Iriguchi Sapporo'], q: 'Mt. Moiwa Ropeway', t: '노면전차 + 셔틀', k: 1 }],
           f: [['미소라멘', 'Sapporo miso ramen', 'k']] },
         { t: '귀국', s: [{ n: '신치토세공항 (공항 안 도라에몽 와쿠와쿠 파크)', q: 'Doraemon Wakuwaku Sky Park', t: 'JR 약 40분 — 출발 3시간 전 도착', k: 1 }], f: [] }
       ] },
@@ -186,22 +204,22 @@ window.TRIP_DATA = (function () {
       days: [
         { t: '도착 · 와이탄 야경', s: [
           { n: '푸둥공항 → 시내', q: 'Longyang Road Station', t: '자기부상열차 8분 + 지하철 (택시는 약 1시간)' },
-          { n: '와이탄 야경', q: 'The Bund Shanghai', t: '지하철 2호선 난징동루역', k: 1 },
+          { n: '와이탄 야경', x: ['난징동루역 (2·10호선)', '7번 출구 → 와이탄까지 도보 10분', 'East Nanjing Road Station'], q: 'The Bund Shanghai', t: '지하철 2호선 난징동루역', k: 1 },
           { n: '난징동루 보행가', q: 'Nanjing Road Pedestrian Street', t: '도보', k: 1 }],
           f: [['샤오룽바오', 'Shanghai xiaolongbao', 'k'], ['셩지엔바오 (군만두)', 'Yang\'s Dumpling Shanghai', 'k']] },
         { t: '상하이 디즈니랜드', p: 3, s: [
-          { n: '상하이 디즈니랜드', q: 'Shanghai Disneyland', t: '지하철 11호선 디즈니역', k: 1, r: [14, '상하이 디즈니 날짜 지정 티켓 (공식 앱)'] }],
+          { n: '상하이 디즈니랜드', x: ['디즈니역 (11호선)', '1번 출구 → 도보 10분', 'Disney Resort Station Shanghai'], q: 'Shanghai Disneyland', t: '지하철 11호선 디즈니역', k: 1, r: [14, '상하이 디즈니 날짜 지정 티켓 (공식 앱)'] }],
           f: [] },
         { t: '예원 · 동방명주', p: 2, s: [
-          { n: '예원 · 성황묘', q: 'Yu Garden', t: '지하철 10호선 예원역', k: 1 },
-          { n: '동방명주 타워', q: 'Oriental Pearl Tower', t: '지하철 약 20분', k: 1 },
+          { n: '예원 · 성황묘', x: ['예원역 (10호선)', '1번 출구 → 도보 5분', 'Yuyuan Garden Station'], q: 'Yu Garden', t: '지하철 10호선 예원역', k: 1 },
+          { n: '동방명주 타워', x: ['루자쭈이역 (2호선)', '1번 출구 → 도보 5분', 'Lujiazui Station'], q: 'Oriental Pearl Tower', t: '지하철 약 20분', k: 1 },
           { n: '상하이 해양수족관', q: 'Shanghai Ocean Aquarium', t: '도보 5분', k: 1 }],
           f: [['난샹 만두 (예원)', 'Nanxiang Mantou Dian Yu Garden', 'k']] },
         { t: '주자자오 수향마을', p: 1, s: [
           { n: '주자자오 수향마을 (나룻배)', q: 'Zhujiajiao Water Town', t: '지하철 17호선 약 1시간', k: 1 }],
           f: [['수향마을 쫑즈', 'Zhujiajiao zongzi', 'k']] },
         { t: '신톈디 · 귀국', s: [
-          { n: '신톈디', q: 'Xintiandi Shanghai', t: '지하철' },
+          { n: '신톈디', x: ['신톈디역 (10·13호선)', '6번 출구 → 바로', 'Xintiandi Station'], q: 'Xintiandi Shanghai', t: '지하철' },
           { n: '푸둥공항', q: 'Shanghai Pudong International Airport', t: '자기부상열차 — 출발 3시간 전 도착' }],
           f: [] }
       ] },
@@ -212,10 +230,10 @@ window.TRIP_DATA = (function () {
       days: [
         { t: '도착 · 왕푸징', s: [
           { n: '서우두공항 → 시내', q: 'Wangfujing', t: '공항철도 + 지하철 약 1시간' },
-          { n: '왕푸징 거리', q: 'Wangfujing Street', t: '도보', k: 1 }],
+          { n: '왕푸징 거리', x: ['왕푸징역 (1호선)', 'C1 출구 → 보행가 바로', 'Wangfujing Station'], q: 'Wangfujing Street', t: '도보', k: 1 }],
           f: [['베이징 카오야 (오리구이)', 'Quanjude Wangfujing', 'k'], ['짜장면 (자장몐)', 'Beijing zhajiangmian', 'k']] },
         { t: '자금성 · 징산공원', p: 3, s: [
-          { n: '천안문 광장', q: 'Tiananmen Square', t: '지하철 1호선', r: [7, '천안문 광장 실명 예약'] },
+          { n: '천안문 광장', x: ['톈안먼둥역 (1호선)', 'B 출구 → 광장 (여권 보안검사)', 'Tiananmen East Station'], q: 'Tiananmen Square', t: '지하철 1호선', r: [7, '천안문 광장 실명 예약'] },
           { n: '자금성 (고궁박물원)', q: 'Forbidden City', t: '도보', s: 1, alt: '매우 넓어요 — 중축선만 보고 나오는 2시간 코스 + 유모차', r: [7, '자금성 입장권 실명 예약 (7일 전 오픈, 가족 여권번호)'] },
           { n: '징산공원 전망', q: 'Jingshan Park', t: '도보 5분', s: 1, alt: '계단 약 10분 — 힘들면 공원 아래만' }],
           f: [['자금성 근처 만두집', 'Beijing jiaozi', 'k']] },
@@ -223,10 +241,10 @@ window.TRIP_DATA = (function () {
           { n: '무톈위 장성 (케이블카 + 터보건 썰매)', q: 'Mutianyu Great Wall', t: '전용차·투어 약 1시간 30분', k: 1, r: [7, '무톈위 장성 입장권·케이블카'] }],
           f: [['무톈위 마을 송어구이', 'Mutianyu trout', 'k']] },
         { t: '베이징 유니버설', p: 2, s: [
-          { n: '유니버설 베이징 리조트', q: 'Universal Beijing Resort', t: '지하철 7호선 종점', k: 1, r: [14, '유니버설 베이징 티켓'] }],
+          { n: '유니버설 베이징 리조트', x: ['환구도약원역 (7호선·바퉁선)', 'C 출구 → 도보 5분', 'Universal Resort Station Beijing'], q: 'Universal Beijing Resort', t: '지하철 7호선 종점', k: 1, r: [14, '유니버설 베이징 티켓'] }],
           f: [] },
         { t: '천단공원 · 귀국', s: [
-          { n: '천단공원', q: 'Temple of Heaven', t: '지하철 5호선', k: 1 },
+          { n: '천단공원', x: ['톈탄둥먼역 (5호선)', 'A2 출구 → 동문 바로', 'Tiantandongmen Station'], q: 'Temple of Heaven', t: '지하철 5호선', k: 1 },
           { n: '서우두공항', q: 'Beijing Capital International Airport', t: '공항철도 — 출발 3시간 전 도착' }],
           f: [] }
       ] },
@@ -237,22 +255,22 @@ window.TRIP_DATA = (function () {
       days: [
         { t: '도착 · 심포니 오브 라이트', s: [
           { n: '홍콩공항 → 침사추이', q: 'Tsim Sha Tsui', t: 'A21 버스 약 50분 또는 AEL + 택시' },
-          { n: '스타의 거리 · 심포니 오브 라이트 (20시)', q: 'Avenue of Stars Hong Kong', t: '도보', k: 1 },
-          { n: '스타페리', q: 'Star Ferry Tsim Sha Tsui', t: '도보 5분', k: 1 }],
+          { n: '스타의 거리 · 심포니 오브 라이트 (20시)', x: ['이스트침사추이역', 'J 출구 → 도보 5분', 'East Tsim Sha Tsui Station'], q: 'Avenue of Stars Hong Kong', t: '도보', k: 1 },
+          { n: '스타페리', x: ['침사추이역', 'E 출구 → 페리 선착장 도보 7분', 'Tsim Sha Tsui Star Ferry Pier'], q: 'Star Ferry Tsim Sha Tsui', t: '도보 5분', k: 1 }],
           f: [['팀호완 딤섬', 'Tim Ho Wan', 'k'], ['완탕면', 'Mak\'s Noodle', 'k']] },
         { t: '홍콩 디즈니랜드', p: 3, s: [
-          { n: '홍콩 디즈니랜드', q: 'Hong Kong Disneyland', t: 'MTR 디즈니랜드 리조트선', k: 1, r: [14, '홍콩 디즈니 날짜 지정 티켓'] }],
+          { n: '홍콩 디즈니랜드', x: ['디즈니랜드 리조트역', '써니베이역에서 갈아타고 종점 → 입구 도보 5분', 'Disneyland Resort Station'], q: 'Hong Kong Disneyland', t: 'MTR 디즈니랜드 리조트선', k: 1, r: [14, '홍콩 디즈니 날짜 지정 티켓'] }],
           f: [] },
         { t: '마카오 당일치기', p: 2, s: [
-          { n: '홍콩 → 마카오 페리', q: 'Hong Kong Macau Ferry Terminal', t: '터보젯 약 1시간 (여권 필요)' },
+          { n: '홍콩 → 마카오 페리', x: ['성완역 (아일랜드선)', 'D 출구 → 마카오 페리터미널 (슌탁센터)', 'Hong Kong Macau Ferry Terminal'], q: 'Hong Kong Macau Ferry Terminal', t: '터보젯 약 1시간 (여권 필요)' },
           { n: '세나도 광장', q: 'Senado Square', t: '택시·버스 15분', k: 1 },
           { n: '성 바울 성당 유적', q: 'Ruins of St. Paul\'s', t: '도보 10분', s: 1, alt: '계단 앞 광장에서 사진만' }],
           f: [['로드 스토우즈 에그타르트', 'Lord Stow\'s Bakery', 'kv'], ['포르투갈식 치킨', 'Macau Portuguese restaurant', 'k']] },
         { t: '오션파크', p: 1, s: [
-          { n: '오션파크 (판다·수족관)', q: 'Ocean Park Hong Kong', t: 'MTR 오션파크역', k: 1, r: [7, '오션파크 티켓'] }],
+          { n: '오션파크 (판다·수족관)', x: ['오션파크역 (사우스아일랜드선)', 'B 출구 → 정문 바로', 'Ocean Park Station'], q: 'Ocean Park Hong Kong', t: 'MTR 오션파크역', k: 1, r: [7, '오션파크 티켓'] }],
           f: [] },
         { t: '빅토리아 피크 · 귀국', s: [
-          { n: '피크트램 · 빅토리아 피크', q: 'Peak Tram', t: 'MTR 센트럴역 + 도보', k: 1 },
+          { n: '피크트램 · 빅토리아 피크', x: ['센트럴역', 'J2 출구 → 가든로드 피크트램역 도보 10분', 'Peak Tram Garden Road'], q: 'Peak Tram', t: 'MTR 센트럴역 + 도보', k: 1 },
           { n: '홍콩공항', q: 'Hong Kong International Airport', t: 'AEL 약 25분 — 출발 3시간 전 도착' }],
           f: [] }
       ] },
@@ -263,8 +281,8 @@ window.TRIP_DATA = (function () {
       days: [
         { t: '도착 · 야시장', s: [
           { n: '타오위안공항 → 타이베이역', q: 'Taipei Main Station', t: '공항 MRT 약 35분' },
-          { n: '시먼딩', q: 'Ximending', t: 'MRT 1정거장', k: 1 },
-          { n: '라오허제 야시장', q: 'Raohe Street Night Market', t: 'MRT 약 25분', k: 1 }],
+          { n: '시먼딩', x: ['시먼역 (반난선·쑹산신뎬선)', '6번 출구 → 보행가 바로', 'Ximen Station'], q: 'Ximending', t: 'MRT 1정거장', k: 1 },
+          { n: '라오허제 야시장', x: ['쑹산역 (쑹산신뎬선)', '5번 출구 → 야시장 입구 바로', 'Songshan Station Taipei'], q: 'Raohe Street Night Market', t: 'MRT 약 25분', k: 1 }],
           f: [['후자오빙 (라오허제 후추빵)', 'Fuzhou Shizu Pepper Buns Raohe', 'k'], ['지파이 (닭튀김)', 'Ximending fried chicken cutlet', 'k']] },
         { t: '예스진지', p: 3, s: [
           { n: '예류 지질공원', q: 'Yehliu Geopark', t: '투어버스 약 1시간', k: 1, r: [14, '예스진지 버스투어 (가족석)'] },
@@ -272,13 +290,13 @@ window.TRIP_DATA = (function () {
           { n: '지우펀 옛거리', q: 'Jiufen Old Street', t: '투어버스', s: 1, alt: '계단 골목이 좁고 붐벼요 — 아기띠로' }],
           f: [['지우펀 땅콩 아이스크림 롤', 'Jiufen peanut ice cream roll', 'kv'], ['토란 경단 (위위안)', 'Jiufen taro ball', 'kv']] },
         { t: '타이베이 시내', p: 2, s: [
-          { n: '중정기념당 근위병 교대식 (매시 정각)', q: 'Chiang Kai-shek Memorial Hall', t: 'MRT', k: 1 },
-          { n: '융캉제', q: 'Yongkang Street', t: '도보 10분', k: 1 },
-          { n: '타이베이 101 전망대', q: 'Taipei 101', t: 'MRT 약 15분', k: 1 }],
+          { n: '중정기념당 근위병 교대식 (매시 정각)', x: ['중정기념당역 (단수이신이선)', '5번 출구 → 도보 3분', 'Chiang Kai-Shek Memorial Hall Station'], q: 'Chiang Kai-shek Memorial Hall', t: 'MRT', k: 1 },
+          { n: '융캉제', x: ['둥먼역 (단수이신이선·중허신루선)', '5번 출구 → 바로', 'Dongmen Station Taipei'], q: 'Yongkang Street', t: '도보 10분', k: 1 },
+          { n: '타이베이 101 전망대', x: ['타이베이101/세계무역센터역 (단수이신이선)', '4번 출구 → 101몰과 바로 연결', 'Taipei 101 World Trade Center Station'], q: 'Taipei 101', t: 'MRT 약 15분', k: 1 }],
           f: [['딘타이펑 본점', 'Din Tai Fung Xinyi', 'k'], ['망고빙수', 'Smoothie House Yongkang', 'kv'], ['우육면', 'Yongkang beef noodle', '']] },
         { t: '동물원 · 마오쿵 곤돌라', p: 1, s: [
-          { n: '타이베이 시립동물원 (판다관)', q: 'Taipei Zoo', t: 'MRT 원후선 종점', k: 1 },
-          { n: '마오쿵 곤돌라', q: 'Maokong Gondola', t: '동물원역 바로 옆', k: 1 }],
+          { n: '타이베이 시립동물원 (판다관)', x: ['동물원역 (원후선 종점)', '1번 출구 → 정문 도보 3분', 'Taipei Zoo Station'], q: 'Taipei Zoo', t: 'MRT 원후선 종점', k: 1 },
+          { n: '마오쿵 곤돌라', x: ['동물원역', '2번 출구 → 곤돌라 동물원역 도보 5분', 'Maokong Gondola Taipei Zoo Station'], q: 'Maokong Gondola', t: '동물원역 바로 옆', k: 1 }],
           f: [['마오쿵 찻집', 'Maokong tea house', 'kv']] },
         { t: '귀국', s: [{ n: '타오위안공항', q: 'Taoyuan International Airport', t: '공항 MRT (타이베이역 얼리 체크인 가능) — 출발 2시간 30분 전' }], f: [] }
       ] },
@@ -338,15 +356,15 @@ window.TRIP_DATA = (function () {
       days: [
         { t: '도착 · 아이콘시암', s: [
           { n: '수완나품공항 → 시내', q: 'Phaya Thai Station', t: '공항철도 약 30분' },
-          { n: '아이콘시암 (실내 수상시장)', q: 'ICONSIAM', t: 'BTS + 셔틀보트', k: 1 }],
+          { n: '아이콘시암 (실내 수상시장)', x: ['BTS 사판탁신역', '2번 출구 → 사톤 선착장 무료 셔틀보트', 'Saphan Taksin BTS Station'], q: 'ICONSIAM', t: 'BTS + 셔틀보트', k: 1 }],
           f: [['팁사마이 팟타이', 'Thipsamai Pad Thai', 'k'], ['망고 찹쌀밥', 'mango sticky rice Bangkok', 'kv']] },
         { t: '왕궁 · 왓포 · 왓아룬', p: 3, s: [
-          { n: '왕궁 · 에메랄드 사원', q: 'Grand Palace Bangkok', t: '수상버스 타창 선착장', c: 1, s: 1, alt: '한낮 땡볕 — 오전 8시 30분 개장 직후로' },
-          { n: '왓포 (와불)', q: 'Wat Pho', t: '도보 10분', c: 1, k: 1 },
+          { n: '왕궁 · 에메랄드 사원', x: ['MRT 사남차이역', '1번 출구 → 도보 10분 (수상버스면 타창 선착장)', 'Sanam Chai MRT Station'], q: 'Grand Palace Bangkok', t: '수상버스 타창 선착장', c: 1, s: 1, alt: '한낮 땡볕 — 오전 8시 30분 개장 직후로' },
+          { n: '왓포 (와불)', x: ['MRT 사남차이역', '1번 출구 → 도보 5분', 'Sanam Chai MRT Station'], q: 'Wat Pho', t: '도보 10분', c: 1, k: 1 },
           { n: '왓아룬 (새벽사원)', q: 'Wat Arun', t: '나룻배 5분', c: 1 }],
           f: [['쏨땀 (매운 정도 "마이 펫" 요청)', 'Bangkok som tam', 'hv'], ['카오만가이', 'Bangkok khao man gai', 'k']] },
         { t: '아이들 하루', p: 2, s: [
-          { n: '씨라이프 방콕 (시암파라곤)', q: 'SEA LIFE Bangkok Ocean World', t: 'BTS 시암역', k: 1 },
+          { n: '씨라이프 방콕 (시암파라곤)', x: ['BTS 시암역', '3·5번 출구 → 시암파라곤 지하 1층', 'Siam BTS Station'], q: 'SEA LIFE Bangkok Ocean World', t: 'BTS 시암역', k: 1 },
           { n: '키자니아 방콕', q: 'KidZania Bangkok', t: '같은 건물', k: 1 }],
           f: [['푸드코트 (시암파라곤)', 'Siam Paragon food hall', 'kv']] },
         { t: '수상시장 · 기찻길 시장', p: 2, s: [
@@ -423,14 +441,14 @@ window.TRIP_DATA = (function () {
         { t: '도착 · 쥬얼 · 마리나베이', s: [
           { n: '창이공항 쥬얼 실내 폭포', q: 'Jewel Changi Airport', t: '공항 안', k: 1 },
           { n: '공항 → 시내', q: 'City Hall MRT', t: 'MRT 약 40분 또는 택시 20분' },
-          { n: '스펙트라 분수쇼 (마리나베이샌즈)', q: 'Spectra Light and Water Show', t: 'MRT 베이프런트역', k: 1 }],
+          { n: '스펙트라 분수쇼 (마리나베이샌즈)', x: ['베이프런트역 (서클·다운타운선)', 'C·D·E 출구 → 마리나베이샌즈 쇼핑몰과 연결', 'Bayfront MRT Station'], q: 'Spectra Light and Water Show', t: 'MRT 베이프런트역', k: 1 }],
           f: [['야쿤 카야토스트', 'Ya Kun Kaya Toast', 'kv'], ['티안티안 치킨라이스', 'Tian Tian Hainanese Chicken Rice', 'k']] },
         { t: '센토사 유니버설', p: 3, s: [
-          { n: '유니버설 스튜디오 싱가포르', q: 'Universal Studios Singapore', t: '센토사 익스프레스', k: 1, r: [14, '유니버설 싱가포르 티켓'] },
+          { n: '유니버설 스튜디오 싱가포르', x: ['하버프런트역 (노스이스트·서클선)', 'E 출구 → 비보시티 3층 센토사 익스프레스 → 리조트월드역', 'HarbourFront MRT Station'], q: 'Universal Studios Singapore', t: '센토사 익스프레스', k: 1, r: [14, '유니버설 싱가포르 티켓'] },
           { n: 'S.E.A. 아쿠아리움', q: 'S.E.A. Aquarium', t: '도보 5분', k: 1 }],
           f: [] },
         { t: '가든스 바이 더 베이', p: 3, s: [
-          { n: '플라워돔 · 클라우드 포레스트', q: 'Gardens by the Bay', t: 'MRT 베이프런트역', k: 1, r: [7, '플라워돔·클라우드 포레스트 티켓'] },
+          { n: '플라워돔 · 클라우드 포레스트', x: ['베이프런트역', 'B 출구 → 가든스 바이 더 베이 도보 10분', 'Bayfront MRT Station Exit B'], q: 'Gardens by the Bay', t: 'MRT 베이프런트역', k: 1, r: [7, '플라워돔·클라우드 포레스트 티켓'] },
           { n: '칠드런스 가든 (물놀이 — 수영복)', q: 'Far East Organization Children\'s Garden', t: '도보', k: 1 },
           { n: '가든 랩소디 (19:45)', q: 'Supertree Grove', t: '도보', k: 1 }],
           f: [['사테 거리 (라우파삿)', 'Lau Pa Sat Satay Street', 'k'], ['칠리크랩', 'Jumbo Seafood Riverside', 'h']] },
@@ -439,7 +457,7 @@ window.TRIP_DATA = (function () {
           { n: '나이트 사파리', q: 'Night Safari Singapore', t: '도보', k: 1 }],
           f: [] },
         { t: '차이나타운 · 귀국', s: [
-          { n: '차이나타운', q: 'Chinatown Singapore', t: 'MRT' },
+          { n: '차이나타운', x: ['차이나타운역 (노스이스트·다운타운선)', 'A 출구 → 파고다 스트리트 바로', 'Chinatown MRT Station'], q: 'Chinatown Singapore', t: 'MRT' },
           { n: '창이공항', q: 'Singapore Changi Airport', t: 'MRT·택시 — 출발 3시간 전' }],
           f: [['맥스웰 호커센터', 'Maxwell Food Centre', 'kv']] }
       ] }
@@ -471,73 +489,123 @@ window.TRIP_DATA = (function () {
 
   /* 인기 숙소 — trivago 검색 결과 (평점 8.5+ · 리뷰 많은 순 · 4~5성)
    * 가격은 아래 조건으로 조회한 1박 최저가(원). 날짜·인원이 바뀌면 달라진다. */
-  const HOTEL_QUERY = { date: '2027-01-20', checked: '2026-12-10', who: '어른 2 · 아이 1 · 객실 1' };
+  const HOTEL_QUERY = { date: '2027-01-20', checked: '2026-12-13', who: '어른 2 · 아이 1 · 객실 1' };
+  /* trivago 조회 (어른 2·아이 1 · 1박) — img 대표 사진, am 주요 시설, dist 위치, fc 무료 취소 요금, bf 조식 포함 요금 */
   const HOTELS = {
-    'jp-tokyo': [
-      { n: '더 로얄 파크 호텔 도쿄 시오도메', star: 4, score: 8.8, reviews: 22629, krw: 447608 },
-      { n: '호텔 빌라 퐁텐 도쿄-시오도메', star: 4, score: 8.5, reviews: 14941, krw: 256438 },
-      { n: '파크 호텔 도쿄', star: 4, score: 9.0, reviews: 13040, krw: 483960 }],
     'jp-kansai': [
-      { n: '호텔 닛코 오사카', star: 4, score: 8.7, reviews: 23818, krw: 288068 },
-      { n: '호텔 몬토레 그라스미아 오사카', star: 4, score: 8.6, reviews: 21909, krw: 170222 },
-      { n: '크로스 호텔 오사카', star: 4, score: 9.0, reviews: 15698, krw: 229450 }],
+      {"n": "호텔 닛코 오사카", "star": 4, "score": 8.7, "reviews": 23818, "krw": 264971, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/40/49/2745b75e4f22b99072d3b2fafd7139e1ab396ddfae54972e95a31d63e298", "am": "WiFi, 주차장, 에어컨", "dist": "Osaka City Air Terminal에서 1.0km", "fc": false, "bf": false},
+      {"n": "APA HOTEL＆RESORT〈OSAKA NAMBA EKIMAE TOWER〉", "star": 3, "score": 8.5, "reviews": 18143, "krw": 166702, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/25/88/cbb79f11ed2ceb98fc007646542ba83ceb1b49520381ee7047f9c2960dd5", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "오사카, 도심에서 3.1km", "fc": true, "bf": false},
+      {"n": "크로스 호텔 오사카", "star": 4, "score": 9.0, "reviews": 15698, "krw": 271014, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/54/b0/4e6773970d8b971ee2adff78ef5858a91a245e768ced2bc5ffb59622ea55", "am": "WiFi, 에어컨, 피트니스", "dist": "Osaka City Air Terminal에서 0.6km", "fc": false, "bf": false},
+      {"n": "APA Hotel & Resort Midosuji Hommachi Ekimae Tower", "star": 3, "score": 8.2, "reviews": 15023, "krw": 71281, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/bd/80/b25bcf3aab43ab118b1628069f8ebb2d5813a792fe1a37dd598d580161ed", "am": "WiFi, 주차장, 에어컨", "dist": "오사카, 도심에서 1.3km", "fc": true, "bf": false},
+      {"n": "The Royal Park Hotel Iconic Osaka Midosuji", "star": 4, "score": 9.0, "reviews": 10517, "krw": 197726, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/5f/79/b92c94fb89adc067e7004a9530646a4c075bf2be2e6233fe6e1a93ebd352", "am": "WiFi, 에어컨, 피트니스", "dist": "오사카, 도심에서 0.8km", "fc": true, "bf": false},
+      {"n": "Osaka Marriott Miyako Hotel", "star": 5, "score": 9.1, "reviews": 10026, "krw": 316581, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/02/c0/5dadd554c0d84617da51faa9ba30bb70373a1387e0bbf712b13fbcef2ef8", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "Osaka City Air Terminal에서 2.9km", "fc": true, "bf": false}],
+    'jp-tokyo': [
+      {"n": "호텔 빌라 퐁텐 도쿄-시오도메", "star": 4, "score": 8.5, "reviews": 14941, "krw": 257800, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/07/fb/0ddf0db5415bf454bf4248f86ee5d9eaedb75aaa8d9272f6a7db0dc0eb16", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "Akihabara Station에서 3.9km", "fc": true, "bf": false},
+      {"n": "호텔 몬토레 한조몬", "star": 4, "score": 8.5, "reviews": 13553, "krw": 218455, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/ed/6f/7fb95b5edd748768c44f967c665e286628b045e223e16235796a6ea5fc7c", "am": "WiFi, 주차장, 에어컨", "dist": "Akihabara Station에서 3.1km", "fc": true, "bf": false},
+      {"n": "Hotel Metropolitan Tokyo Marunouchi", "star": 4, "score": 8.9, "reviews": 11729, "krw": 498302, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/a5/70/3a0d6fe94acbcf28ab9210e352cc36719161bef6d50ab1ec31920693497c", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "Akihabara Station에서 1.7km", "fc": true, "bf": false},
+      {"n": "호텔 몬토레 긴자", "star": 4, "score": 8.3, "reviews": 11301, "krw": 318493, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/cd/70/e0befb082a3c6ecffee0f83a703eadd016ca5e611b31c5c177bf416eb270", "am": "WiFi, 주차장, 에어컨", "dist": "Akihabara Station에서 2.8km", "fc": true, "bf": false},
+      {"n": "karaksa hotel TOKYO STATION", "star": 3, "score": 8.8, "reviews": 9966, "krw": 274792, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/79/27/dbebc9f13b931315c29e4c60cfd5fdf756c6df4a938159c14ba8886c7a0b", "am": "WiFi, 에어컨", "dist": "도쿄, 도심에서 2.0km", "fc": true, "bf": false},
+      {"n": "Hotel Grand Arc Hanzomon", "star": 3, "score": 8.8, "reviews": 7320, "krw": 202272, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/f0/43/83087e3525d8994d37108519d8c57165590b7dd200ce5df1e6922703382e", "am": "WiFi, 주차장, 에어컨", "dist": "Akihabara Station에서 3.2km", "fc": true, "bf": false}],
     'jp-fukuoka': [
-      { n: '호텔 니코 후쿠오카', star: 5, score: 8.8, reviews: 17143, krw: 366587 },
-      { n: '니시테츠 그랜드 호텔', star: 4, score: 8.6, reviews: 12280, krw: 300466 },
-      { n: 'Miyako Hotel Hakata', star: 4, score: 9.1, reviews: 9843, krw: 386510 }],
+      {"n": "니시테츠 그랜드 호텔", "star": 4, "score": 8.6, "reviews": 12280, "krw": 209402, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/19/ee/fe130402057333d8592860a6cc42416a320c05b241592376e09ebe6442be", "am": "WiFi, 주차장, 에어컨", "dist": "후쿠오카, 도심에서 0.6km", "fc": true, "bf": false},
+      {"n": "Hotel Monte Hermana Fukuoka", "star": 4, "score": 8.5, "reviews": 11795, "krw": 118372, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/f8/e7/30ea96d074ec665150c52c3398140d5628aefe002e47b081ae39eaee3cf0", "am": "WiFi, 주차장, 에어컨", "dist": "후쿠오카, 도심에서 0.7km", "fc": false, "bf": false},
+      {"n": "도미 인 하카타 기온 내추럴 핫 스프링", "star": 3, "score": 8.6, "reviews": 11769, "krw": 187935, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/bf/c6/d159f9e96f40004979b8af16b65b96257d4b3bf8ad349c8e0ad8b4e246a9", "am": "WiFi, 주차장, 에어컨", "dist": "후쿠오카, 도심에서 1.1km", "fc": true, "bf": false},
+      {"n": "하카타도 도큐 REI 호텔", "star": 3, "score": 8.5, "reviews": 10775, "krw": 169991, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/7d/0d/fc9e35b4d08a8b58eebe154b448091e886ac73697420efb45b690e75fc82", "am": "WiFi, 주차장, 에어컨", "dist": "후쿠오카, 도심에서 1.5km", "fc": true, "bf": false},
+      {"n": "Miyako Hotel Hakata", "star": 4, "score": 9.1, "reviews": 9843, "krw": 471794, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/56/53/9594b7fc825a95e7d5e0c22aaf36621d251ddad257ef7875b16104ad574e", "am": "WiFi, 스파, 주차장, 에어컨", "dist": "후쿠오카, 도심에서 2.0km", "fc": true, "bf": false},
+      {"n": "호텔 오쿠라 후쿠오카", "star": 5, "score": 8.9, "reviews": 8013, "krw": 157538, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/be/c9/4d9edfa4979539c87b7e0de4e5b13659f5c3cdb4516a662d0f452e0a487d", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "후쿠오카, 도심에서 0.7km", "fc": true, "bf": false}],
     'jp-okinawa': [
-      { n: '호텔 JAL 시티 나하', star: 4, score: 8.6, reviews: 17270, krw: 186527 },
-      { n: 'JR 규슈 호텔 블러섬 나하', star: 4, score: 9.0, reviews: 11683, krw: 211932 },
-      { n: 'Hotel Gracery Naha', star: 4, score: 8.7, reviews: 9877, krw: 165680 }],
+      {"n": "Hotel Aqua Citta Naha", "star": 4, "score": 8.4, "reviews": 13315, "krw": 117842, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/c5/07/84b5d73aa89306fddea978d101b4ebf23105879a3c2041fb7bde2b474ea2", "am": "WiFi, 주차장, 에어컨", "dist": "나하, 도심에서 1.2km", "fc": true, "bf": false},
+      {"n": "JR 규슈 호텔 블러섬 나하", "star": 4, "score": 9.0, "reviews": 11683, "krw": 173178, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/74/a9/269918209d11197dfc9db9c1c0ac2302877dbab363c04acd3003eba319e9", "am": "WiFi, 주차장, 에어컨", "dist": "나하, 도심에서 1.0km", "fc": true, "bf": false},
+      {"n": "Hotel Gracery Naha", "star": 4, "score": 8.7, "reviews": 9877, "krw": 134855, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/b8/63/7cd3cfe0020528ca7b2c46c5640a5b3f454c7feffd11f684664594c5d80e", "am": "WiFi, 주차장, 에어컨", "dist": "나하, 도심에서 0.4km", "fc": true, "bf": false},
+      {"n": "Daiwa Roynet Hotel Naha Kokusaidori", "star": 4, "score": 8.6, "reviews": 8603, "krw": 156104, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/f3/d1/3050bc44c91d6dc31d0abb8203c8c055fdf12c721b7604c8f0c4f61e4150", "am": "WiFi, 주차장, 에어컨", "dist": "나하, 도심에서 1.6km", "fc": true, "bf": false},
+      {"n": "오키나와 나하나 호텔 앤드 스파", "star": 4, "score": 8.3, "reviews": 8364, "krw": 101547, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/39/63/a6d348bc38e68748e8f65358a6c652ae6f326e08ce5d42004f6f08d4e003", "am": "WiFi, 스파, 주차장, 에어컨", "dist": "나하, 도심에서 0.4km", "fc": false, "bf": false},
+      {"n": "Hotel Collective", "star": 5, "score": 9.2, "reviews": 4741, "krw": 495589, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/4f/2f/ed37b9ed3c6ba9cda3117b7324e76c5cba6469e4dcea61c1c0d3a9fca8cf", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "나하, 도심에서 0.7km", "fc": true, "bf": true}],
     'jp-hokkaido': [
-      { n: '삿포로 그랜드 호텔', star: 4, score: 8.6, reviews: 14507, krw: 188401 },
-      { n: '라겐트 스테이 삿포로 오도리 홋카이도', star: 4, score: 8.8, reviews: 13662, krw: 271393 },
-      { n: '베셀 인 삿포로 나카지마 파크', star: 4, score: 8.9, reviews: 11050, krw: 238627 }],
+      {"n": "라겐트 스테이 삿포로 오도리 홋카이도", "star": 4, "score": 8.8, "reviews": 13662, "krw": 228913, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/fd/d6/2f225c114cb13eca49b6d3cf8b391918b578f0dcc7a66776eb48fabd175c", "am": "WiFi, 스파, 주차장, 에어컨", "dist": "삿포로, 도심에서 0.9km", "fc": true, "bf": false},
+      {"n": "HOTEL MYSTAYS Sapporo Aspen", "star": 4, "score": 8.4, "reviews": 10719, "krw": 145105, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/85/85/aad56a276257f205e47354046b60fad90bd12949bede918fed6b47925f44", "am": "WiFi, 주차장, 에어컨", "dist": "삿포로, 도심에서 1.0km", "fc": true, "bf": false},
+      {"n": "JR Inn Sapporo-eki Minami-guchi", "star": 3, "score": 8.6, "reviews": 9951, "krw": 134557, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/6f/e1/36bdeb5cdddfcf84e4684e7c7ff15d3061da34f991afed58c638070a70ea", "am": "WiFi, 주차장, 에어컨", "dist": "삿포로, 도심에서 0.3km", "fc": true, "bf": true},
+      {"n": "JR 타워 호텔 닛코 삿포로", "star": 5, "score": 9.0, "reviews": 9651, "krw": 358975, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/69/42/36711e025f1786317e2baa09bf4786153a07745fbe2e801447d399aaa09f", "am": "WiFi, 스파, 주차장, 에어컨", "dist": "삿포로, 도심에서 0.7km", "fc": true, "bf": false},
+      {"n": "karaksa hotel Sapporo", "star": 4, "score": 8.9, "reviews": 9513, "krw": 164711, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/5d/ab/631ba27681dbb5cd05316c51292c0374fb6666b4cc0e703214292c9bdbe7", "am": "WiFi, 스파, 주차장, 에어컨", "dist": "삿포로, 도심에서 1.0km", "fc": false, "bf": false},
+      {"n": "메르쿠르 호텔 삿포로", "star": 4, "score": 8.6, "reviews": 9127, "krw": 164451, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/24/19/3ec1939208b879b06153190e2613d16a68c3a4f9b6ee0bb4e44e54925216", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "삿포로, 도심에서 0.9km", "fc": false, "bf": false}],
     'cn-shanghai': [
-      { n: 'Pudong Shangri-La, Shanghai', star: 5, score: 9.5, reviews: 32076, krw: 235548 },
-      { n: '페어몬트 피스 호텔', star: 5, score: 9.7, reviews: 23876, krw: 470093 },
-      { n: 'SSAW Boutique Hotel Shanghai Bund', star: 4, score: 8.6, reviews: 21096, krw: 111014 }],
+      {"n": "그랜드 켐핀스키 호텔 상하이", "star": 5, "score": 9.7, "reviews": 33713, "krw": 250211, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/0f/c8/ac1b67732c8e09e581e8c5a7f45b2a7e45db5cc69ed003ade71958affd04", "am": "WiFi, 스파, 주차장, 피트니스", "dist": "상하이, 도심에서 3.6km", "fc": false, "bf": false},
+      {"n": "Pudong Shangri-La, Shanghai", "star": 5, "score": 9.5, "reviews": 32076, "krw": 235913, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/f6/f0/52b5b7e1f5e057ea54f9984ac351d1699b7aa1afcee4f68b58d18ab41ba0", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "상하이, 도심에서 2.9km", "fc": false, "bf": false},
+      {"n": "페어몬트 피스 호텔", "star": 5, "score": 9.7, "reviews": 23876, "krw": 471449, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/d1/e3/293152c22b61d1d62dc81d1fd9a3cd6a4ef294a5a4969890d04e8d7c7664", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "상하이, 도심에서 2.1km", "fc": true, "bf": false},
+      {"n": "SSAW Boutique Hotel Shanghai Bund", "star": 4, "score": 8.6, "reviews": 21096, "krw": 113968, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/01/02/5ab4360376ffd61e917db5a13818aec6bafb216dad4efa2da171256a2e96", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "상하이, 도심에서 1.4km", "fc": true, "bf": false},
+      {"n": "리츠 칼튼 상하이, 푸둥", "star": 5, "score": 9.6, "reviews": 16833, "krw": 478854, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/20/a5/d9062d4673b2eae3d36779e52ccd98087f02ed1e9764424c3e168e052c2d", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "상하이, 도심에서 3.1km", "fc": true, "bf": false},
+      {"n": "그랜드 하얏트 상하이", "star": 5, "score": 8.9, "reviews": 14461, "krw": 231055, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/77/14/1198a20a1bba869123403ceb39d3aad43de5c9f955a45bc22f65e30aaf2b", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "상하이, 도심에서 3.3km", "fc": true, "bf": false}],
     'cn-beijing': [
-      { n: '하워드 존슨 파라곤 호텔 베이징', star: 4, score: 8.5, reviews: 16076, krw: 117634 },
-      { n: 'Sunworld Dynasty Hotel Beijing Wangfujing', star: 5, score: 8.8, reviews: 14823, krw: 148249 },
-      { n: 'Regent Beijing By Ihg', star: 5, score: 9.2, reviews: 14526, krw: 234626 }],
+      {"n": "그랜드 호텔 베이징", "star": 5, "score": 8.3, "reviews": 23306, "krw": 195162, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/be/77/e2cd006304d6738bf1f3881915c909ecf2764672c97f2837ad8e53e94d13", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "베이징, 도심에서 0.5km", "fc": true, "bf": false},
+      {"n": "Beijing Xin Qiao", "star": 4, "score": 8.0, "reviews": 22966, "krw": 88990, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/58/d1/f639b666feaca2091ca28db966bcb4e064a6337c25a8ffc4c6cdce5c901e", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "베이징, 도심에서 0.8km", "fc": true, "bf": false},
+      {"n": "하워드 존슨 파라곤 호텔 베이징", "star": 4, "score": 8.5, "reviews": 16076, "krw": 117817, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/fa/2f/09ecda9d2707a5d2a777747a34b6ac71dc296a29f3cd19383715dc1db5d0", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "베이징, 도심에서 1.8km", "fc": true, "bf": false},
+      {"n": "Sunworld Dynasty Hotel Beijing Wangfujing", "star": 5, "score": 8.8, "reviews": 14823, "krw": 171330, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/67/09/a292576e0ee1314074e55947c3fc9c51cc98fe1865bdd7b3eea1becff02f", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "베이징, 도심에서 1.6km", "fc": true, "bf": true},
+      {"n": "캐피털 호텔", "star": 5, "score": 8.4, "reviews": 13222, "krw": 125095, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/7c/e6/ff8be0ad2c22db60e2700edf8ba8771ff7edfaf8ea5109e5822ebfcc23de", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "베이징, 도심에서 0.3km", "fc": true, "bf": false},
+      {"n": "Grand Hyatt Beijing", "star": 5, "score": 8.9, "reviews": 11423, "krw": 333054, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/ce/77/3beb25e1e75139e3998c720a575dd50be5c9e3d02dadd3fcbacfec993ac4", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "베이징, 도심에서 0.9km", "fc": true, "bf": false}],
     'hk-hkmo': [
-      { n: 'Eaton Hk', star: 4, score: 8.6, reviews: 31777, krw: 173344 },
-      { n: '코디스 홍콩 앳 랭함 플레이스', star: 5, score: 9.1, reviews: 31719, krw: 278112 },
-      { n: 'The Royal Garden', star: 5, score: 8.8, reviews: 30799, krw: 168307 }],
+      {"n": "로열 퍼시픽 호텔 앤드 타워", "star": 4, "score": 8.3, "reviews": 37845, "krw": 186754, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/29/09/e8b047e04f16f9b1da9ce6065040d8bb6b00a45a11a77a6a95c9caae9746", "am": "WiFi, 에어컨, 피트니스", "dist": "Grand Tower에서 2.0km", "fc": true, "bf": false},
+      {"n": "Eaton Hk", "star": 4, "score": 8.6, "reviews": 31777, "krw": 176047, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/66/52/151300ee8ae73ec150f2ac0330abd311104b1579debbdc698358a0962993", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "Grand Tower에서 1.1km", "fc": true, "bf": false},
+      {"n": "코디스 홍콩 앳 랭함 플레이스", "star": 5, "score": 9.1, "reviews": 31719, "krw": 279378, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/f4/0a/7f6e0a3627835443c14b2bd652fa25294da5600aaf128d803e1354392c0f", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "Grand Tower에서 0.2km", "fc": false, "bf": false},
+      {"n": "The Royal Garden", "star": 5, "score": 8.8, "reviews": 30799, "krw": 231792, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/48/e4/3ca939a6c9c428bc88bf0edd0e7b0d917aad2037351d151bea33272f3ca7", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "Grand Tower에서 2.3km", "fc": false, "bf": false},
+      {"n": "Harbour Grand Hong Kong", "star": 5, "score": 8.6, "reviews": 30233, "krw": 229477, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/4e/6c/9c75026cd080a152bbf9a3d3bfde0237c9b6052f1f7a025c50a5862e4726", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "Grand Tower에서 3.9km", "fc": false, "bf": false},
+      {"n": "호텔 아이콘", "star": 5, "score": 9.3, "reviews": 25601, "krw": 349308, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/bd/5a/982aa989c62ef72a81e357639eec28a45a49f160cb49c922fa1aa445189b", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "Grand Tower에서 2.1km", "fc": false, "bf": false}],
     'tw-taipei': [
-      { n: 'Regent Taipei By Ihg', star: 5, score: 9.1, reviews: 37565, krw: 417513 },
-      { n: '코스모스 호텔 타이베이', star: 5, score: 8.5, reviews: 27679, krw: 162867 },
-      { n: '쉐라톤 그랜드 타이베이 호텔', star: 5, score: 8.6, reviews: 20057, krw: 335261 }],
+      {"n": "Regent Taipei By Ihg", "star": 5, "score": 9.1, "reviews": 37565, "krw": 265110, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/ed/9b/21dbf775d27406eebb41c66f7b70e26dc536520d7ebf60c9dd67c2cc1f83", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "쑹산 공항에서 1.6km", "fc": true, "bf": true},
+      {"n": "시저 파크 타이베이", "star": 4, "score": 8.1, "reviews": 32827, "krw": 166588, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/8b/ed/956d274cfacfbb28978b7af4e804d2b8c2c97082e1734d226e64e594510f", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "Zhongzheng District, 도심에서 0.2km", "fc": true, "bf": false},
+      {"n": "시저 메트로 타이베이", "star": 5, "score": 8.2, "reviews": 32115, "krw": 107979, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/1e/5d/89d7306667b6a9937535475ab337e315bf971cfe8e13f5af47593a24b270", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "타이페이, 도심에서 2.4km", "fc": true, "bf": false},
+      {"n": "코스모스 호텔 타이베이", "star": 5, "score": 8.5, "reviews": 27679, "krw": 169677, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/c8/3f/8c8abbfbe60b459817c060c78a06c70ca1d3261af3dd75078c3b8b7dc08c", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "Zhongzheng District, 도심에서 0.4km", "fc": true, "bf": true},
+      {"n": "앰비언스 호텔 타이베이", "star": 3, "score": 9.2, "reviews": 10965, "krw": 151528, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/53/15/f1b35621dacdee28c2ffa9a132b6728277b89a71a7bc7fc614b3472e6d50", "am": "WiFi, 주차장, 에어컨", "dist": "장기석 기념관에서 1.6km", "fc": true, "bf": true},
+      {"n": "Hua Shan Din by Cosmos Creation", "star": 4, "score": 9.0, "reviews": 5666, "krw": 115295, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/80/59/a43dff91c641e4911ceb33bc4aaec68511c2832db20b3f9552dc58acbe74", "am": "WiFi, 에어컨", "dist": "타이페이, 도심에서 1.4km", "fc": true, "bf": false}],
     'vn-danang': [
-      { n: 'Parosand Danang Hotel', star: 4, score: 9.5, reviews: 13130, krw: 109051 },
-      { n: '풀먼 다낭 비치 리조트', star: 5, score: 9.3, reviews: 10628, krw: 226780 },
-      { n: 'Paris Deli Danang Beach Hotel', star: 4, score: 9.1, reviews: 9917, krw: 99131 }],
+      {"n": "Melia Vinpearl Danang Riverfront", "star": 5, "score": 9.6, "reviews": 22006, "krw": 103268, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/a5/e5/e3941a81c97427d494e87eb1de36afe82396b770099e9641d62860ff2d9c", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "다낭, 도심에서 2.6km", "fc": false, "bf": false},
+      {"n": "Furama Resort Danang", "star": 5, "score": 9.2, "reviews": 17444, "krw": 301578, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/32/0c/dc3f5c12b3dfdb2dcef647def5212ec093f57c16b02e7760970f0d42fbe3", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "다낭, 도심에서 4.1km", "fc": false, "bf": false},
+      {"n": "Parosand Danang Hotel", "star": 4, "score": 9.5, "reviews": 13130, "krw": 109337, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/70/30/edc16c3ca64c9e6d280e40ca64ac8e351aabea6b6d1be623237e22815a98", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "다낭, 도심에서 3.7km", "fc": true, "bf": true},
+      {"n": "풀먼 다낭 비치 리조트", "star": 5, "score": 9.3, "reviews": 10628, "krw": 252713, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/b3/9a/1f6907ae4279d657f368de165481e6633ba822f528d3ae00e89afa4a0320", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "다낭, 도심에서 4.0km", "fc": false, "bf": false},
+      {"n": "Paris Deli Danang Beach Hotel", "star": 4, "score": 9.1, "reviews": 9917, "krw": 99224, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/f2/a5/dfe3e5aa219067ed877ee1db8602dcc2d9114031a082daa55d108421959b", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "다낭, 도심에서 3.6km", "fc": true, "bf": true},
+      {"n": "Cicilia Hotels & Spa Danang", "star": 4, "score": 9.3, "reviews": 8752, "krw": 90058, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/fa/0b/e436ff40c613eb04aa05febec97ab5fbe8ab7fc5dd6d899805195db2a14b", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "다낭, 도심에서 3.4km", "fc": true, "bf": true}],
     'vn-nhatrang': [
-      { n: 'Vinpearl Beachfront Nha Trang', star: 5, score: 9.6, reviews: 32552, krw: 97450 },
-      { n: '하바나 냐짱 호텔', star: 5, score: 9.1, reviews: 11467, krw: 90409 },
-      { n: '쉐라톤 냐짱 호텔 & 스파', star: 5, score: 9.2, reviews: 11466, krw: 217412 }],
+      {"n": "Vinpearl Beachfront Nha Trang", "star": 5, "score": 9.6, "reviews": 32552, "krw": 97703, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/a6/ae/59a2fb5f6f180e33a3bb2bf02e2f59e7530effd20c27a2731f8d517186f9", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "냐짱, 도심에서 1.4km", "fc": true, "bf": true},
+      {"n": "하바나 냐짱 호텔", "star": 5, "score": 9.1, "reviews": 11467, "krw": 90568, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/39/78/b6719ffaad53807cd9e591664dd6eaab3339d823a5560224cd5690821c2e", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "냐짱, 도심에서 0.6km", "fc": false, "bf": true},
+      {"n": "쉐라톤 냐짱 호텔 & 스파", "star": 5, "score": 9.2, "reviews": 11466, "krw": 217905, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/fb/b0/5b0bd8516d0ebae8c7e6d6c52f19b867bb8d08fe0ae3b3ce9191c359d492", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "냐짱, 도심에서 0.8km", "fc": true, "bf": true},
+      {"n": "Intercontinental Hotels Nha Trang By Ihg", "star": 5, "score": 9.3, "reviews": 10603, "krw": 231737, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/3f/63/0761601142e2c347c254d35bba9ddc58a2998cd616d8f9d213360656bd6c", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "냐짱, 도심에서 0.7km", "fc": false, "bf": false},
+      {"n": "Novotel Nha Trang", "star": 4, "score": 9.1, "reviews": 8965, "krw": 99571, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/47/97/31c6205056e9347963b8719d08264e7995c467a618f6c9f4ff57067e8ca3", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "냐짱, 도심에서 0.9km", "fc": false, "bf": false},
+      {"n": "Emerald Bay Hotel & Spa Nha Trang", "star": 5, "score": 9.1, "reviews": 5750, "krw": 63659, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/22/96/f1db3cf4f82f83d7e0e4a8a1bbf8bd443f0225bd237e535b875e486b5e1b", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "냐짱, 도심에서 2.2km", "fc": true, "bf": true}],
     'th-bangkok': [
-      { n: '더 버클리 호텔 프라투남', star: 5, score: 8.7, reviews: 81883, krw: 100180 },
-      { n: 'Amari Bangkok', star: 5, score: 9.1, reviews: 35532, krw: 222339 },
-      { n: 'Novotel Bangkok on Siam Square', star: 4, score: 8.6, reviews: 35265, krw: 187001 }],
+      {"n": "파툼완 프린세스 호텔", "star": 5, "score": 9.1, "reviews": 39889, "krw": 245308, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/ab/e1/fe9adda681c0f44f804a6723d5b509245e326bc705704e0114dce6da4e8c", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "프라보롬마하랏차왕에서 4.1km", "fc": true, "bf": false},
+      {"n": "Novotel Bangkok on Siam Square", "star": 4, "score": 8.6, "reviews": 35265, "krw": 209551, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/0d/a2/893def87399ff30f60e171602b3ac3f5eea7e939e75a2f131ff77abcaeb5", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "프라보롬마하랏차왕에서 4.6km", "fc": false, "bf": false},
+      {"n": "그랜드 센터 포인트 호텔 라차담리", "star": 5, "score": 9.0, "reviews": 30958, "krw": 142885, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/26/c1/ed90e0812d4962034c2b02a152bdf3744a2619294394746111282b01c3e0", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "프라보롬마하랏차왕에서 5.2km", "fc": true, "bf": false},
+      {"n": "SO/ Bangkok", "star": 5, "score": 9.2, "reviews": 20417, "krw": 292123, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/b9/39/88dc71759056460832f9dab97561bd76c9fcc33c1726965e6c1815c7fc0a", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "프라보롬마하랏차왕에서 6.0km", "fc": false, "bf": false},
+      {"n": "InterContinental Bangkok by IHG", "star": 5, "score": 9.3, "reviews": 19542, "krw": 420801, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/be/f5/b5a4b64ff4481cbe278d1412b8625bb6bafc8aa1b48900552f5fab9f5ada", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "프라보롬마하랏차왕에서 5.3km", "fc": false, "bf": false},
+      {"n": "랜드마크 방콕", "star": 5, "score": 9.0, "reviews": 16647, "krw": 197624, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/92/8e/9076f23c5576052ee1cba2f028b99ced924697b1f39f7e223174b490b090", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "프라보롬마하랏차왕에서 6.7km", "fc": true, "bf": false}],
     'th-phuket': [
-      { n: '반라이마이 비치리조트', star: 4, score: 8.7, reviews: 31721, krw: 255914 },
-      { n: '아마리 푸켓', star: 5, score: 9.0, reviews: 23942, krw: 349676 },
-      { n: 'Holiday Inn Resort Phuket By Ihg', star: 4, score: 9.0, reviews: 21851, krw: 281035 }],
+      {"n": "반라이마이 비치리조트", "star": 4, "score": 8.7, "reviews": 31721, "krw": 213220, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/2f/6b/71a5182157c90e3845222464c44f34b2914cfb8215d2cbdeec659d74269a", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "파통 비치, 도심에서 0.6km", "fc": false, "bf": false},
+      {"n": "아마리 푸켓", "star": 5, "score": 9.0, "reviews": 23942, "krw": 357682, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/e4/d6/2ded8a794ece977c41d6428df9427ec1fb56db10028010cd2aaffafcab5a", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "파통 비치, 도심에서 1.5km", "fc": true, "bf": true},
+      {"n": "Holiday Inn Resort Phuket By Ihg", "star": 4, "score": 9.0, "reviews": 21851, "krw": 281802, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/55/b1/d1da4ef7acabf54c4074c74e3335b33945cb4f245774171a3075ee1caa90", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "파통 비치, 도심에서 0.7km", "fc": false, "bf": false},
+      {"n": "푸켓 그레이스랜드 리조트 & 스파", "star": 5, "score": 8.4, "reviews": 15668, "krw": 349351, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/be/40/7e4d9d417cb804c2fd3252e8cc91d2a78b99ee4acf53b033824528fcf76f", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "파통 비치, 도심에서 1.0km", "fc": false, "bf": true},
+      {"n": "Hotel Clover Patong Phuket", "star": 4, "score": 9.3, "reviews": 15421, "krw": 304392, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/74/a3/96ddc95db64be6c182a32cacb68e234c7b6cdf8cbf7ea8a31de18be0e79b", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "푸켓타운, 도심에서 9.7km", "fc": true, "bf": false},
+      {"n": "DoubleTree by Hilton Phuket Banthai Resort", "star": 4, "score": 8.7, "reviews": 14377, "krw": 348871, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/41/f2/aa79d81c4dab04531a5e6f4071f99b0311b81df7f67d1c15d97f3c4defb9", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "파통 비치, 도심에서 0.4km", "fc": false, "bf": false}],
     'ph-cebu': [
-      { n: 'Sempre Premier Inn - Mactan airport hotel', star: 3, score: 8.6, reviews: 3354, krw: 55072 },
-      { n: 'Mactan Grand Golden Hotel near Airport', star: 4, score: 8.6, reviews: 953, krw: 69440 },
-      { n: '워터프런트 에어포트 호텔 & 카지노', star: 4, score: 8.0, reviews: 15296, krw: 116232 }],
+      {"n": "Shangri-La Mactan, Cebu", "star": 5, "score": 9.1, "reviews": 24321, "krw": 597734, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/b0/24/ad5bae1a393a3cebba5b864de7adb1177babb55996355c4e5498fbd80731", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "라푸라푸, 도심에서 7.8km", "fc": false, "bf": true},
+      {"n": "크림슨 리조트 & 스파 막탄", "star": 5, "score": 9.0, "reviews": 19737, "krw": 244515, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/ae/2d/210c47a93d3a11b9c8ef1ba6dcd19fba3b05abe3ed3cca0aff9594f8926f", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "라푸라푸, 도심에서 7.4km", "fc": true, "bf": true},
+      {"n": "뫼벤픽 호텔 막탄 아일랜드 세부", "star": 5, "score": 8.6, "reviews": 12340, "krw": 174892, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/7d/00/2ef45af83096129a699947c56f350c52f436135251080add6f27e85f8a57", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "라푸라푸, 도심에서 8.2km", "fc": false, "bf": false},
+      {"n": "The Reef Island Resort Mactan, Cebu", "star": 4, "score": 9.2, "reviews": 3913, "krw": 187044, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/0b/fc/9b06face6f1214d3b562c2cf9973bb9abf98b3aceccb66607749a4aaf5d7", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "라푸라푸, 도심에서 7.5km", "fc": false, "bf": true},
+      {"n": "Belmont Hotel Mactan", "star": 4, "score": 8.5, "reviews": 3308, "krw": 87143, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/29/97/6690b6c3e975514a11f5b146e46561e62286e4280e5cc78df018bb27c579", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "라푸라푸, 도심에서 7.4km", "fc": false, "bf": false},
+      {"n": "Sheraton Cebu Mactan Resort", "star": 4, "score": 9.1, "reviews": 2868, "krw": 458221, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/0d/ae/f986a800bcf758b9f0b209f15fd01ee8a5897a3d23d77225dd562d01d445", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "Punta Engano, 도심에서 0.0km", "fc": true, "bf": true}],
     'my-kk': [
-      { n: '더 마젤란 수테라 리조트', star: 5, score: 8.8, reviews: 15458, krw: 203633 },
-      { n: 'Le Méridien Kota Kinabalu', star: 5, score: 8.9, reviews: 12615, krw: 141133 },
-      { n: '하얏트 리젠시 키나발루', star: 5, score: 8.6, reviews: 12380, krw: 136711 }],
+      {"n": "더 퍼시픽 수트라 호텔", "star": 5, "score": 8.5, "reviews": 19934, "krw": 162190, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/7a/bd/57df91c7b8eea73dcc8f25074d3e07d19cbdb9e505a17a1ca4777bb31a99", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "코타키나발루, 도심에서 1.4km", "fc": false, "bf": false},
+      {"n": "더 마젤란 수테라 리조트", "star": 5, "score": 8.8, "reviews": 15458, "krw": 203214, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/ca/aa/1fcdd477acc7cf07727cb3442ec7ca26105ff185e461134d2f2da558b7c8", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "코타키나발루, 도심에서 1.2km", "fc": false, "bf": true},
+      {"n": "Horizon Hotel", "star": 4, "score": 8.3, "reviews": 13074, "krw": 133073, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/19/49/4d4df9fef17aef46dda0ef0d0de7a5a1da7ca02ac55331d1df7776d02318", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "코타키나발루, 도심에서 1.4km", "fc": true, "bf": false},
+      {"n": "Le Méridien Kota Kinabalu", "star": 5, "score": 8.9, "reviews": 12615, "krw": 140619, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/db/55/b69dd0bcd62db5c29e8e094e19e8a0e3cc39268e45c55fec9c0e239ac8b6", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "코타키나발루, 도심에서 1.0km", "fc": true, "bf": false},
+      {"n": "하얏트 리젠시 키나발루", "star": 5, "score": 8.6, "reviews": 12380, "krw": 133301, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/6d/f2/64a76756254c9ae885b011b70af2802dcf5ef94421f2be5349dc7359aefc", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "코타키나발루, 도심에서 1.7km", "fc": true, "bf": false},
+      {"n": "Hilton Kota Kinabalu", "star": 5, "score": 9.1, "reviews": 10771, "krw": 113925, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/d0/c1/18549b21818ba93a0d8e2db1e5d4121e7e4e4886d8bdcf5514052a175d2f", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "코타키나발루, 도심에서 0.7km", "fc": false, "bf": false}],
     'sg-singapore': [
-      { n: 'Marina Bay Sands', star: 5, score: 9.4, reviews: 112999, krw: 1223742 },
-      { n: '스위소텔 스탬포드 싱가포르', star: 5, score: 8.9, reviews: 37240, krw: 685479 },
-      { n: 'PARKROYAL COLLECTION Marina Bay, Singapore', star: 5, score: 9.0, reviews: 37143, krw: 507194 }]
+      {"n": "Marina Bay Sands", "star": 5, "score": 9.4, "reviews": 112999, "krw": 1227286, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/0e/25/3ed273397d2fb0e5f95b94062a1835716b2709d1603a4435cfd1ca9e3a87", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "Singapore Flyer에서 0.7km", "fc": true, "bf": false},
+      {"n": "칼튼 호텔 싱가포르", "star": 4, "score": 8.7, "reviews": 49578, "krw": 292797, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/16/cf/c6bc3acae06a15fe98232c9c6a786dc1c1f2cdc5bf0ecf0f5c846358938b", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "Merlion에서 1.1km", "fc": false, "bf": true},
+      {"n": "풀러턴 호텔 싱가포르", "star": 5, "score": 9.3, "reviews": 30242, "krw": 521625, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/ea/a8/f607277b855427b127ee57ba0ab8a555647d55140cb1f08789b1d66687ba", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "Merlion에서 0.2km", "fc": false, "bf": false},
+      {"n": "ibis Singapore on Bencoolen", "star": 4, "score": 8.3, "reviews": 27230, "krw": 224593, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/1f/18/8d5d39dd5cdc73463d4b9951e97e649ffac562b0e694dd41743219a5c76c", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "Merlion에서 1.6km", "fc": false, "bf": false},
+      {"n": "Furama RiverFront", "star": 4, "score": 8.1, "reviews": 27089, "krw": 186568, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/4e/fb/1e1b4e5ca923ae26b1dd92e72a943cc23ab9e77b8ad3cf0fa074fd552a81", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "Merlion에서 2.1km", "fc": false, "bf": false},
+      {"n": "PARKROYAL COLLECTION Pickering, Singapore", "star": 5, "score": 9.1, "reviews": 24538, "krw": 608767, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/de/3d/c366c0c10165630b86cba6a2a87f7b78a74c5ea58235797a2ea6e7bc22a5", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "Merlion에서 0.9km", "fc": true, "bf": false}]
   };
+
 
 
 
@@ -590,5 +658,38 @@ window.TRIP_DATA = (function () {
     ] }
   };
 
-  return { COUNTRIES, COURSES, AIRPORTS, CLIMATE, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS };
+  /* 🚫 가방 규정 — [id, 항목, 이유]. 항공 보안 규정은 바뀔 수 있어 항공사 공지를 함께 보라고 안내한다. */
+  const BAG_RULES = {
+    hand: { h: '부치는 가방에 넣으면 안 돼요 → 손에 들고 타요', items: [
+      ['pb', '보조배터리 (모든 용량)', '부치면 검색대에서 꺼내요. 160Wh 넘는 건 아예 안 되고, 기내에서도 충전·사용이 막혀 있어요. 단자에 테이프를 붙이거나 비닐에 하나씩 넣으세요.'],
+      ['ecig', '전자담배·라이터', '라이터는 1인 1개, 몸에 지니고 타요.'],
+      ['bat', '여분 배터리 (카메라·드론·게임기)', '리튬 배터리라 보조배터리와 같은 규정이에요.'],
+      ['val', '여권·현금·노트북·카메라·귀금속', '부친 짐이 없어지거나 깨져도 보상이 잘 안 돼요.'],
+      ['med', '매일 먹는 약·아이 해열제', '짐이 늦게 오면 곤란해요. 처방전·영문 약 이름을 같이 챙기세요.']
+    ] },
+    check: { h: '기내 가방에 넣으면 안 돼요 → 부쳐요', items: [
+      ['liq', '100ml 넘는 액체·젤·스프레이 (샴푸·선크림·치약·고추장)', '기내엔 100ml 이하 용기만, 1L 투명 지퍼백 1인 1개까지예요.'],
+      ['blade', '칼·날 6cm 넘는 가위·커터칼', '짧은 손톱깎이·눈썹 가위는 괜찮아요.'],
+      ['tool', '공구·스포츠 방망이·긴 삼각대', '둔기로 볼 수 있어서 부쳐야 해요.']
+    ] },
+    none: { h: '어느 가방에도 안 돼요', items: [
+      ['gas', '부탄가스·캠핑 가스·폭죽·성냥', '불이 붙는 물건은 부쳐도 안 돼요.'],
+      ['spray', '인화성 스프레이 (살충제·대용량 헤어스프레이)', '소량 화장품용 스프레이만 기내 액체 규정 안에서 돼요.']
+    ] },
+    baby: ['babyliq', '분유·이유식·아기 물·우유는 100ml 넘어도 기내 OK', '여행 중 필요한 만큼만, 보안 검색 때 꺼내서 보여 주세요.'],
+    ship: ['ship', '배는 액체 규정이 느슨하지만, 가스·인화물은 똑같이 안 돼요', '입국할 때 나라별 반입 금지 물건은 비행기와 같아요.']
+  };
+  const PACK_TIPS = [
+    ['🏋️', '무거운 건 바퀴 쪽 아래로', '신발·세면도구를 바닥에, 가벼운 옷은 위에 두면 끌 때 안 넘어져요.'],
+    ['🌀', '옷은 돌돌 말아서', '구김이 적고 공간이 20% 정도 남아요.'],
+    ['🧒', '아이 옷은 하루치씩 지퍼백에', '상의·하의·속옷·양말을 한 봉지에. 아침마다 하나만 꺼내면 끝.'],
+    ['🔝', '액체 지퍼백·보조배터리는 기내 가방 맨 위', '보안 검색 때 바로 꺼낼 수 있어요.'],
+    ['🎒', '기내 가방에 여벌옷 1벌씩·물티슈·간식', '부친 짐이 늦게 와도 하루는 버틸 수 있어요.'],
+    ['🛍️', '돌아올 자리 20% 비우기', '기념품용 접이식 가방을 하나 넣어 가세요.'],
+    ['⚖️', '집에서 무게 재기', '보통 23kg, 저가항공은 15kg 안팎이에요. 항공권에 적힌 무게를 확인하세요.'],
+    ['🏷️', '이름표 + 짐 사진 찍어 두기', '짐이 없어졌을 때 신고가 쉬워져요.'],
+    ['🧴', '화장품 뚜껑은 랩으로 한 번 감기', '깨지기 쉬운 건 옷 사이에 넣어요.']
+  ];
+
+  return { BAG_RULES, PACK_TIPS, COUNTRIES, COURSES, AIRPORTS, CLIMATE, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS };
 })();
