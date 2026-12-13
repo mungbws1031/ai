@@ -1,6 +1,6 @@
 /* 챙겨줘 트립 — 화면 · 저장 · 알림 */
 (function () {
-  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, BAG_RULES, PACK_TIPS, STYLES, FIT, CLIMATE, COUPONS, HOT, SHOP } = window.TRIP_DATA;
+  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, BAG_RULES, PACK_TIPS, STYLES, FIT, CLIMATE, COUPONS, HOT, SHOP, EATS } = window.TRIP_DATA;
   const E = window.TripEngine;
   const ART = window.TripArt || { scene: () => '' };
   /* ── 이모지 그림말: 글자에서 키워드를 찾아 어울리는 그림을 붙인다 (첫 번째로 맞는 것) ── */
@@ -909,6 +909,34 @@
     if (!endsAtAirport && foods[1] && d.s.length > 1) { out.push(meal(foods[1], '저녁')); used = 2; }
     return { stops: out, used };
   }
+  /* 🍽️ 그날 맛집 순위 — 그날 갈 곳 근처 유명 맛집(EATS) + 그 동네 대표 음식(d.f)을
+   * 인기(pop) + 우리 가족 맞춤(아이 동반·채식·안 매운 것)으로 순위 매김. 평점은 실시간이 아니라 정리해 둔 어림값. */
+  function dayEats(trip, d, stops) {
+    const cr = E.crew(trip.members), { f, ok } = foodFilter(trip), txt = dayText(d);
+    const meals = {}; stops.filter((x) => x.meal).forEach((x) => { meals[x.n] = x.meal; });
+    const cur = (EATS[trip.courseId] || []).filter((x) => new RegExp(x.m).test(txt)).map((x) => ({ ...x }));
+    const names = new Set(cur.map((x) => x.n));
+    const gen = (d.f || []).filter(([n]) => !names.has(n)).map(([n, q, tags]) => ({ n, q, tags, e: emo(n, EMO_FOOD, '🍽️'), pop: 1, gen: true }));
+    const all = [...cur, ...gen], shown = all.filter((x) => ok(x.tags));
+    const score = (x) => x.pop * 10 + (cr.kids && x.tags.includes('k') ? 3 : 0) + (f.v && x.tags.includes('v') ? 2 : 0) + (x.tags.includes('h') ? -1 : 0) + (meals[x.n] ? 1 : 0);
+    shown.sort((a, b) => score(b) - score(a));
+    return { list: shown, hidden: all.length - shown.length, meals };
+  }
+  function eatBlock(trip, d, stops) {
+    const { list, hidden, meals } = dayEats(trip, d, stops);
+    const near = (d.s[d.s.length - 1] || d.s[0]);
+    const blog = (q) => `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(q + ' 후기')}&nso=so%3Add`;
+    return `<div class="food eats"><h3>🍽️ 이 날 맛집 순위 <small>${list.length ? `${list.length}곳 · 우리 가족 맞춤` : '추천 없음'}${hidden ? ` · 필터로 ${hidden}곳 숨김` : ''}</small></h3>
+      ${list.length ? `<ol class="eat-list">${list.map((x, i) => `<li${meals[x.n] ? ' class="in-plan"' : ''}><span class="eat-rank${i === 0 ? ' top' : ''}" aria-label="${i + 1}위">${i + 1}</span>
+        <div class="eat-main"><b>${x.e} ${esc(x.n)}</b>
+          <div class="sp-tags">${x.pop >= 3 ? '<span class="badge hot-b">🔥 꼭 가는 명물</span>' : ''}${meals[x.n] ? `<span class="meal-tag">🍴 일정 속 ${meals[x.n]}</span>` : ''}${x.tags.includes('k') ? '<span class="badge kid">🧒 아이 동반 무난</span>' : ''}${x.tags.includes('v') ? '<span class="badge">🥗 채식 메뉴</span>' : ''}${x.tags.includes('h') ? '<span class="badge">🌶️ 매움</span>' : ''}</div>
+          ${x.what ? `<span class="eat-what">🍴 ${esc(x.what)} · 💰 ${esc(x.p)}</span>` : `<span class="eat-what">이 동네 대표 음식 — 지도에서 가까운 가게를 골라요</span>`}
+          ${x.w ? `<span class="eat-tip">⏱ ${esc(x.w)}</span>` : ''}
+          <div class="t-book"><a class="book-link" href="${maps(x.q)}" target="_blank" rel="noopener">지도·평점<span class="sr-only"> (${esc(x.n)} · 새 창)</span> ↗</a><a class="book-link" href="${esc(blog(x.n))}" target="_blank" rel="noopener">최신 후기<span class="sr-only"> (${esc(x.n)} · 새 창)</span> ↗</a></div></div></li>`).join('')}</ol>`
+        : '<p class="note">필터에 맞는 추천이 없어요. 아래 지도에서 찾아보세요.</p>'}
+      <a class="more-link" href="${maps(`${near.q} 맛집`)}" target="_blank" rel="noopener">이 근처 맛집 지도에서 더 보기</a>
+      <p class="note">순위는 유명도와 우리 가족 구성·필터를 더해 매긴 어림 순위예요. 가격·웨이팅은 2026년 말 기준 대략이고, 지금 평점은 "지도·평점"에서 확인하세요.</p></div>`;
+  }
   /* 예상 경비 · 항공권(배편) · 인기 숙소 — 예산 탭에 한 번만 보여줌 */
   function costBlock(trip) {
     const c = E.course(trip.courseId);
@@ -942,7 +970,6 @@
     const days = E.itinerary(trip), c = E.course(trip.courseId), cr = E.crew(trip.members);
     const f = trip.filters || { k: cr.kids, v: cr.veg, nh: cr.nospicy };
     const wx = trip.weather || {};
-    const foodOk = foodFilter(trip).ok;
     const co = E.cost(trip);
     const costLink = `<a class="plan-cost-link" href="#/trip/${trip.id}/money"><span class="pcl-t">💰 예상 경비 <b>${wonRange(co.total)}</b><small>항공권·숙소 찾기는 예산 탭에서</small></span><span aria-hidden="true">›</span></a>`;
     const hpick = co.pick && (HOTELS[trip.courseId] || []).find((h) => h.n === co.pick);
@@ -962,8 +989,7 @@
       ${shopBlock(c.c, trip)}
       <ol class="days">${days.map((d) => {
         const w = wx[d.date];
-        const foods = (d.f || []).filter((x) => foodOk(x[2]));
-        const { stops, used } = dayStops(trip, d), extra = foods.slice(used);
+        const { stops } = dayStops(trip, d);
         let prev = d.no === 1 ? (E.byShip(trip) ? FERRY[trip.courseId].to : c.airName) : null;
         return `<li class="day"><header><span class="d-no">${d.no}일차</span><h2>${esc(d.t)}</h2><span class="d-date">${esc(E.label(d.date))}${w ? ` · <span aria-hidden="true">${wxEmo(w)}</span> ${w.min}~${w.max}°${w.rain >= 50 ? ` · 비 ${w.rain}%` : ''}` : ''}</span></header>
           ${(() => { const n = (trip.hidden || []).filter((x) => x.startsWith(`${d.no}|`)).length; return n ? `<button class="btn small ghost" data-act="spot-restore" data-trip="${trip.id}" data-day="${d.no}">↺ 뺀 곳 ${n}개 되돌리기</button>` : ''; })()}
@@ -985,10 +1011,7 @@
                 ${!sp.port && !isAirport(sp) ? `<button class="sp-del" data-act="spot-hide" data-trip="${trip.id}" data-key="${esc(`${d.no}|${sp.n}`)}" aria-label="${esc(sp.n)} 일정에서 빼기">빼기</button>` : ''}</div>` : ''}${sp.x ? stationRow(sp) : ''}${ticketBox(trip, sp.n)}</div>
             </li>`;
           }).join('')}</ol>
-          ${d.s.length ? `<div class="food"><h3>🍽️ ${used ? '근처 맛집 더 보기' : '근처 맛집'}</h3>
-            ${extra.length ? `<ul>${extra.map(([n, q, tags]) => `<li>${ico(emo(n, EMO_FOOD, '🍽️'))}<a href="${maps(q)}" target="_blank" rel="noopener">${esc(n)}</a>${tags.includes('h') ? ' <small>🌶️ 매움</small>' : ''}</li>`).join('')}</ul>`
-              : used ? '' : '<p class="note">필터에 맞는 추천이 없어요. 아래 지도에서 찾아보세요.</p>'}
-            <a class="more-link" href="${maps(`${(d.s[d.s.length - 1] || d.s[0]).q} 맛집`)}" target="_blank" rel="noopener">이 근처 맛집 지도에서 더 보기</a></div>` : ''}
+          ${d.s.length ? eatBlock(trip, d, stops) : ''}
           ${dayShop(trip, d, d.no === days.length)}
           ${hotBox(trip, d)}
           ${couponBox(trip, d)}

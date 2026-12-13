@@ -821,6 +821,133 @@ window.TRIP_DATA = (function () {
     ]
   };
 
+  /* 🍽️ 맛집 순위 데이터 — 코스별. 그날 갈 곳·일정 이름(m 정규식)에 맞으면 그날 맛집 순위에 들어가요.
+   * pop 인기(3 꼭 가는 명물 · 2 인기 · 1 무난) · what 대표 메뉴 · p 1인 대략 가격 · w 웨이팅·이용 팁
+   * tags: k 아이 동반 무난 · v 채식 메뉴 있음 · h 매움. 순위 = 인기 + 우리 가족 구성·필터 맞춤. */
+  const EATS = {
+    'jp-kansai': [
+      { n: '이치란 라멘 도톤보리', q: 'Ichiran Dotonbori', e: '🍜', what: '돈코츠 라멘 (칸막이 1인석)', p: '1,000~1,500엔', w: '밤늦게까지 줄이 있어요. 아이 의자는 부족하니 오후 3~5시가 한가해요.', tags: 'k', pop: 3, m: '도톤보리' },
+      { n: '쿠쿠루 타코야키', q: 'Kukuru Dotonbori takoyaki', e: '🐙', what: '문어 큼직한 타코야키', p: '600~900엔', w: '서서 먹는 곳이 많아요. 속이 아주 뜨거우니 아이는 식혀서.', tags: 'k', pop: 3, m: '도톤보리' },
+      { n: '551 호라이 (부타만)', q: '551 Horai Namba', e: '🥟', what: '돼지고기 찐빵·만두', p: '200~800엔', w: '난바역 본점은 테이크아웃 줄이 빨리 줄어요. 간식·아침용으로 좋아요.', tags: 'k', pop: 3, m: '도톤보리|난바|구로몬' },
+      { n: '미즈노 오코노미야키', q: 'Mizuno okonomiyaki Dotonbori', e: '🥞', what: '야마이모 오코노미야키', p: '1,200~2,000엔', w: '30분~1시간 줄. 철판 자리라 아이는 화상 조심.', tags: 'kv', pop: 2, m: '도톤보리' },
+      { n: '키노피오 카페 (USJ)', q: "Kinopio's Cafe Universal Studios Japan", e: '🍄', what: '마리오 테마 피자·버거', p: '1,800~2,500엔', w: '닌텐도 월드 정리권이 있어야 들어가요. 점심 피크를 피해 11시 전에.', tags: 'k', pop: 3, m: '유니버설' },
+      { n: '니시키 시장', q: 'Nishiki Market Kyoto', e: '🍡', what: '꼬치·두유 도넛·절임 간식', p: '300~1,500엔', w: '걸으며 먹기는 금지인 곳이 많아요. 가게 앞에서 먹고 이동해요.', tags: 'kv', pop: 2, m: '교토|기온' },
+      { n: '교토 우동·소바', q: 'Kyoto udon soba Kiyomizu', e: '🍲', what: '유부우동·니신소바', p: '900~1,500엔', w: '기요미즈데라 언덕길 가게는 점심 줄이 있어요.', tags: 'kv', pop: 1, m: '교토|기요미즈' },
+      { n: '나카타니도 (떡 치기)', q: 'Nakatanidou Nara mochi', e: '🍡', what: '쑥떡 요모기모찌 (빠른 떡 치기 공연)', p: '200엔', w: '떡 치기 공연은 불규칙해요. 아이들이 아주 좋아해요.', tags: 'kv', pop: 3, m: '나라' },
+      { n: '쿠시카츠 다루마 (신세카이)', q: 'Kushikatsu Daruma Shinsekai', e: '🍢', what: '꼬치 튀김', p: '1,500~2,500엔', w: '소스 두 번 찍기 금지예요. 저녁엔 줄이 길어요.', tags: 'k', pop: 2, m: '오사카성|수족관|신세카이' },
+      { n: '구로몬 시장 해산물', q: 'Kuromon Market', e: '🦀', what: '참치·성게·가리비 구이', p: '1,000~4,000엔', w: '오전에 가야 신선하고 덜 붐벼요. 관광객 가격이라 비싼 편이에요.', tags: 'k', pop: 2, m: '구로몬' }
+    ],
+    'jp-tokyo': [
+      { n: '다이코쿠야 텐동 (아사쿠사)', q: 'Daikokuya Tempura Asakusa', e: '🍤', what: '진한 소스 텐동', p: '1,600~2,500엔', w: '점심에 30분 이상 줄. 11시 개점 직후가 좋아요.', tags: 'k', pop: 3, m: '아사쿠사' },
+      { n: '쓰키시마 몬자야키 거리', q: 'Tsukishima Monja Street', e: '🥘', what: '몬자야키 (철판 반죽 부침)', p: '1,500~2,500엔', w: '직원이 구워 주는 가게를 고르면 아이와 편해요.', tags: 'k', pop: 2, m: '아사쿠사|스카이트리' },
+      { n: '디즈니 파크 레스토랑', q: 'Tokyo Disneyland restaurant', e: '🏰', what: '테마 레스토랑·간식', p: '1,500~3,000엔', w: '앱 모바일 오더로 미리 주문하면 줄을 안 서요.', tags: 'kv', pop: 3, m: '디즈니' },
+      { n: '스시로·쿠라스시 (회전초밥)', q: 'Odaiba conveyor belt sushi', e: '🍣', what: '회전초밥 (터치 주문)', p: '1,500~2,500엔', w: '앱으로 번호표를 미리 받으면 기다리지 않아요. 아이 메뉴·디저트가 많아요.', tags: 'k', pop: 2, m: '오다이바|다이버시티' },
+      { n: '규카츠 모토무라 시부야', q: 'Gyukatsu Motomura Shibuya', e: '🥩', what: '돌판에 구워 먹는 규카츠', p: '1,600~2,500엔', w: '줄이 늘 있어요. 오후 3~5시가 한가해요.', tags: 'k', pop: 3, m: '시부야' },
+      { n: '이치란 라멘 시부야', q: 'Ichiran Shibuya', e: '🍜', what: '돈코츠 라멘', p: '1,000~1,500엔', w: '24시간 하는 지점이 있어 늦은 저녁에 좋아요.', tags: 'k', pop: 2, m: '시부야' },
+      { n: '함바그 (시부야)', q: 'Shibuya hamburg steak', e: '🍖', what: '철판 함바그', p: '1,300~2,000엔', w: '아이 입맛에 잘 맞아요.', tags: 'k', pop: 1, m: '시부야' },
+      { n: '하라주쿠 크레이프', q: 'Harajuku crepe Takeshita', e: '🍓', what: '생크림 과일 크레이프', p: '500~900엔', w: '다케시타 거리 간식. 사진 찍는 사람이 많아요.', tags: 'kv', pop: 2, m: '하라주쿠|다케시타' }
+    ],
+    'jp-fukuoka': [
+      { n: '이치란 라멘 본점 (나카스)', q: 'Ichiran Main Store Nakasu', e: '🍜', what: '돈코츠 라멘 (본점 한정 메뉴)', p: '1,000~1,500엔', w: '24시간이에요. 밤늦게도 줄이 있어요.', tags: 'k', pop: 3, m: '하카타|나카스|캐널' },
+      { n: '모츠나베', q: 'Hakata motsunabe', e: '🍲', what: '곱창 전골', p: '1,500~2,500엔', w: '저녁은 예약하는 게 좋아요. 아이는 곱창보다 면을 좋아해요.', tags: '', pop: 2, m: '하카타|나카스' },
+      { n: '나카스 포장마차 (야타이)', q: 'Nakasu yatai', e: '🏮', what: '라멘·어묵·꼬치', p: '1,000~2,500엔', w: '자리가 좁아요. 유모차는 어려워요. 비 오면 쉬는 집이 많아요.', tags: '', pop: 2, m: '포장마차|나카스' },
+      { n: '비스픽 롤케이크 (유후인)', q: 'B-speak Yufuin roll cake', e: '🍰', what: 'P롤 (롤케이크)', p: '400~1,500엔', w: '오후엔 매진될 때가 많아요. 오전에 가세요.', tags: 'kv', pop: 3, m: '유후인' },
+      { n: '금상 고로케 (유후인)', q: 'Kinsho Croquette Yufuin', e: '🥔', what: '금상 고로케', p: '200엔', w: '줄이 금방 줄어요. 뜨거우니 조심.', tags: 'kv', pop: 2, m: '유후인' },
+      { n: '나가하마 시장 근처 스시', q: 'Nagahama fish market sushi Fukuoka', e: '🍣', what: '신선한 스시·해산물 덮밥', p: '1,500~3,000엔', w: '점심이 저녁보다 싸요.', tags: 'k', pop: 1, m: '수족관|후쿠오카 타워' },
+      { n: '우메가에모찌 (다자이후)', q: 'Umegae mochi Dazaifu', e: '🍡', what: '팥 구운 찹쌀떡', p: '150엔', w: '참배길에 가게가 많아요. 갓 구운 걸 사세요.', tags: 'kv', pop: 3, m: '다자이후' }
+    ],
+    'jp-okinawa': [
+      { n: '오키나와 소바', q: 'Okinawa soba Naha', e: '🍜', what: '돼지갈비 소바', p: '800~1,200엔', w: '아이 입맛에 맞는 순한 국물이에요.', tags: 'k', pop: 2, m: '국제거리' },
+      { n: '포크타마고 오니기리', q: 'Pork Tamago Onigiri Naha', e: '🍙', what: '스팸·계란 주먹밥', p: '400~700엔', w: '아침 줄이 길어요. 공항점도 있어요.', tags: 'k', pop: 3, m: '국제거리|나하공항' },
+      { n: '블루씰 아이스크림', q: 'Blue Seal ice cream Kokusai', e: '🍦', what: '자색고구마·소금 우유 아이스크림', p: '400~600엔', w: '국제거리 곳곳에 있어요.', tags: 'kv', pop: 3, m: '국제거리|아메리칸' },
+      { n: '아구 돼지 샤브샤브', q: 'Agu pork shabu Motobu', e: '🍲', what: '오키나와 흑돼지 샤브샤브', p: '2,500~4,000엔', w: '츄라우미 근처는 점심 예약이 편해요.', tags: 'k', pop: 2, m: '츄라우미|코우리' },
+      { n: '타코라이스', q: 'Taco rice Okinawa', e: '🌮', what: '밥 위 타코 고기·치즈', p: '700~1,000엔', w: '아이용은 살사 빼 달라고 하세요.', tags: 'k', pop: 2, m: '중부|아메리칸|만좌모' }
+    ],
+    'jp-hokkaido': [
+      { n: '수프카레', q: 'Soup curry Sapporo', e: '🍛', what: '채소 듬뿍 수프카레', p: '1,300~2,000엔', w: '매운 단계를 0으로 고르면 아이도 먹어요.', tags: 'kv', pop: 3, m: '오도리|삿포로' },
+      { n: '징기스칸 (양고기 구이)', q: 'Jingisukan Daruma Susukino', e: '🐑', what: '철판 양고기 구이', p: '1,500~3,000엔', w: '옷에 냄새가 배어요. 비닐 커버를 주는 집이 많아요.', tags: '', pop: 3, m: '오도리|삿포로' },
+      { n: '오타루 초밥 거리', q: 'Otaru sushi street', e: '🍣', what: '해산물 초밥', p: '2,500~5,000엔', w: '점심 세트가 싸요.', tags: 'k', pop: 2, m: '오타루' },
+      { n: '르타오 본점', q: 'LeTAO Otaru main store', e: '🍰', what: '더블 프로마주 치즈케이크', p: '500~2,000엔', w: '2층 카페에서 먹을 수 있어요.', tags: 'kv', pop: 3, m: '오타루|르타오' },
+      { n: '삿포로 미소라멘', q: 'Sapporo miso ramen', e: '🍜', what: '진한 미소라멘', p: '900~1,300엔', w: '라멘 요코초(골목)는 좁아요. 유모차는 큰 가게로.', tags: 'k', pop: 2, m: '삿포로 아이들|모이와|시로이' }
+    ],
+    'cn-shanghai': [
+      { n: '딘타이펑', q: 'Din Tai Fung Shanghai', e: '🥟', what: '샤오룽바오', p: '80~150위안', w: '쇼핑몰 지점이 많아 아이와 편해요.', tags: 'kv', pop: 3, m: '와이탄|난징|신톈디' },
+      { n: '양씨생전 (셩지엔바오)', q: "Yang's Fried Dumplings Shanghai", e: '🥟', what: '바닥 바삭한 군만두', p: '20~40위안', w: '육즙이 뜨거워요. 한 입 물고 식혀서.', tags: 'k', pop: 3, m: '와이탄|난징' },
+      { n: '난샹 만두 (예원)', q: 'Nanxiang Steamed Bun Yuyuan', e: '🥟', what: '게살 샤오룽바오', p: '50~150위안', w: '1층 테이크아웃은 줄이 길고, 2~3층 식당이 편해요.', tags: 'k', pop: 2, m: '예원' },
+      { n: '수향마을 쫑즈', q: 'Zhujiajiao zongzi', e: '🍙', what: '대나무잎 찹쌀밥', p: '10~20위안', w: '길거리 간식이에요.', tags: 'k', pop: 1, m: '주자자오' }
+    ],
+    'cn-beijing': [
+      { n: '베이징 카오야 (오리구이)', q: 'Siji Minfu roast duck Wangfujing', e: '🦆', what: '베이징덕', p: '150~300위안', w: '유명한 집은 1시간 넘게 기다려요. 앱으로 번호표를 받거나 이른 저녁에.', tags: 'k', pop: 3, m: '왕푸징' },
+      { n: '자장몐', q: 'Beijing zhajiangmian', e: '🍜', what: '베이징식 짜장면', p: '30~50위안', w: '한국 짜장면보다 짜요. 아이는 소스를 조금만.', tags: 'k', pop: 2, m: '왕푸징|천단' },
+      { n: '무톈위 마을 송어구이', q: 'Mutianyu trout restaurant', e: '🐟', what: '송어구이', p: '80~150위안', w: '장성 내려와서 먹기 좋아요.', tags: 'k', pop: 2, m: '무톈위' },
+      { n: '만두집 (자금성 근처)', q: 'Jiaozi near Forbidden City', e: '🥟', what: '물만두 자오쯔', p: '30~60위안', w: '무게(량) 단위로 주문해요.', tags: 'kv', pop: 1, m: '자금성' }
+    ],
+    'hk-hkmo': [
+      { n: '팀호완 (딤섬)', q: 'Tim Ho Wan', e: '🥟', what: '차슈바오(소보로 빵) 딤섬', p: '100~150홍콩달러', w: '번호표 받고 기다려요. 오전이 한가해요.', tags: 'k', pop: 3, m: '침사추이|심포니' },
+      { n: '침차이키 완탕면', q: 'Tsim Chai Kee Noodle', e: '🍜', what: '새우 완탕면', p: '40~60홍콩달러', w: '합석이 기본이에요. 회전이 빨라요.', tags: 'k', pop: 2, m: '피크|빅토리아' },
+      { n: '로드 스토우즈 에그타르트', q: "Lord Stow's Bakery", e: '🥧', what: '포르투갈식 에그타르트', p: '12~15파타카 (1개)', w: '세나도 광장 근처에도 지점이 있어요.', tags: 'kv', pop: 3, m: '마카오|세나도' },
+      { n: '포르투갈식 치킨 (마카오)', q: 'Macau African chicken', e: '🍗', what: '아프리칸 치킨·바칼라우', p: '100~200파타카', w: '양이 많아 나눠 먹어요.', tags: 'k', pop: 2, m: '마카오' },
+      { n: '디즈니·오션파크 안 식당', q: 'Hong Kong Disneyland restaurant', e: '🏰', what: '테마 레스토랑', p: '120~200홍콩달러', w: '점심 피크 전 11시에 먹으면 덜 기다려요.', tags: 'kv', pop: 1, m: '디즈니|오션파크' }
+    ],
+    'tw-taipei': [
+      { n: '딘타이펑 본점 (신이)', q: 'Din Tai Fung Xinyi', e: '🥟', what: '샤오룽바오', p: '400~700대만달러', w: '번호표 후 1시간 넘게 기다릴 때가 많아요. 101 지점은 기다리며 구경하기 좋아요.', tags: 'kv', pop: 3, m: '101|융캉|타이베이 시내' },
+      { n: '라오허제 후자오빙', q: 'Raohe pepper bun', e: '🥯', what: '화덕 후추 고기빵', p: '60대만달러', w: '야시장 입구 줄이 길지만 빨리 줄어요.', tags: 'k', pop: 3, m: '라오허제|야시장' },
+      { n: '지파이 (닭튀김)', q: 'Taiwan ji pai fried chicken', e: '🍗', what: '얼굴만 한 닭튀김', p: '80~100대만달러', w: '안 맵게(부야오라) 말하면 돼요.', tags: 'k', pop: 2, m: '야시장|시먼딩' },
+      { n: '망고빙수', q: 'Smoothie House mango shaved ice', e: '🥭', what: '생망고 빙수', p: '200~300대만달러', w: '여름(5~9월)이 생망고 철이에요.', tags: 'kv', pop: 3, m: '융캉|101' },
+      { n: '우육면', q: 'Yongkang beef noodle', e: '🍜', what: '소고기 국수', p: '200~300대만달러', w: '맑은 국물(칭뚠)을 고르면 아이도 잘 먹어요.', tags: 'k', pop: 2, m: '융캉|중정' },
+      { n: '아메이차루 · 위위안 (지우펀)', q: 'Jiufen taro ball', e: '🍡', what: '토란 경단·땅콩 아이스크림 롤', p: '50~100대만달러', w: '좁은 골목이라 사람이 많아요.', tags: 'kv', pop: 2, m: '지우펀|예스진지' }
+    ],
+    'vn-danang': [
+      { n: '반쎄오 바즈엉', q: 'Banh xeo Ba Duong Da Nang', e: '🥞', what: '반쎄오 (베트남 부침개)', p: '5만~10만동', w: '골목 안에 있어요. 쌈 싸 먹는 법을 알려 줘요.', tags: 'k', pop: 3, m: '미케|한시장' },
+      { n: '미케비치 해산물', q: 'My Khe beach seafood restaurant', e: '🦐', what: '수조에서 고르는 해산물', p: '30만~60만동', w: '무게(kg)당 가격이니 주문 전에 꼭 확인하세요.', tags: 'k', pop: 2, m: '미케' },
+      { n: '반미 프엉 (호이안)', q: 'Banh Mi Phuong Hoi An', e: '🥖', what: '반미 (바게트 샌드위치)', p: '3만~5만동', w: '고수 빼 달라면 "콩 라우 텀"이에요.', tags: 'kv', pop: 3, m: '호이안' },
+      { n: '까오러우 (호이안)', q: 'Cao lau Hoi An', e: '🍜', what: '호이안 국수', p: '4만~7만동', w: '호이안에서만 먹을 수 있는 국수예요.', tags: 'k', pop: 2, m: '호이안' },
+      { n: '미꽝 1A', q: 'Mi Quang 1A Da Nang', e: '🍜', what: '미꽝 (비빔 쌀국수)', p: '4만~6만동', w: '현지인이 많이 가는 집이에요.', tags: 'k', pop: 2, m: '오행산|다낭' },
+      { n: '콩카페', q: 'Cong Caphe Da Nang', e: '🥥', what: '코코넛 커피 스무디', p: '4만~6만동', w: '아이에겐 코코넛 스무디(커피 없이).', tags: 'kv', pop: 2, m: '한시장|미케|오행산' }
+    ],
+    'vn-nhatrang': [
+      { n: '넴느엉 당반꾸옌', q: 'Nem nuong Dang Van Quyen Nha Trang', e: '🌯', what: '구운 돼지고기 쌈', p: '5만~10만동', w: '직접 싸 먹는 재미가 있어 아이들이 좋아해요.', tags: 'k', pop: 3, m: '나트랑 해변|도착' },
+      { n: '락깐 (숯불구이)', q: 'Lac Canh Nha Trang', e: '🔥', what: '테이블 숯불 고기·해산물', p: '15만~30만동', w: '연기가 많아요. 저녁 일찍 가세요.', tags: 'k', pop: 2, m: '나트랑 해변|포나가르' },
+      { n: '반깐', q: 'Banh can Nha Trang', e: '🥞', what: '작은 쌀 부침', p: '3만~5만동', w: '아침·간식으로 좋아요.', tags: 'k', pop: 2, m: '포나가르|머드' },
+      { n: '섬 해산물 점심', q: 'Nha Trang island seafood', e: '🦞', what: '투어 포함 해산물', p: '투어 포함', w: '투어에 점심이 들어 있는지 확인하세요.', tags: 'k', pop: 1, m: '호핑' }
+    ],
+    'th-bangkok': [
+      { n: '팁싸마이 팟타이', q: 'Thipsamai Pad Thai', e: '🍜', what: '계란 덮은 팟타이', p: '100~300바트', w: '저녁 줄이 길어요. 아이 것은 땅콩·고춧가루 빼고.', tags: 'k', pop: 3, m: '아이콘시암|왕궁|도착' },
+      { n: '쏨분 씨푸드', q: 'Somboon Seafood', e: '🦀', what: '푸팟퐁커리 (게 카레 볶음)', p: '400~800바트', w: '맵지 않아 아이도 잘 먹어요. 저녁은 예약하세요.', tags: 'k', pop: 3, m: '시암|아이들|아이콘시암' },
+      { n: '망고 찹쌀밥', q: 'Mango sticky rice Bangkok', e: '🥭', what: '망고 + 코코넛 찹쌀밥', p: '100~150바트', w: '3~6월이 망고 철이에요.', tags: 'kv', pop: 3, m: '아이콘시암|수상시장|시암' },
+      { n: '카오만가이', q: 'Khao man gai Pratunam', e: '🍗', what: '닭고기 덮밥', p: '50~100바트', w: '맵지 않아 아이 메뉴로 좋아요.', tags: 'k', pop: 2, m: '왕궁|왓포' },
+      { n: '쏨땀 (파파야 샐러드)', q: 'Som tam Bangkok', e: '🥗', what: '쏨땀', p: '60~120바트', w: '"마이 펫(안 맵게)"을 꼭 말하세요.', tags: 'vh', pop: 2, m: '왕궁|왓포' },
+      { n: '보트 국수', q: 'Boat noodles Bangkok', e: '🍜', what: '작은 그릇 국수', p: '15~30바트 (그릇당)', w: '여러 그릇 쌓아 먹어요.', tags: 'kh', pop: 2, m: '수상시장|기찻길' }
+    ],
+    'th-phuket': [
+      { n: '원천 (남부 태국 요리)', q: 'One Chun Phuket', e: '🍛', what: '게살 카레·남부 요리', p: '200~500바트', w: '올드타운의 인기 식당. 저녁은 예약하세요.', tags: 'k', pop: 3, m: '올드타운' },
+      { n: '미끼 (푸켓식 국수)', q: 'Mee hokkien Phuket', e: '🍜', what: '푸켓식 볶음 국수', p: '60~120바트', w: '맵지 않아요.', tags: 'k', pop: 2, m: '올드타운|빅부다' },
+      { n: '빠통 해산물·똠얌꿍', q: 'Patong seafood restaurant', e: '🦐', what: '똠얌꿍·해산물', p: '300~800바트', w: '해변 식당은 비싸요. 한 블록 안쪽이 싸요.', tags: 'kh', pop: 2, m: '빠통' },
+      { n: '파인애플 볶음밥', q: 'Pineapple fried rice Phuket', e: '🍍', what: '파인애플 볶음밥', p: '120~200바트', w: '아이들이 좋아해요.', tags: 'kv', pop: 2, m: '빠통|워터파크' }
+    ],
+    'ph-cebu': [
+      { n: '주부촌 레촌', q: 'Zubuchon Cebu', e: '🐖', what: '레촌 (통돼지 구이)', p: '300~600페소', w: '껍질이 바삭해요. 몰 안 지점이 편해요.', tags: 'k', pop: 3, m: '세부 시티|SM' },
+      { n: '수투길 해산물', q: 'Cebu seafood sutukil', e: '🐟', what: '고른 해산물 굽고·끓이고·회로', p: '500~1,000페소', w: '무게당 가격이니 미리 확인하세요.', tags: 'k', pop: 2, m: '리조트|막탄' },
+      { n: '졸리비', q: 'Jollibee Cebu', e: '🍗', what: '필리핀 치킨·스파게티', p: '150~300페소', w: '아이들이 가장 좋아하는 필리핀 체인이에요.', tags: 'k', pop: 2, m: '세부 시티|SM|도착' },
+      { n: '섬 해산물 바비큐', q: 'Cebu island hopping lunch', e: '🍢', what: '호핑 투어 점심', p: '투어 포함', w: '포함 여부를 확인하세요.', tags: 'k', pop: 1, m: '호핑' },
+      { n: '망고 셰이크', q: 'Cebu mango shake', e: '🥭', what: '생망고 셰이크', p: '100~200페소', w: '어디서나 맛있어요.', tags: 'kv', pop: 2, m: '리조트' }
+    ],
+    'my-kk': [
+      { n: '웰컴 시푸드', q: 'Welcome Seafood Restaurant Kota Kinabalu', e: '🦐', what: '수조 해산물 요리', p: '50~120링깃', w: '저녁엔 아주 붐벼요. 일찍 가세요.', tags: 'k', pop: 3, m: '워터프론트|필리피노' },
+      { n: '필리피노 야시장 꼬치', q: 'Filipino Market Kota Kinabalu', e: '🍢', what: '해산물·닭꼬치 구이', p: '10~40링깃', w: '바닥이 미끄러워요. 아이 손을 꼭 잡으세요.', tags: 'k', pop: 2, m: '필리피노|야시장' },
+      { n: '락사', q: 'Laksa Kota Kinabalu', e: '🍜', what: '코코넛 카레 국수', p: '10~20링깃', w: '조금 매워요.', tags: 'h', pop: 2, m: '워터프론트|도착' },
+      { n: '사테 (꼬치)', q: 'Satay Tanjung Aru', e: '🍢', what: '땅콩소스 꼬치', p: '10~25링깃', w: '해 질 녘 먹으며 노을을 봐요.', tags: 'k', pop: 2, m: '탄중아루' }
+    ],
+    'sg-singapore': [
+      { n: '티안티안 치킨라이스', q: 'Tian Tian Hainanese Chicken Rice', e: '🍗', what: '하이난식 치킨라이스', p: '5~8싱가포르달러', w: '맥스웰 호커센터 안. 점심 줄이 길어요.', tags: 'k', pop: 3, m: '차이나타운|맥스웰|도착' },
+      { n: '점보 칠리크랩', q: 'Jumbo Seafood Riverside', e: '🦀', what: '칠리크랩 + 번', p: '60~120싱가포르달러', w: '예약 필수. 블랙페퍼 크랩이 덜 매워요.', tags: 'kh', pop: 3, m: '가든스|마리나' },
+      { n: '라우파삿 (사테 거리)', q: 'Lau Pa Sat satay street', e: '🍢', what: '사테 꼬치', p: '10~25싱가포르달러', w: '사테 거리는 저녁 7시부터 열려요.', tags: 'k', pop: 2, m: '가든스|마리나' },
+      { n: '야쿤 카야토스트', q: 'Ya Kun Kaya Toast', e: '🍞', what: '카야잼 토스트 + 반숙 계란', p: '5~8싱가포르달러', w: '아침 메뉴로 좋아요. 공항에도 있어요.', tags: 'kv', pop: 2, m: '쥬얼|창이|도착' },
+      { n: '송파 바쿠테', q: 'Song Fa Bak Kut Teh', e: '🍲', what: '돼지갈비 후추 국물', p: '10~20싱가포르달러', w: '국물 리필이 돼요. 아이도 잘 먹어요.', tags: 'k', pop: 3, m: '차이나타운|마리나' },
+      { n: '유니버설·동물원 안 식당', q: 'Universal Studios Singapore restaurant', e: '🎢', what: '테마 레스토랑', p: '15~30싱가포르달러', w: '11시 전에 먹으면 덜 기다려요.', tags: 'kv', pop: 1, m: '유니버설|동물원' }
+    ]
+  };
+
   const CLIMATE = {
     c: { name: '추움', items: ['패딩·두꺼운 외투', '핫팩', '장갑·목도리·모자', '보습 크림·립밤'] },
     m: { name: '선선함', items: ['가벼운 겉옷 (아침저녁 쌀쌀)', '긴팔·긴바지'] },
@@ -885,5 +1012,5 @@ window.TRIP_DATA = (function () {
     ['🧴', '화장품 뚜껑은 랩으로 한 번 감기', '깨지기 쉬운 건 옷 사이에 넣어요.']
   ];
 
-  return { BAG_RULES, PACK_TIPS, COUNTRIES, COURSES, AIRPORTS, CLIMATE, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, STYLES, FIT, COUPONS, HOT, SHOP };
+  return { BAG_RULES, PACK_TIPS, COUNTRIES, COURSES, AIRPORTS, CLIMATE, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, STYLES, FIT, COUPONS, HOT, SHOP, EATS };
 })();

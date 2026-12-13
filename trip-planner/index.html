@@ -1016,6 +1016,20 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 .day-shop ul { margin: 6px 0 0; padding-left: 4px; list-style: none; display: grid; gap: 4px; font-size: .875rem; }
 .day-shop small { color: var(--muted); }
 .day-shop li.want { font-weight: 600; }
+/* 🍽️ 그날 맛집 순위 */
+.eats h3 { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: .9375rem; }
+.eats h3 small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
+.eat-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.food .eat-list > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px 0; margin: 0; border-top: 1px solid var(--line); }
+.food .eat-list > li:first-child { border-top: 0; }
+.eat-list > li.in-plan { background: color-mix(in srgb, var(--sign) 12%, transparent); border-radius: var(--radius-s); }
+.eat-rank { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-weight: 700; font-size: .875rem; }
+.eat-rank.top { background: var(--alert); }
+.eat-main { display: grid; gap: 4px; min-width: 0; }
+.eat-main .sp-tags { margin: 0; }
+.eat-what { font-size: .875rem; }
+.eat-tip { font-size: .8125rem; color: var(--muted); line-height: 1.5; }
+.eat-main .t-book { margin-top: 2px; }
 </style>
 </head>
 <body>
