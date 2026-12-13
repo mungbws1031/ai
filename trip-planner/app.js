@@ -518,6 +518,45 @@
   }
   let depOpen = null;
 
+  /* ── 🎫 남은 좌석 바로 찾기 (항공권·배편) — 날짜·인원을 채운 검색 결과를 연다 ── */
+  const ymd = (d) => d.replace(/-/g, '');
+  function paxOf(trip) {
+    const n = (t) => trip.members.filter((m) => t.includes(m.type)).length;
+    return { a: n(['adult', 'senior']) || 1, c: n(['child']), i: n(['infant']) };
+  }
+  function bookLinks(trip) {
+    const c = E.course(trip.courseId), back = E.addDays(trip.start, trip.nights), x = paxOf(trip);
+    if (E.byShip(trip)) {
+      const fy = FERRY[trip.courseId], q = (t) => `https://search.naver.com/search.naver?query=${encodeURIComponent(t)}`;
+      return [
+        { e: '🟢', n: '네이버 검색', h: q(`${fy.search} ${E.label(trip.start).replace(/ \(.\)/, '')}`) },
+        ...(fy.ops || []).map((o) => ({ e: o[2] || '⛴️', n: o[1], h: q(o[0]) })),
+        { e: '🔴', n: '구글 검색', h: `https://www.google.com/search?q=${encodeURIComponent(fy.search)}` }
+      ];
+    }
+    const from = trip.from, to = c.air, a = trip.start, b = back;
+    return [
+      { e: '🟢', n: '네이버 항공권', h: `https://flight.naver.com/flights/international/${from}-${to}-${ymd(a)}/${to}-${from}-${ymd(b)}?adult=${x.a}&child=${x.c}&infant=${x.i}&fareType=Y` },
+      { e: '🔵', n: '스카이스캐너', h: `https://www.skyscanner.co.kr/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/${ymd(a).slice(2)}/${ymd(b).slice(2)}/?adults=${x.a}&children=${x.c}&infants=${x.i}` },
+      { e: '🔴', n: '구글 항공권', h: flights(from, to, a, b) },
+      { e: '🟣', n: '트립닷컴', h: `https://kr.trip.com/flights/showfarefirst?dcity=${from.toLowerCase()}&acity=${to.toLowerCase()}&ddate=${a}&rdate=${b}&triptype=rt&class=y&quantity=${x.a}&childqty=${x.c}&babyqty=${x.i}&locale=ko-KR&curr=KRW` }
+    ];
+  }
+  function bookCard(trip, opt = {}) {
+    const ph = phase(trip); if (ph.kind !== 'before') return '';
+    const ship = E.byShip(trip), c = E.course(trip.courseId), x = paxOf(trip), back = E.addDays(trip.start, trip.nights);
+    const fy = ship ? FERRY[trip.courseId] : null;
+    const who = [`어른 ${x.a}`, x.c ? `아이 ${x.c}` : '', x.i ? `아기 ${x.i}` : ''].filter(Boolean).join(' · ');
+    const route = ship ? `${fy.from} → ${fy.to}` : `${trip.from} → ${c.air} (${c.airName})`;
+    const body = `
+      <p class="bk-route"><span class="dep-pin" aria-hidden="true">${ship ? '⛴️' : '✈️'}</span><span><b>${esc(route)}</b><small>${esc(E.label(trip.start))} 가는 날 · ${esc(E.label(back))} 오는 날 · ${esc(who)}</small></span></p>
+      <div class="nav-grid bk-grid">${bookLinks(trip).map((l) => `<a class="nav-btn bk-btn" href="${esc(l.h)}" target="_blank" rel="noopener"><span aria-hidden="true">${l.e}</span>${esc(l.n)}<span class="sr-only"> (새 창)</span></a>`).join('')}</div>
+      <p class="note">${ship ? '배편은 운항 요일이 정해져 있고 자주 바뀌어요. 남은 객실·가격은 운항사 예약 화면에서 확인하세요. 가족실은 빨리 마감돼요.' : '날짜·인원을 채워서 열어요. 남은 좌석과 가격은 열린 화면에서 실시간으로 보여요. 아이 나이를 물으면 돌아오는 날 기준 만 나이로 넣으세요.'}</p>`;
+    if (opt.section) return `<section class="book" aria-label="${ship ? '배편' : '항공권'} 바로 찾기"><h2>🎫 ${ship ? '배편' : '항공권'} 남은 자리 바로 찾기</h2>${body}</section>`;
+    const done = (taskList(trip).find((t) => t.id === 'flight') || {}).done;
+    return `<details class="depart book"${done ? '' : ' open'}><summary>🎫 ${ship ? '배편' : '항공권'} 남은 자리 찾기 <small>${done ? '예약 완료' : esc(route)}</small></summary>${body}</details>`;
+  }
+
   function viewTasks(trip) {
     const all = taskList(trip), t = E.today();
     const late = all.filter((x) => !x.done && x.date < t), now = all.filter((x) => !x.done && x.date === t);
@@ -528,6 +567,7 @@
     const notifOn = 'Notification' in window && Notification.permission === 'granted';
     return `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><span style="width:${pct}%"></span><em>${done.length}/${all.length} 끝냄</em></div>
       ${departCard(trip)}
+      ${bookCard(trip)}
       ${!notifOn ? `<div class="banner"><p>알림을 켜면 할 일을 끝낼 때까지 ${INTENSITY[S.settings.intensity][1]} 알려드려요.</p><button class="btn small primary" data-act="notif">알림 켜기</button></div>` : ''}
       ${sec('지금 처리할 것', late, '날짜가 지났어요. 빨간 줄은 놓치면 되돌릴 수 없는 일이에요.')}
       ${sec('오늘', now)}
@@ -574,8 +614,7 @@
         <p class="m-total">${wonRange(co.total)}</p>
         <dl><dt>${ship ? '배편' : '항공권'}</dt><dd>${co.air[1] ? `${wonRange(co.air)} <small>(왕복 1인 ${(ship ? FERRY[trip.courseId].fare : FARE[trip.courseId]).join('~')}만원 기준${trip.members.some((m) => m.type === 'infant') ? ' · 아기는 약 10%' : ''})</small>` : '정보 없음'}</dd>
           <dt>숙소</dt><dd>${co.hotel ? `${won(co.hotel)} <small>(1박 ${won(co.night)} × ${trip.nights}박${co.rooms > 1 ? ` × ${co.rooms}실` : ''})</small>` : '정보 없음'}</dd></dl>
-        ${ship ? `<a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(FERRY[trip.courseId].search)}" target="_blank" rel="noopener">배편 시간표·가격 찾아보기</a>
-        <p class="note">⛴ ${esc(FERRY[trip.courseId].from)} → ${esc(FERRY[trip.courseId].to)} · ${esc(FERRY[trip.courseId].time)}. 운항 여부·요금은 운항사에서 꼭 확인하세요.</p>` : `<a class="btn small" href="${flights(trip.from, c.air, trip.start, back)}" target="_blank" rel="noopener">이 날짜 항공권 실시간 가격 보기</a>`}
+        ${ship ? `<p class="note">⛴ ${esc(FERRY[trip.courseId].from)} → ${esc(FERRY[trip.courseId].to)} · ${esc(FERRY[trip.courseId].time)}. 운항 여부·요금은 운항사에서 꼭 확인하세요.</p>` : ''}
         <p class="note">${ship ? '배편' : '항공권'}은 비수기 대략 범위예요. 방학·연휴엔 더 비싸요. 식비·입장료·교통비는 빠져 있어요.</p></section>
       ${hs.length ? `<section class="hotels"><h2>인기 숙소 <small>${esc(c.base)} 근처</small></h2>
         <ul>${hs.map((h) => `<li class="hotel">
@@ -713,7 +752,7 @@
     const edit = `<details class="bud-edit"${budOpen === trip.id ? ' open' : ''}><summary>💰 예산 바꾸기</summary>
       <label>전체 예산 (만원)<input type="number" inputmode="numeric" min="1" step="1" data-act="budget" data-trip="${trip.id}" value="${Math.round(b.total / 1e4)}"></label>
       <p class="note">처음 값은 ${E.byShip(trip) ? '배' : '항공'}+숙소 예상 최댓값에 1인 하루 7만원(식비·교통·입장료)을 더한 금액이에요. 이미 결제한 항공·숙소도 "적기"로 넣어 두면 남은 돈이 정확해져요.</p></details>`;
-    return head + form + breakdown + log + settle + edit + `<h2 class="sec-title">예상 경비 · 예약</h2>` + costBlock(trip);
+    return head + form + breakdown + log + settle + edit + `<h2 class="sec-title">예상 경비 · 예약</h2>` + bookCard(trip, { section: true }) + costBlock(trip);
   }
   function viewPack(trip) {
     const groups = E.packing(trip), p = trip.packed || {};

@@ -736,6 +736,18 @@ section.depart { padding-top: 4px; margin: 10px 0 14px; }
 .nav-btn:hover { background: #1A52B8; }
 .nav-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--sign); }
 @media (max-width: 359px) { .nav-grid { grid-template-columns: 1fr; } .depart { padding-left: 12px; padding-right: 12px; } }
+/* ── 🎫 항공권·배편 바로 찾기 ── */
+.book { margin-top: 10px; }
+section.book { padding: 4px 16px 16px; margin: 10px 0 14px; border-radius: var(--r-panel); background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
+.book h2 { font-size: var(--fs-m); margin: 12px 0 8px; }
+.bk-route { display: flex; align-items: center; gap: 10px; margin: 4px 0 4px; }
+.bk-route > span:last-child { display: grid; min-width: 0; }
+.bk-route b { overflow-wrap: anywhere; }
+.bk-route small { color: var(--muted); font-size: var(--fs-xs); }
+.bk-btn { background: #0F7A5A; }
+.book[open] > summary small { display: none; }
+.bk-btn:hover { background: #0B664B; }
+@media (max-width: 359px) { section.book { padding-left: 12px; padding-right: 12px; } }
 </style>
 </head>
 <body>

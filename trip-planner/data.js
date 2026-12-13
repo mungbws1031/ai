@@ -545,13 +545,13 @@ window.TRIP_DATA = (function () {
    * fare: 왕복 1인 대략 범위(만원, 직접 정한 참고값 — 객실 등급에 따라 크게 달라짐) */
   const FERRY = {
     'jp-fukuoka': { from: '부산항 국제여객터미널', fromQ: 'Busan Port International Passenger Terminal', to: '하카타항', toQ: 'Hakata Port International Terminal',
-      time: '쾌속선 약 3~4시간 · 야간 페리는 밤에 타서 아침 도착', fare: [15, 35], search: '부산 후쿠오카 배편 예약',
+      time: '쾌속선 약 3~4시간 · 야간 페리는 밤에 타서 아침 도착', fare: [15, 35], search: '부산 후쿠오카 배편 예약', ops: [['뉴카멜리아 부산 후쿠오카 예약', '뉴카멜리아', '🛳️'], ['부산 후쿠오카 쾌속선 예약', '쾌속선', '🚤']],
       tip: '야간 페리는 숙박비가 하루 빠지는 대신 일정이 반나절 늦게 시작해요. 쾌속선은 파도가 높으면 결항이 잦아요.' },
     'jp-kansai': { from: '부산항 국제여객터미널', fromQ: 'Busan Port International Passenger Terminal', to: '오사카항 (코스모스퀘어)', toQ: 'Osaka Port International Ferry Terminal',
-      time: '야간 페리 약 18~19시간 (오후 출발 → 다음 날 오전 도착)', fare: [30, 60], search: '부산 오사카 배편 예약',
+      time: '야간 페리 약 18~19시간 (오후 출발 → 다음 날 오전 도착)', fare: [30, 60], search: '부산 오사카 배편 예약', ops: [['팬스타드림 부산 오사카 예약', '팬스타', '🛳️']],
       tip: '배에서 하룻밤 자요. 가족실(개별 객실)을 잡으면 아이가 편하게 잘 수 있어요. 일정이 하루 늘어나요.' },
     'cn-beijing': { from: '인천항 국제여객터미널', fromQ: 'Incheon Port International Passenger Terminal', to: '톈진항 → 베이징 (고속철 약 30분)', toQ: 'Tianjin International Cruise Home Port',
-      time: '야간 페리 약 24시간 + 톈진에서 베이징까지 기차', fare: [30, 55], search: '인천 톈진 배편 예약',
+      time: '야간 페리 약 24시간 + 톈진에서 베이징까지 기차', fare: [30, 55], search: '인천 톈진 배편 예약', ops: [['인천항 국제여객터미널 톈진 운항 시간표', '운항 시간표', '🗓️']],
       tip: '이동만 하루가 넘게 걸려요. 시간 여유가 있고 배 여행 자체를 즐기고 싶을 때 추천해요.' }
   };
 
