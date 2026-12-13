@@ -57,4 +57,11 @@ async function toFind(page) {
   if (!(await page.locator("#view-find.active").count())) await page.click('.nav button[data-view="find"]');
 }
 
-module.exports = { openApp, engineSnapshot, APP_URL, pageUrl, loadPlaywright, toFind };
+/* 스크롤 요리 모드: 화면 가운데의 단계가 '지금 단계' */
+const NOW = "#dishSheet .cook-card.now";
+async function toStep(page, n) {
+  await page.locator(`#dishSheet .cook-card[data-step="${n}"]`).evaluate(el => el.scrollIntoView({ block: "center" }));
+  await page.waitForSelector(`#dishSheet .cook-card.now[data-step="${n}"]`);
+}
+
+module.exports = { NOW, toStep, openApp, engineSnapshot, APP_URL, pageUrl, loadPlaywright, toFind };
