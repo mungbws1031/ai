@@ -792,6 +792,77 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 .h-acts .btn, .h-acts .tag-btn { min-height: 44px; font-size: .875rem; }
 .h-pick[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 @media (max-width: 359px) { .h-nums { grid-template-columns: 1fr; } .fgroup { padding-left: 12px; padding-right: 12px; } .est-row { margin: 0 -12px; padding-left: 12px; padding-right: 12px; } }
+/* ── 묶음: 여행 설정 · 출발 준비 · 할 일 · 일정 ── */
+.trip-set { margin: 12px 0 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.trip-set > * + * { border-top: 1px solid var(--line); }
+.trip-set .date-edit { margin: 0; border-radius: 0; box-shadow: none; }
+.trip-set .date-edit summary { gap: 8px; }
+.trip-set .date-edit summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-size: .75rem; }
+.trip-set .fam-link { margin: 0; border-radius: 0; box-shadow: none; background: none; min-height: 48px; padding: 0 16px; }
+.trip-set .trip-del { display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; padding: 0 16px; border: 0; border-radius: 0; box-shadow: none; background: none; text-align: left; font-size: .875rem; }
+.grp-stack { margin: 16px 0 8px; }
+.grp-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1rem; font-weight: 600; line-height: 1.25; }
+.grp-stack > .depart, .grp-stack > .book { margin: 0; }
+.grp-stack > * + * { margin-top: 8px !important; }
+.t-sec { margin-top: 24px; }
+.t-sec > h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+
+/* 할 일 한 줄: '자세히'를 오른쪽 위로 올려 빈 줄 없애기 */
+.task { position: relative; }
+.task:has(.t-more) > .check { padding-right: 88px; }
+.t-more { padding: 0 16px 0 52px; }
+.t-more[open] { padding-bottom: 16px; }
+.t-more > summary { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border-radius: 99px; list-style: none; color: var(--muted); font-size: .8125rem; }
+.t-more > summary::-webkit-details-marker { display: none; }
+.t-more > summary::after { content: '▾'; font-size: .75rem; }
+.t-more[open] > summary::after { content: '▴'; }
+.t-more > summary:hover { background: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
+.t-more p { margin: 0 0 8px; }
+
+/* 일정: 맨 위 경비+맛집 필터 한 카드, 장소마다 작은 카드 */
+.plan-top { margin: 0 0 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.plan-top .plan-cost-link { margin: 0; border-radius: 0; box-shadow: none; background: none; }
+.plan-top .filter { margin: 0; padding: 12px 16px 16px; border-top: 1px dashed var(--line); gap: 8px; }
+.plan-top .filter > span { flex-basis: 100%; color: var(--ink); font-weight: 500; font-size: .875rem; }
+.spot { padding: 0 0 12px 20px; }
+.sp-card { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 3%, var(--paper)); box-shadow: 0 0 0 1px var(--line); }
+.sp-card .sp-main { flex-wrap: nowrap; gap: 8px; }
+.sp-card .sp-name { font-weight: 600; line-height: 1.35; }
+.sp-card .warn { margin: 0; }
+.sp-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.sp-tags .meal-tag { margin: 0; }
+.sp-del { margin: 0 0 0 auto; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); color: var(--muted); font: inherit; font-size: .75rem; cursor: pointer; }
+.sp-del:hover { color: var(--ink); border-color: var(--ink); }
+.spot::before { top: 40px; }
+.food { margin-top: 8px; padding: 12px 0 0; border-top: 1px dashed var(--line); }
+@media (max-width: 359px) { .task:has(.t-more) > .check { padding-right: 12px; padding-bottom: 48px; } .t-more > summary { top: auto; bottom: 0; left: 44px; right: auto; } .t-more[open] > summary { position: static; margin-left: -8px; } }
+
+/* 200% 확대에서 일정 카드가 넘치지 않게 */
+.days { grid-template-columns: minmax(0, 1fr); }
+.day, .sp-card, .sp-main { min-width: 0; }
+.sp-name, .day header h2 { overflow-wrap: anywhere; }
+/* ── 지난 이유 · 출발 공항 칩 · 디즈니 입장권 ── */
+.t-late { display: block; margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--est) 8%, var(--paper)); color: var(--ink); font-size: .8125rem; line-height: 1.5; letter-spacing: 0; }
+.task.done .t-late { display: none; }
+.from-set { padding: 12px 16px; border-top: 1px solid var(--line); }
+.fs-t { margin: 0 0 8px; font-weight: 700; font-size: .9375rem; }
+.fs-t small { font-weight: 400; color: var(--muted); font-size: .75rem; margin-left: 4px; }
+.from-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.from-chips .tag-btn { min-width: 0; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px; font-size: .875rem; }
+.from-chips .tag-btn small { font-family: var(--mono); font-size: .6875rem; opacity: .75; }
+.book .from-chips { margin-bottom: 12px; }
+.tix { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.tix > summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 700; font-size: .9375rem; }
+.tix-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.tix-list li { padding: 12px; border-radius: 12px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.tix-h { margin: 0 0 4px; }
+.tix-fit, .tix-per { margin: 0 0 4px; font-size: .8125rem; line-height: 1.5; }
+.tix-per { color: var(--muted); }
+.tix .note a { color: inherit; }
+.sp-card { grid-template-columns: minmax(0, 1fr); }
+.tix .est { white-space: normal; }
+.tix-list .est-row { margin: 8px -12px 0; padding: 8px 12px 0; }
+@media (max-width: 359px) { .tix-list .est-row { grid-template-columns: 1fr; } .tix-list .est-row .est { text-align: left; } }
 </style>
 </head>
 <body>
