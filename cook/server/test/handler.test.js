@@ -8,6 +8,8 @@ const DAY = "2026-12-11";
 const DEV = "abcdefgh-1234-5678";
 const ID = "abcdefghijk";
 const PASTE = "마약계란 레시피: 계란 6개 삶고 간장 5큰술 설탕 2큰술 물 반컵에 하루 재워요";
+const MENU_RAW = { ok: true, year: 2026, month: 12, days: [{ day: 1, lunch: ["카레라이스"], snack: ["바나나"] }] };
+const IMG = "aGVsbG8=";
 const RAW = {
   ok: true, name: "마약계란", servings: 2,
   ingredients: [{ n: "계란", a: 6, u: "개" }],
@@ -15,18 +17,19 @@ const RAW = {
   warnings: [], kid: { tip: "", changes: [], allergens: [], choking: [], splitBefore: 0 },
 };
 
-function setup({ ai = async () => RAW, yt, kv: init = {}, env: envOver = {} } = {}) {
+function setup({ ai = async () => RAW, yt, menu = async () => MENU_RAW, kv: init = {}, env: envOver = {} } = {}) {
   const store = new Map(Object.entries(init));
   const puts = [];
   const QUOTA = {
     get: async (k) => (store.has(k) ? store.get(k) : null),
     put: async (k, v, o) => { store.set(k, v); puts.push(o); },
   };
-  const calls = { yt: 0, ai: 0 };
+  const calls = { yt: 0, ai: 0, menu: 0 };
   const deps = {
     now: () => NOW,
     fetchVideoText: async (...a) => { calls.yt++; return yt ? yt(...a) : { title: "초간단 마약계란", channel: "요리곰", text: "글" }; },
     askClaude: async (...a) => { calls.ai++; return ai(...a); },
+    askMenu: async (...a) => { calls.menu++; return menu(...a); },
   };
   const env = { ANTHROPIC_API_KEY: "x", YOUTUBE_API_KEY: "y", MODEL: "m", DEVICE_DAILY: "10", GLOBAL_DAILY: "300", QUOTA, ...envOver };
   const call = (body, { origin = "https://localhost", device = DEV, method = "POST", path = "/api/recipe", raw } = {}) => {
@@ -178,4 +181,70 @@ test("기록 안 남김", async () => {
   assert.ok(!all.includes(ID), all);
   assert.ok(!all.includes(DEV), all);
   assert.ok(!all.includes("간장 5큰술"), all);
+});
+
+function captureLogs() {
+  const logged = [];
+  const orig = { log: console.log, error: console.error, warn: console.warn, info: console.info };
+  for (const k of Object.keys(orig)) console[k] = (...a) => logged.push(a);
+  return { logged, restore: () => Object.assign(console, orig) };
+}
+
+test("식단 사진: 정상", async () => {
+  const t = setup();
+  const r = await t.call({ image: IMG }, { path: "/api/menu" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await json(r), MENU_RAW);
+  assert.equal(t.calls.menu, 1);
+  assert.equal(t.calls.ai, 0);
+  assert.equal(t.store.get(`d:${DAY}:${DEV}`), "1");
+  assert.equal(t.store.get(`g:${DAY}`), "1");
+});
+
+test("식단 사진: 잘못된 몸통은 bad_input, AI 호출 없음", async () => {
+  for (const body of [{}, { image: 5 }, { image: "" }, { image: "a".repeat(4000001) }]) {
+    const t = setup();
+    const r = await t.call(body, { path: "/api/menu" });
+    assert.equal(r.status, 400);
+    assert.equal((await json(r)).reason, "bad_input");
+    assert.equal(t.calls.menu, 0);
+  }
+});
+
+test("식단 사진: 4,000,000자는 받는다", async () => {
+  const t = setup();
+  assert.equal((await t.call({ image: "a".repeat(4000000) }, { path: "/api/menu" })).status, 200);
+});
+
+test("식단 사진: 레시피와 같은 하루 한도", async () => {
+  const t = setup({ kv: { [`d:${DAY}:${DEV}`]: "10" } });
+  const r = await t.call({ image: IMG }, { path: "/api/menu" });
+  assert.equal(r.status, 429);
+  assert.equal((await json(r)).reason, "device_limit");
+  assert.equal(t.calls.menu, 0);
+});
+
+test("식단 사진: 식단표가 아니면 not_menu", async () => {
+  const t = setup({ menu: async () => ({ ok: false, year: null, month: null, days: [] }) });
+  const r = await t.call({ image: IMG }, { path: "/api/menu" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await json(r), { ok: false, reason: "not_menu" });
+});
+
+test("식단 사진: AI 오류는 upstream, 기록은 코드만", async () => {
+  const c = captureLogs();
+  let r;
+  try { r = await setup({ menu: async () => { throw { code: "upstream" }; } }).call({ image: IMG }, { path: "/api/menu" }); }
+  finally { c.restore(); }
+  assert.equal(r.status, 502);
+  assert.equal((await json(r)).reason, "upstream");
+  assert.deepEqual(c.logged, [["menu_error", "upstream"]]);
+});
+
+test("식단 사진: OPTIONS와 출처", async () => {
+  const t = setup();
+  assert.equal((await t.call(null, { path: "/api/menu", method: "OPTIONS" })).status, 204);
+  const bad = await t.call({ image: IMG }, { path: "/api/menu", origin: "https://evil.example" });
+  assert.equal(bad.status, 403);
+  assert.equal(t.calls.menu, 0);
 });
