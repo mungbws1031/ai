@@ -550,6 +550,8 @@
   .kind-desc{font-size:13.5px;color:var(--muted);margin-bottom:8px;line-height:1.5}
   .kind-list{display:flex;flex-wrap:wrap;gap:6px}
   .kind-dish{min-height:44px;padding:8px 12px;font-family:var(--body);font-size:14px;font-weight:700;border:1.5px solid var(--border);border-radius:999px;background:#fff;color:var(--text);cursor:pointer}
+  .kind-ext{min-height:44px;padding:8px 12px;font-family:var(--body);font-size:14px;font-weight:700;border:1.5px dashed #d6392f;border-radius:999px;background:#fff;color:#b52d24;cursor:pointer}
+  .kind-ext-hd{margin-top:14px}.kind-ext-hd small{display:block;font-weight:500;color:var(--muted);font-size:12px}
   .toastmsg{position:fixed;left:50%;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 64px);transform:translateX(-50%);background:#2B2620;color:#fff;border-radius:99px;padding:9px 16px;font-size:13px;font-weight:700;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;max-width:90%}
   .toastmsg.show{opacity:1}
   .style-cart-btn{margin-top:10px}
@@ -2249,11 +2251,16 @@ buildSense();
 
 /* ── 음식 종류로 고르기 (한 요리가 여러 종류에 들어갈 수 있어요) ── */
 const KIND_NAMES={
+  sns:["로제떡볶이","마약계란","접는 김밥","오이탕탕이","양배추 계란전","치즈 감자채전","대파 계란볶음밥","라이스페이퍼 떡볶이","알배추말이 전골","토마토 계란볶음","명란버터파스타","감바스","에그인헬","들기름 막국수","양배추밥","길거리 토스트"],
   brunch:["프렌치토스트","에그인헬","양송이 수프","토마토 스파게티","스크램블에그","토마토 계란볶음","길거리 토스트","핫케이크","식빵피자","오므라이스"],
   guest:["잡채","갈비찜","떡갈비","수육","LA갈비구이","함박스테이크","동그랑땡","삼계탕","꼬막비빔밥","치킨 스테이크","알리오올리오","닭갈비","애호박전","코다리조림","소고기 장조림"],
   elder:["소고기 채소죽","계란찜","소고기무국","미역국","북엇국","시금치된장국","된장찌개","갈비찜","동태찌개","삼계탕","연근조림","두부조림","코다리조림","고등어조림","콩나물밥","잔치국수","칼국수","수육","시금치나물","소고기 장조림","두부부침"]
 };
+/* 앱에 레시피가 없는 SNS 화제 요리 — 유튜브 쇼츠 검색으로 연다 */
+const SNS_MORE=["두바이 쫀득쿠키","감바스 짜파게티","삼겹살 짜장면","라이스페이퍼 칩"];
+const snsSearchUrl=q=>"https://www.youtube.com/results?search_query="+encodeURIComponent(q+" 레시피 쇼츠");
 const KIND_GROUPS=[
+  {id:"sns",em:"🔥",nm:"SNS 인기",desc:"유튜브·SNS에서 화제가 된 요리예요. 앱에서 바로 따라 만들 수 있어요",names:"sns"},
   {id:"main",em:"🍖",nm:"메인요리",desc:"밥상 가운데 놓는 고기·생선·덮밥 요리예요",cats:["stir","rice","western"],not:["프렌치토스트","에그인헬","양송이 수프"]},
   {id:"soup",em:"🍲",nm:"국·찌개",desc:"밥 옆에 놓는 국물 요리예요",cats:["soup"],plus:["양송이 수프"]},
   {id:"side",em:"🥢",nm:"반찬",desc:"만들어 두고 며칠 꺼내 먹기 좋은 반찬이에요",cats:["side","egg"]},
@@ -2279,11 +2286,13 @@ function selectKind(id){
   document.querySelectorAll(".kind-chip").forEach(c=>c.classList.toggle("on",c.dataset.kind===selectedKind));
   if(!selectedKind){ $("kindDetail").innerHTML=""; return; }
   const g=KIND_GROUPS.find(k=>k.id===id);
-  $("kindDetail").innerHTML=`<div class="kind-desc">${g.em} ${g.desc}</div><div class="kind-list">${kindDishes(id).map(h=>`<button type="button" class="kind-dish" data-dish="${esc(h.name)}">${h.emoji||""} ${esc(h.name)}</button>`).join("")}</div>`;
+  $("kindDetail").innerHTML=`<div class="kind-desc">${g.em} ${g.desc}</div><div class="kind-list">${kindDishes(id).map(h=>`<button type="button" class="kind-dish" data-dish="${esc(h.name)}">${h.emoji||""} ${esc(h.name)}</button>`).join("")}</div>`+
+    (id==="sns"?`<div class="kind-desc kind-ext-hd">📺 영상으로 보기 <small>앱에 레시피가 없어 유튜브에서 찾아요</small></div><div class="kind-list">${SNS_MORE.map(q=>`<button type="button" class="kind-ext" data-q="${esc(q)}">▶ ${esc(q)}</button>`).join("")}</div>`:"");
   setTimeout(()=>{ const d=$("kindDetail"); if(d&&d.scrollIntoView) d.scrollIntoView({behavior:"smooth",block:"nearest"}); },80);
 }
 $("kindGrid").addEventListener("click",e=>{ const c=e.target.closest(".kind-chip"); if(c) selectKind(c.dataset.kind); });
-$("kindDetail").addEventListener("click",e=>{ const b=e.target.closest(".kind-dish"); if(b) openDishByName(b.dataset.dish); });
+$("kindDetail").addEventListener("click",e=>{ const b=e.target.closest(".kind-dish"); if(b) openDishByName(b.dataset.dish);
+  const x=e.target.closest(".kind-ext"); if(x) openExternal(snsSearchUrl(x.dataset.q)); });
 document.querySelectorAll(".pick-tab").forEach(t=>t.addEventListener("click",()=>{
   const kind=t.dataset.pick==="kind";
   document.querySelectorAll(".pick-tab").forEach(x=>{ const on=x===t; x.classList.toggle("on",on); x.setAttribute("aria-selected",on?"true":"false"); });
