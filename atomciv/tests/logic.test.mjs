@@ -566,3 +566,28 @@ test('molecule pack 3: 22 more molecules, real builds are recognised', async () 
   assert.deepEqual(bad, []);
   assert.ok(await run(A => Object.keys(A.MOLECULES).length) >= 68);
 });
+
+test('isomers: same atoms, different connections give different molecules', async () => {
+  const build = (atoms, bonds) => run((A, s) => {
+    let g = { atoms: s.atoms.map((sym, i) => ({ id: 'a' + i, sym })), bonds: [] };
+    for (const [x, y] of s.bonds) g = A.addBond(g, 'a' + x, 'a' + y);
+    return A.judge(g).map(j => ({ status: j.status, key: j.key, name: j.molecule && j.molecule.name, note: j.isomerNote || '' }))[0];
+  }, { atoms, bonds });
+  // C2H6O: C-C-O-H 에탄올 / C-O-C 다이메틸에테르
+  const H = n => Array(n).fill('H');
+  const ethanol = await build(['C', 'C', 'O', ...H(6)], [[0, 1], [1, 2], [2, 3], [0, 4], [0, 5], [0, 6], [1, 7], [1, 8]]);
+  const ether = await build(['C', 'O', 'C', ...H(6)], [[0, 1], [1, 2], [0, 3], [0, 4], [0, 5], [2, 6], [2, 7], [2, 8]]);
+  assert.match(ethanol.name, /에탄올/); assert.match(ether.name, /다이메틸에테르/);
+  assert.match(ether.note, /에탄올/, 'card mentions the twin');
+  // C3H6O: 가운데 C=O 아세톤 / 끝 C=O 프로판알
+  const acetone = await build(['C', 'C', 'C', 'O', ...H(6)], [[0, 1], [1, 2], [1, 3], [1, 3], [0, 4], [0, 5], [0, 6], [2, 7], [2, 8], [2, 9]]);
+  const propanal = await build(['C', 'C', 'C', 'O', ...H(6)], [[0, 1], [1, 2], [2, 3], [2, 3], [0, 4], [0, 5], [0, 6], [1, 7], [1, 8], [2, 9]]);
+  assert.match(acetone.name, /아세톤/); assert.match(propanal.name, /프로판알/);
+  // C2H4O2: C-C(=O)-O-H 아세트산 / H-C(=O)-O-C 폼산메틸
+  const acetic = await build(['C', 'C', 'O', 'O', ...H(4)], [[0, 1], [1, 2], [1, 2], [1, 3], [3, 4], [0, 5], [0, 6], [0, 7]]);
+  const formate = await build(['C', 'O', 'O', 'C', ...H(4)], [[0, 1], [0, 1], [0, 2], [2, 3], [0, 4], [3, 5], [3, 6], [3, 7]]);
+  assert.match(acetic.name, /아세트산/); assert.match(formate.name, /폼산메틸/);
+  // 규칙에 맞지만 목록에 없는 C3H6O (C=C-C-O-H, 알릴 알코올) 는 아세톤이라고 하지 않는다
+  const allyl = await build(['C', 'C', 'C', 'O', ...H(6)], [[0, 1], [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [0, 6], [1, 7], [2, 8], [2, 9]]);
+  assert.equal(allyl.status, 'unknown');
+});

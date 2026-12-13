@@ -343,6 +343,10 @@ const MOLECULES = {
   HI:    { id: 'HI',    formula: 'HI', name: '아이오딘화수소', emoji: '🟣', why: '수소와 아이오딘이 한 손씩 잡았어. 물에 녹이면 아주 센 산이 돼!' },
   F2O:   { id: 'F2O',   formula: 'OF₂', name: '이플루오린화산소', emoji: '⚡', why: '산소가 플루오린 둘을 잡았어. 플루오린은 산소보다도 전자를 세게 끌어당겨!' },
   Cl2O:  { id: 'Cl2O',  formula: 'Cl₂O', name: '일산화이염소', emoji: '🌫️', why: '산소가 염소 둘을 잡았어. 물을 소독하는 약을 만들 때 쓰여!' },
+  // 이성질체: 원자 수는 같고 이어진 모양만 다른 분자 (키 뒤에 _이름)
+  C2H6O_dme: { id: 'C2H6O_dme', formula: 'CH₃OCH₃', name: '다이메틸에테르', emoji: '🫧', why: 'O가 탄소 둘 사이에 끼어 있어! 스프레이를 뿜어 주는 가스로 쓰이고, 물에 잘 안 섞여.' },
+  C3H6O_propanal: { id: 'C3H6O_propanal', formula: 'CH₃CH₂CHO', name: '프로판알', emoji: '👃', why: 'O가 사슬 끝 탄소에 붙었어. 아세톤과 재료는 같은데 냄새가 완전히 달라!' },
+  C2H4O2_mf: { id: 'C2H4O2_mf', formula: 'HCOOCH₃', name: '폼산메틸', emoji: '🍓', why: 'O가 두 탄소 사이를 이어 줬어. 식초(아세트산)와 재료는 같은데 산이 아니고 과일 향이 나!' },
   O2Si: { id: 'O2Si', formula: 'SiO₂', name: '모래(이산화규소)', emoji: '🏖️', why: '규소가 산소 둘과 두 손씩 잡았어. 모래알과 수정이 이거야!' },
 };
 
@@ -408,6 +412,41 @@ function components(group) {
   return out;
 }
 
+// 이성질체 판정: 원자 수가 같아도 누가 누구와 이어졌는지로 이름이 갈린다
+function nbrs(comp, id) {
+  const out = [];
+  for (const b of comp.bonds) {
+    if (b.a === id || b.b === id) { const o = b.a === id ? b.b : b.a; out.push({ id: o, sym: comp.atoms.find(a => a.id === o).sym, order: b.order }); }
+  }
+  return out;
+}
+const carbonyl = comp => comp.atoms.filter(a => a.sym === 'C' && nbrs(comp, a.id).some(n => n.sym === 'O' && n.order === 2));
+const ISOMERS = {
+  C2H6O: [
+    ['C2H6O', c => c.atoms.some(a => a.sym === 'O' && nbrs(c, a.id).some(n => n.sym === 'H'))],
+    ['C2H6O_dme', c => c.atoms.some(a => a.sym === 'O' && nbrs(c, a.id).filter(n => n.sym === 'C').length === 2)],
+  ],
+  C3H6O: [
+    ['C3H6O', c => carbonyl(c).some(a => nbrs(c, a.id).filter(n => n.sym === 'C').length === 2)],
+    ['C3H6O_propanal', c => carbonyl(c).some(a => nbrs(c, a.id).filter(n => n.sym === 'C').length === 1)],
+  ],
+  C2H4O2: [
+    ['C2H4O2', c => carbonyl(c).some(a => { const n = nbrs(c, a.id);
+      return n.some(x => x.sym === 'C') && n.some(x => x.sym === 'O' && x.order === 1 && nbrs(c, x.id).some(y => y.sym === 'H')); })],
+    ['C2H4O2_mf', c => carbonyl(c).some(a => { const n = nbrs(c, a.id);
+      return n.some(x => x.sym === 'H') && n.some(x => x.sym === 'O' && x.order === 1 && nbrs(c, x.id).some(y => y.sym === 'C' && y.id !== a.id)); })],
+  ],
+};
+function moleculeOf(formula, comp) {
+  const rules = ISOMERS[formula];
+  if (!rules) return MOLECULES[formula] ? formula : null;
+  const hit = rules.find(([, test]) => test(comp));
+  return hit ? hit[0] : null;
+}
+function isomerNote(formula, key) {
+  const twins = (ISOMERS[formula] || []).map(([k]) => k).filter(k => k !== key);
+  return twins.length ? `🔀 ${twins.map(k => MOLECULES[k].name).join(', ')}와(과) 원자 재료는 똑같은데 이어진 모양이 달라서 다른 물질이야!` : '';
+}
 function judge(group) {
   return components(group).map(comp => {
     const key = formulaKey(comp.atoms.map(a => a.sym));
@@ -415,9 +454,9 @@ function judge(group) {
     // 원자가 둘 이상이거나, 손이 0개인 원자(헬륨·네온)는 혼자서도 완성
     const full = (comp.atoms.length > 1 || ATOMS[comp.atoms[0].sym].hands === 0) && Object.values(f).every(v => v === 0);
     if (!full) return { status: 'incomplete', key, ids: comp.atoms.map(a => a.id) };
-    const molecule = MOLECULES[key];
-    return molecule
-      ? { status: 'known', key, molecule, ids: comp.atoms.map(a => a.id) }
+    const mkey = moleculeOf(key, comp);
+    return mkey
+      ? { status: 'known', key: mkey, molecule: MOLECULES[mkey], isomerNote: isomerNote(key, mkey), ids: comp.atoms.map(a => a.id) }
       : { status: 'unknown', key, ids: comp.atoms.map(a => a.id) };
   });
 }
@@ -1389,7 +1428,7 @@ function checkComplete() {
       const isNew = r.status === 'known' && discover(r.key);
       queueCard(r.status === 'known'
         ? { emoji: r.molecule.emoji, tag: isNew ? '✨ 새 발견!' : '또 만들었어!', name: r.molecule.name,
-            formula: r.molecule.formula, why: (reaction && mode === 'normal' ? `실제로는 ${REACTION_NOTE[r.key]} 반응으로 만들어! ` : '') + r.molecule.why, onClose: () => { removeAtoms(r.ids); afterMake(r.key); dropIntoTray(r.key); } }
+            formula: r.molecule.formula, why: (reaction && mode === 'normal' ? `실제로는 ${REACTION_NOTE[r.key]} 반응으로 만들어! ` : '') + r.molecule.why + (r.isomerNote ? ' ' + r.isomerNote : ''), onClose: () => { removeAtoms(r.ids); afterMake(r.key); dropIntoTray(r.key); } }
         : { emoji: '🤔', tag: '규칙은 맞지만', name: '아직 이름 모르는 분자!', formula: pretty(r.key),
             why: '모든 손을 다 잡았어! 과학자들은 더 많은 분자를 알고 있단다.', onClose: () => removeAtoms(r.ids) });
       if (isNew) fanfare();
