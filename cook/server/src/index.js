@@ -7,6 +7,7 @@ import { takeQuota } from "./limits.js";
 import { askMenu, cleanMenu } from "./menu.js";
 
 const MAX_IMAGE = 4000000;
+const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
 const ORIGINS = new Set(["capacitor://localhost", "https://localhost", "https://mungbws1031.github.io"]);
 const DEVICE_RE = /^[A-Za-z0-9-]{16,64}$/;
@@ -53,7 +54,7 @@ export async function handle(req, env, deps = {}) {
 
     if (isMenu) {
       const img = body.image;
-      if (typeof img !== "string" || !img || img.length > MAX_IMAGE) return fail("bad_input", origin);
+      if (typeof img !== "string" || !img || img.length > MAX_IMAGE || !B64_RE.test(img)) return fail("bad_input", origin);
       const q = await quota();
       if (q !== "ok") return fail(q, origin);
       return send(cleanMenu(await d.askMenu(img, env)), 200, origin);

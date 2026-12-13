@@ -237,6 +237,9 @@
   .wk-row .wk-l{flex:1;min-width:0;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .wk-dinner{flex:1.3;min-width:0;min-height:44px;font-family:var(--body);font-size:13px;font-weight:700;text-align:left;color:var(--text);background:var(--accent-soft);border:none;border-radius:10px;padding:4px 10px;cursor:pointer}
   .wk-swap{flex-shrink:0;width:44px;height:44px;font-size:18px;background:none;border:1px solid var(--border);border-radius:10px;cursor:pointer}
+  .wk-warn{display:block;font-size:11px;font-weight:600;color:#B5482A}
+  .wk-cart:disabled{opacity:.6}
+  .dcpick:disabled{opacity:.5}
   .wk-cart{display:block;width:calc(100% - 32px);margin:6px 16px 16px;min-height:48px;font-weight:700;font-size:14px;color:#1a130c;background:var(--accent);border:none;border-radius:12px;cursor:pointer}
   .fritem{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 16px 8px;padding:11px 13px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
   .fritem.soon{border-color:rgba(224,162,60,.5);background:rgba(224,162,60,.06)}
@@ -3001,11 +3004,11 @@ if(RECIPE_API) $("shortsBox").hidden=false;
 /* ═════ 어린이집 식단: 사진 → 날짜별 점심·간식 → 저장 (사진은 어디에도 저장 안 함) ═════ */
 const DAYCARE_KEY="cj_daycare_menu", WEEK_KEY="cj_week_dinner", DC_NOTICE_KEY="cj_daycare_notice_seen";
 const DC_MSG={
-  not_menu:"식단표 사진이 아닌 것 같아요. 식단표가 잘 보이게 다시 올려 주세요",
+  not_menu:"식단표 사진이 아닌 것 같아요. 식단표가 잘 보이게 다시 올려 주세요. 길면 반씩 잘라 올려도 돼요",
   offline:"인터넷 연결이 안 돼요. 연결되면 다시 해 보세요",
   device_limit:"오늘은 더 읽을 수 없어요. 내일 다시 해 보세요",
   global_limit:"오늘은 사람이 많아요. 내일 다시 해 보세요",
-  bad_input:"사진이 너무 커요. 식단표 부분만 잘라서 올려 주세요",
+  bad_input:"사진을 보내지 못했어요. 식단표 부분만 잘라서 다시 올려 주세요",
   format:"이 사진 형식은 못 읽어요. 식단표 화면을 스크린샷으로 찍어 올려 주세요",
   other:"잘 안 됐어요. 잠시 뒤 다시 해 보세요"
 };
@@ -3020,15 +3023,21 @@ function loadDaycare(){
   return out;
 }
 function daycareFor(iso){ const e=loadDaycare()[iso]; return e&&(e.lunch.length||e.snack.length)?e:null; }
-function dcHasMonth(y,m){ const pre=y+"-"+String(m).padStart(2,"0")+"-"; return Object.keys(loadDaycare()).some(k=>k.startsWith(pre)); }
+/* 새로 읽은 날만 바꾼다(주 단위 식단표도 앞 주가 남도록). 비운 날은 지우고, 넣은 달보다 4달 이상 앞선 날은 지운다 */
 function saveDaycareMonth(year,month,days){
-  const pre=year+"-"+String(month).padStart(2,"0")+"-", cur=year*12+month, st=loadDaycare(), out={};
-  for(const k in st){ const y=+k.slice(0,4), m=+k.slice(5,7); if(k.startsWith(pre)||cur-(y*12+m)>3) continue; out[k]=st[k]; }
+  const cur=year*12+month, st=loadDaycare(), out={};
+  for(const k in st){ const y=+k.slice(0,4), m=+k.slice(5,7); if(cur-(y*12+m)>3) continue; out[k]=st[k]; }
   (days||[]).forEach(d=>{ const dt=new Date(year,month-1,d.day); if(dt.getMonth()!==month-1) return;
-    const lunch=dcNames(d.lunch), snack=dcNames(d.snack); if(lunch.length||snack.length) out[isoDate(dt)]={lunch,snack}; });
+    const iso=isoDate(dt), lunch=dcNames(d.lunch), snack=dcNames(d.snack);
+    if(lunch.length||snack.length) out[iso]={lunch,snack}; else delete out[iso]; });
   try{ localStorage.setItem(DAYCARE_KEY,JSON.stringify(out)); localStorage.removeItem(WEEK_KEY); }catch(e){}
 }
-function menuApi(){ return RECIPE_API?RECIPE_API.replace(/\/api\/recipe$/,"/api/menu"):""; }
+function menuApi(){
+  if(!RECIPE_API) return "";
+  try{ const u=new URL(RECIPE_API), p=u.pathname.replace(/\/+$/,"");
+    u.pathname=/\/api\/recipe$/.test(p)?p.replace(/\/api\/recipe$/,"/api/menu"):"/api/menu"; u.search=""; u.hash=""; return u.href; }
+  catch(e){ return ""; }
+}
 async function shrinkPhoto(file){
   const url=URL.createObjectURL(file);
   try{
@@ -3058,11 +3067,11 @@ function renderDaycare(){
         `<label>간식<input data-k="snack" value="${escAttr(x.snack.join(", "))}" aria-label="${d.month}월 ${x.day}일 간식"></label></div>`; }).join("")+
       `<button type="button" class="dcsave" id="dcSave">저장하기</button>`;
   }
-  if(typeof renderWeekDinner==="function") renderWeekDinner();
+  renderWeekDinner();
 }
 async function dcRead(file){
   if(_dc.busy||!menuApi()) return;
-  _dc.busy=true; _dc.draft=null; renderDaycare(); dcStatus("읽는 중이에요… (10~30초)");
+  _dc.busy=true; _dc.draft=null; $("dcPick").disabled=true; renderDaycare(); dcStatus("읽는 중이에요… (10~30초)");
   const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),RECIPE_TIMEOUT);
   let code="other";
   try{
@@ -3083,10 +3092,12 @@ async function dcRead(file){
     }
     code=d&&DC_MSG[d.reason]?d.reason:"other";
   }catch(e){}
-  finally{ clearTimeout(to); _dc.busy=false; $("dcFile").value=""; renderDaycare(); }
+  finally{ clearTimeout(to); _dc.busy=false; $("dcPick").disabled=false; $("dcFile").value=""; renderDaycare(); }
   dcStatus(DC_MSG[code]||DC_MSG.other);
 }
 $("dcPick").addEventListener("click",()=>{
+  if(_dc.busy) return;
+  if(_dc.draft&&!confirm("저장 안 한 식단이 있어요. 새 사진을 읽으면 지금 고친 내용은 사라져요. 새 사진을 고를까요?")) return;
   let seen=false; try{ seen=localStorage.getItem(DC_NOTICE_KEY)==="1"; }catch(e){}
   if(!seen){ $("dcNotice").hidden=false; return; }
   $("dcFile").click();
@@ -3099,10 +3110,12 @@ $("dcEdit").addEventListener("click",e=>{
   if(m){ const n=new Date(), base=n.getFullYear()*12+n.getMonth()+(m.dataset.m==="next"?1:0);
     d.year=Math.floor(base/12); d.month=base%12+1; renderDaycare(); return; }
   if(e.target.closest("#dcSave")){
-    if(dcHasMonth(d.year,d.month)&&!confirm(`이미 저장한 ${d.month}월 식단이 있어요. 새 사진 내용으로 덮어쓸까요?`)) return;
     const split=v=>v.split(/[,，、]/).map(x=>x.trim()).filter(Boolean);
-    const days=[...document.querySelectorAll("#dcEdit .dc-row")].map(r=>({day:+r.dataset.day.slice(8),
+    const rows=[...document.querySelectorAll("#dcEdit .dc-row")];
+    const days=rows.map(r=>({day:+r.dataset.day.slice(8),
       lunch:split(r.querySelector("[data-k=lunch]").value), snack:split(r.querySelector("[data-k=snack]").value)}));
+    const st=loadDaycare(), same=rows.map(r=>r.dataset.day).filter(k=>st[k]).map(shortDate);
+    if(same.length&&!confirm(`${same.slice(0,3).join(", ")}${same.length>3?` 등 ${same.length}일`:""}은 이미 저장한 식단이 있어요. 새 사진 내용으로 덮어쓸까요?`)) return;
     saveDaycareMonth(d.year,d.month,days); _dc.draft=null; renderDaycare(); toast(`${d.month}월 식단을 저장했어요`);
   }
 });
@@ -3113,7 +3126,7 @@ const PROTEIN_WORDS=[
   ["생선",["고등어","생선","연어","갈치","삼치","동태","명태","대구","참치","멸치","어묵","오뎅","가자미","꽁치","조기","코다리","임연수"]],
   ["닭",["닭","치킨","삼계"]],
   ["돼지",["돼지","돈까스","돈가스","삼겹","목살","제육","수육","보쌈","햄","소시지","베이컨","동그랑땡"]],
-  ["소",["소고기","쇠고기","불고기","갈비","장조림","규동","차돌","사태","양지","육개장","스테이크","함박","미트"]],
+  ["소",["소고기","쇠고기","불고기","갈비","규동","차돌","사태","양지","육개장","스테이크","함박","미트"]],
   ["계란",["계란","달걀","메추리알","에그","오므","스크램블"]],
   ["두부",["두부","유부"]]
 ];
@@ -3123,7 +3136,8 @@ function mainProtein(text){
   for(const [p,ws] of PROTEIN_WORDS) if(ws.some(w=>t.includes(w))) return p;
   return null;
 }
-function dishProtein(h){ if(!h) return null; return mainProtein(h.name)||mainProtein((h.ing||[]).map(i=>i.n).join(" ")); }
+const STOCK_ING=/(다시팩|육수|액젓|새우젓|멸치액|쯔유|다시다|굴소스)/; // 국물·양념 재료는 주재료가 아니다
+function dishProtein(h){ if(!h) return null; return mainProtein(h.name)||mainProtein((h.ing||[]).map(i=>String(i.n||"")).filter(n=>!STOCK_ING.test(n)).join(" ")); }
 function dishType(text){
   const t=String(text||"").replace(/\s+/g,"");
   if(!t||PLAIN_RICE.test(t)) return null;
@@ -3204,11 +3218,12 @@ function renderWeekDinner(){
   const missing=r.days.some((iso,i)=>r.active[i]&&!daycareFor(iso));
   let n=0;
   const rows=r.days.map((iso,i)=>{
-    const day=daycareFor(iso), lunch=day&&day.lunch.length?day.lunch[0]:"식단 없음";
-    const head=`<span class="wk-d">${DOW[(i+1)%7]} ${shortDate(iso)}</span><span class="wk-l">낮: ${esc(lunch)}</span>`;
+    const day=daycareFor(iso), noon=day&&day.lunch.length?"낮: "+day.lunch[0]:day&&day.snack.length?"간식: "+day.snack[0]:"낮: 식단 없음";
+    const head=`<span class="wk-d">${DOW[(i+1)%7]} ${shortDate(iso)}</span><span class="wk-l">${esc(noon)}</span>`;
     if(!r.active[i]) return `<div class="wk-row past" data-iso="${iso}">${head}</div>`;
     const name=w.days[i], h=name&&HOME.find(x=>x.name===name); if(h) n++;
-    return `<div class="wk-row" data-iso="${iso}">${head}`+(h?`<button type="button" class="wk-dinner" data-name="${escAttr(h.name)}">${esc(h.emoji||"")} ${esc(h.name)}</button>`:"")+
+    return `<div class="wk-row" data-iso="${iso}">${head}`+(h?`<button type="button" class="wk-dinner" data-name="${escAttr(h.name)}">${esc(h.emoji||"")} ${esc(h.name)}`+
+        (day&&dishHits(h,[...day.lunch,...day.snack])?`<small class="wk-warn">낮 메뉴와 겹쳐요 · 🔄로 바꿔 보세요</small>`:"")+`</button>`:"")+
       `<button type="button" class="wk-swap" data-i="${i}" aria-label="${DOW[(i+1)%7]}요일 저녁 바꾸기">🔄</button></div>`;
   }).join("");
   el.innerHTML=`<div class="wk-hd">${r.next?"다음 주":"이번 주"} 저녁 (${shortDate(r.days[0])}~${shortDate(r.days[4])})</div>`+
@@ -3221,6 +3236,7 @@ $("dcWeek").addEventListener("click",e=>{
   if(dn){ openReady(dn.dataset.name,TODAY_SERV.kid||2,{kid:true}); return; }
   if(e.target.closest("#wkCart")){
     const now=new Date(), r=weekRange(now), w=planWeek(now), serv=TODAY_SERV.kid||2;
+    const btn=$("wkCart"); if(btn.disabled) return; btn.disabled=true; btn.textContent="✓ 담았어요";
     w.days.forEach((name,i)=>{ if(!r.active[i]||!name) return; const f=findDish(name); if(f) addToCart(dishLines(f.styleId,f.dish,serv),name); });
     updateCartBadge(); toast("담았어요 · 장바구니 "+loadCart().length+"개");
   }
@@ -3267,7 +3283,7 @@ function pickToday(a,exclude){
   if(!pool.length){ pool=base.filter(h=>fits(h,false,true)); relaxed=pool.length>0; }
   if(!pool.length) return {dish:null,relaxed:false,lunch:null};
   // 어린이집 낮 메뉴: 아이랑·가족 다일 때만. 같은 요리는 빼고(다 빠지면 그대로), 같은 주재료·종류는 뒤로
-  const day=(a.who==="kid"||a.who==="family")&&typeof daycareFor==="function"?daycareFor(isoDate(new Date())):null;
+  const day=a.who==="kid"||a.who==="family"?daycareFor(isoDate(new Date())):null;
   let lp=new Set(), lt=new Set();
   if(day){
     const menu=[...day.lunch,...day.snack], keep=pool.filter(h=>!dishHits(h,menu));

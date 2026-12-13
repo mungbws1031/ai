@@ -12,7 +12,7 @@ const MENU = { ok: true, year: 2026, month: 12, days: [
 ] };
 
 /* reply(req) → {status, body} | "abort" */
-async function withApp(fn, { override = true, storage = null, reply = () => ({ status: 200, body: MENU }), now = "2026-12-09T09:00:00", dialog = "accept" } = {}) {
+async function withApp(fn, { api = "https://api.test/api/recipe", override = true, storage = null, reply = () => ({ status: 200, body: MENU }), now = "2026-12-09T09:00:00", dialog = "accept" } = {}) {
   const pw = loadPlaywright();
   const browser = await pw.chromium.launch();
   try {
@@ -24,13 +24,13 @@ async function withApp(fn, { override = true, storage = null, reply = () => ({ s
     page.on("dialog", d => { dialogs.push(d.message()); return page.__dialog === "dismiss" ? d.dismiss() : d.accept(); });
     page.__dialog = dialog;
     await page.clock.setFixedTime(new Date(now));
-    await page.addInitScript(({ override, storage }) => {
-      if (override) window.RECIPE_API_OVERRIDE = "https://api.test/api/recipe";
+    await page.addInitScript(({ override, storage, api }) => {
+      if (override) window.RECIPE_API_OVERRIDE = api;
       if (storage && !sessionStorage.getItem("__seeded")) {
         for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v);
         sessionStorage.setItem("__seeded", "1");
       }
-    }, { override, storage });
+    }, { override, storage, api });
     await page.route("https://api.test/**", async route => {
       const req = route.request();
       if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...HDR, "Access-Control-Allow-Headers": "*" } });
@@ -154,10 +154,10 @@ test("큰 사진은 1600px로 줄여 보낸다", () => withApp(async page => {
 test("서버 오류면 안내하고 기존 식단은 그대로", async () => {
   const cases = [
     [() => ({ status: 502, body: { ok: false, reason: "upstream" } }), "잠시 뒤 다시"],
-    [() => ({ status: 200, body: { ok: false, reason: "not_menu" } }), "식단표 사진이 아닌 것 같아요"],
+    [() => ({ status: 200, body: { ok: false, reason: "not_menu" } }), "반씩 잘라"],
     [() => "abort", "인터넷 연결"],
     [() => ({ status: 429, body: { ok: false, reason: "device_limit" } }), "오늘은 더 읽을 수 없어요"],
-    [() => ({ status: 400, body: { ok: false, reason: "bad_input" } }), "사진이 너무 커요"],
+    [() => ({ status: 400, body: { ok: false, reason: "bad_input" } }), "사진을 보내지 못했어요"],
   ];
   for (const [reply, msg] of cases) {
     await withApp(async page => {
@@ -329,4 +329,79 @@ test("열 수 없는 사진 형식이면 스크린샷 안내, 서버로 안 보�
   await upload(page, Buffer.from("this is not an image at all"));
   await page.waitForFunction(() => document.getElementById("dcStatus").innerText.includes("이 사진 형식은 못 읽어요"));
   assert.strictEqual(page.__reqs.length, 0);
+}));
+
+/* ───── 작은 점 고침 ───── */
+test("서버 주소 끝에 / 나 ?가 붙어도 식단은 /api/menu로 보낸다", () => withApp(async page => {
+  await open(page);
+  await upload(page);
+  await page.waitForSelector('.dc-row[data-day="2026-12-01"]');
+  assert.ok(new URL(page.__reqs[0].url).pathname === "/api/menu", page.__reqs[0].url);
+}, { api: "https://api.test/api/recipe/?v=1" }));
+
+test("주 단위 식단표: 겹치는 날만 바꾸고 나머지 날은 남긴다", () => withApp(async page => {
+  await open(page);
+  await upload(page);
+  await page.fill('.dc-row[data-day="2026-12-02"] input[data-k=lunch]', "");
+  await page.fill('.dc-row[data-day="2026-12-02"] input[data-k=snack]', "");
+  await page.click("#dcSave");
+  const s = await store(page);
+  assert.deepStrictEqual(s["2026-12-15"], { lunch: ["짜장밥"], snack: [] });
+  assert.deepStrictEqual(s["2026-12-01"].lunch, ["카레라이스", "미역국"]);
+  assert.ok(!s["2026-12-02"], JSON.stringify(s));
+  assert.ok(page.__dialogs.some(m => m.includes("12/1")), page.__dialogs.join("|"));
+}, { storage: { cj_daycare_menu: JSON.stringify({ "2026-12-01": { lunch: ["떡국"], snack: [] }, "2026-12-02": { lunch: ["떡국"], snack: [] }, "2026-12-15": { lunch: ["짜장밥"], snack: [] } }) } }));
+
+test("겹치는 날이 없으면 묻지 않고 더한다", () => withApp(async page => {
+  await open(page);
+  await upload(page);
+  await page.click("#dcSave");
+  const s = await store(page);
+  assert.deepStrictEqual(page.__dialogs, []);
+  assert.ok(s["2026-12-15"] && s["2026-12-01"]);
+}, { storage: { cj_daycare_menu: JSON.stringify({ "2026-12-15": { lunch: ["짜장밥"], snack: [] } }) } }));
+
+test("읽는 중에는 사진 넣기 버튼이 꺼진다", () => withApp(async page => {
+  await open(page);
+  await upload(page);
+  await page.waitForFunction(() => document.getElementById("dcStatus").innerText.includes("읽는 중"));
+  assert.strictEqual(await page.isDisabled("#dcPick"), true);
+  await page.waitForSelector('.dc-row[data-day="2026-12-01"]');
+  assert.strictEqual(await page.isDisabled("#dcPick"), false);
+}, { reply: async () => { await new Promise(r => setTimeout(r, 500)); return { status: 200, body: MENU }; } }));
+
+test("저장 안 한 식단이 있을 때 새 사진을 고르면 먼저 묻는다", () => withApp(async page => {
+  page.__dialog = "dismiss";
+  await open(page);
+  await upload(page);
+  await page.waitForSelector('.dc-row[data-day="2026-12-01"]');
+  await page.click("#dcPick");
+  assert.ok(page.__dialogs.some(m => m.includes("저장 안 한")), page.__dialogs.join("|"));
+  assert.ok(await page.isVisible('.dc-row[data-day="2026-12-01"]'));
+}, { storage: { cj_daycare_notice_seen: "1" } }));
+
+test("장바구니 담기를 두 번 눌러도 한 번만 담긴다", () => withApp(async page => {
+  await open(page);
+  await page.click("#wkCart");
+  const once = await page.evaluate(() => JSON.stringify(loadCart()));
+  await page.click("#wkCart", { force: true });
+  assert.strictEqual(await page.evaluate(() => JSON.stringify(loadCart())), once);
+  assert.ok((await page.innerText("#wkCart")).includes("담았어요"));
+  assert.strictEqual(await page.isDisabled("#wkCart"), true);
+}, { storage: { cj_daycare_menu: WEEK_MENU } }));
+
+test("간식만 있는 날은 간식을 보여 주고, 낮 메뉴와 겹친 저녁엔 표시가 붙는다", () => withApp(async page => {
+  await open(page);
+  const t3 = await page.innerText('#dcWeek .wk-row[data-iso="2026-12-10"]');
+  assert.ok(t3.includes("간식: 바나나"), t3);
+  const t2 = await page.innerText('#dcWeek .wk-row[data-iso="2026-12-09"]');
+  assert.ok(t2.includes("낮 메뉴와 겹쳐요"), t2);
+}, { storage: {
+  cj_daycare_menu: JSON.stringify({ "2026-12-09": { lunch: ["카레라이스"], snack: [] }, "2026-12-10": { lunch: [], snack: ["바나나"] } }),
+  cj_week_dinner: JSON.stringify({ start: "2026-12-07", days: [null, null, "카레라이스", "계란찜", "미역국"] }),
+} }));
+
+test("주재료: 육수·장조림 낱말에 속지 않는다", () => withApp(async page => {
+  const r = await page.evaluate(() => ["콩나물국", "감잣국", "수제비", "메추리알 장조림", "소고기 장조림", "미역국"].map(n => dishProtein(HOME.find(h => h.name === n))));
+  assert.deepStrictEqual(r, [null, null, null, "계란", "소", "소"]);
 }));

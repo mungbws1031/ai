@@ -248,3 +248,13 @@ test("식단 사진: OPTIONS와 출처", async () => {
   assert.equal(bad.status, 403);
   assert.equal(t.calls.menu, 0);
 });
+
+test("식단 사진: base64가 아니면 bad_input, 횟수 안 씀", async () => {
+  for (const image of ["사진", "abc def", "data:image/jpeg;base64,aGVsbG8=", "a=b"]) {
+    const t = setup();
+    const r = await t.call({ image }, { path: "/api/menu" });
+    assert.equal(r.status, 400, image);
+    assert.equal(t.calls.menu, 0);
+    assert.equal(t.store.size, 0);
+  }
+});
