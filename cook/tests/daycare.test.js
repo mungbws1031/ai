@@ -302,3 +302,31 @@ test("저녁 이름을 누르면 만드는 법 시트가 열린다", () => withA
   await page.click("#dcWeek .wk-dinner");
   assert.ok(await page.isVisible("#dishSheet.show"));
 }, { storage: { cj_daycare_menu: WEEK_MENU } }));
+
+/* ───── 최종 검토 고침 ───── */
+test("읽은 달이 이번 달·다음 달이 아니면 다시 묻는다", () => withApp(async page => {
+  await open(page);
+  await upload(page);
+  await page.waitForSelector("#dcMonthAsk [data-m=next]");
+  await page.click("#dcMonthAsk [data-m=next]");
+  await page.click("#dcSave");
+  const s = await store(page);
+  assert.ok(s["2027-01-01"], JSON.stringify(s));
+  assert.ok(!s["2026-01-01"]);
+}, { reply: () => ({ status: 200, body: { ...MENU, year: 2026, month: 1 } }) }));
+
+test("읽은 달이 맞아도 머리줄에서 달을 바꿀 수 있다", () => withApp(async page => {
+  await open(page);
+  await upload(page);
+  await page.waitForSelector('.dc-row[data-day="2026-12-01"]');
+  await page.click('#dcEdit [data-m="next"]');
+  await page.waitForSelector('.dc-row[data-day="2027-01-01"]');
+  assert.strictEqual(await page.inputValue('.dc-row[data-day="2027-01-01"] input[data-k=lunch]'), "카레라이스, 미역국");
+}));
+
+test("열 수 없는 사진 형식이면 스크린샷 안내, 서버로 안 보낸다", () => withApp(async page => {
+  await open(page);
+  await upload(page, Buffer.from("this is not an image at all"));
+  await page.waitForFunction(() => document.getElementById("dcStatus").innerText.includes("이 사진 형식은 못 읽어요"));
+  assert.strictEqual(page.__reqs.length, 0);
+}));

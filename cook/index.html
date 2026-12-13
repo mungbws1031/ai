@@ -3006,6 +3006,7 @@ const DC_MSG={
   device_limit:"오늘은 더 읽을 수 없어요. 내일 다시 해 보세요",
   global_limit:"오늘은 사람이 많아요. 내일 다시 해 보세요",
   bad_input:"사진이 너무 커요. 식단표 부분만 잘라서 올려 주세요",
+  format:"이 사진 형식은 못 읽어요. 식단표 화면을 스크린샷으로 찍어 올려 주세요",
   other:"잘 안 됐어요. 잠시 뒤 다시 해 보세요"
 };
 const DOW="일월화수목금토";
@@ -3031,7 +3032,7 @@ function menuApi(){ return RECIPE_API?RECIPE_API.replace(/\/api\/recipe$/,"/api/
 async function shrinkPhoto(file){
   const url=URL.createObjectURL(file);
   try{
-    const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=url; });
+    const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no({code:"format"}); i.src=url; });
     const w=im.naturalWidth, h=im.naturalHeight, k=Math.min(1,1600/Math.max(w,h));
     const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
     const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
@@ -3050,6 +3051,7 @@ function renderDaycare(){
     ed.innerHTML=`<div class="dcmonth" id="dcMonthAsk">몇 월 식단인가요?<br><button type="button" data-m="this">이번 달</button><button type="button" data-m="next">다음 달</button></div>`;
   } else {
     ed.innerHTML=`<div class="dc-hd">${d.year}년 ${d.month}월 식단 — 틀린 곳은 고쳐 주세요</div>`+
+      `<div class="dcmonth">달이 틀렸다면 <button type="button" data-m="this">이번 달</button><button type="button" data-m="next">다음 달</button></div>`+
       d.days.map(x=>{ const dt=new Date(d.year,d.month-1,x.day); if(dt.getMonth()!==d.month-1) return "";
         return `<div class="dc-row" data-day="${isoDate(dt)}"><div class="dc-d">${d.month}/${x.day} ${DOW[dt.getDay()]}</div>`+
         `<label>점심<input data-k="lunch" value="${escAttr(x.lunch.join(", "))}" aria-label="${d.month}월 ${x.day}일 점심"></label>`+
@@ -3060,19 +3062,22 @@ function renderDaycare(){
 }
 async function dcRead(file){
   if(_dc.busy||!menuApi()) return;
-  _dc.busy=true; _dc.draft=null; renderDaycare(); dcStatus("읽는 중이에요… (10~20초)");
+  _dc.busy=true; _dc.draft=null; renderDaycare(); dcStatus("읽는 중이에요… (10~30초)");
   const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),RECIPE_TIMEOUT);
   let code="other";
   try{
     if(navigator.onLine===false){ code="offline"; throw 0; }
-    const image=await shrinkPhoto(file);
+    let image;
+    try{ image=await shrinkPhoto(file); }catch(e){ code="format"; throw e; }
     let res;
     try{ res=await fetch(menuApi(),{method:"POST",headers:{"Content-Type":"application/json","X-Device-Id":deviceId()},body:JSON.stringify({image}),signal:ctl.signal}); }
     catch(e){ code=ctl.signal.aborted?"other":"offline"; throw e; }
     let d=null; try{ d=await res.json(); }catch(e){}
     if(d&&d.ok===true&&Array.isArray(d.days)&&d.days.length){
       const days=d.days.filter(x=>x&&Number.isInteger(x.day)).map(x=>({day:x.day,lunch:dcNames(x.lunch),snack:dcNames(x.snack)}));
-      const okM=Number.isInteger(d.year)&&Number.isInteger(d.month)&&d.month>=1&&d.month<=12;
+      // 이번 달·다음 달이 아니면 잘못 읽었을 수 있으니 다시 묻는다(지난해·먼 미래로 저장되면 저녁에 안 쓰이고 다른 달을 지운다)
+      const n=new Date(), cur=n.getFullYear()*12+n.getMonth(), rd=Number.isInteger(d.year)&&Number.isInteger(d.month)?d.year*12+d.month-1:NaN;
+      const okM=d.month>=1&&d.month<=12&&(rd===cur||rd===cur+1);
       _dc.draft={year:okM?d.year:null,month:okM?d.month:null,days};
       dcStatus(""); return;
     }

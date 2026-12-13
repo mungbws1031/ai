@@ -1,6 +1,9 @@
 // 어린이집 식단표 사진 → 날짜별 점심·간식 메뉴. 사진·결과는 저장하지 않는다.
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_TIMEOUT_MS, AI_RETRIES } from "./recipe.js";
+import { AI_RETRIES } from "./recipe.js";
+
+// 한 달 치 표는 레시피보다 답이 길다. 앱은 35초를 기다린다(사진 줄이기 포함).
+export const MENU_TIMEOUT_MS = 30000;
 
 const str = { type: "string" };
 const strArr = { type: "array", items: str };
@@ -28,7 +31,7 @@ export const MENU_PROMPT = `너는 어린이집 식단표를 정리하는 도우
 - 모든 글은 한국어로.`;
 
 export async function askMenu(imageB64, env) {
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: AI_TIMEOUT_MS, maxRetries: AI_RETRIES });
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: MENU_TIMEOUT_MS, maxRetries: AI_RETRIES });
   let msg;
   try {
     msg = await client.messages.create({

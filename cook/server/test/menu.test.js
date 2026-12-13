@@ -51,3 +51,8 @@ test("스키마와 지시문", () => {
   assert.deepEqual(MENU_SCHEMA.required.sort(), ["days", "month", "ok", "year"]);
   assert.ok(MENU_PROMPT.includes("지어내지"));
 });
+
+test("식단 읽기는 레시피보다 시간을 더 준다(30초, 앱 35초 안)", async () => {
+  const { MENU_TIMEOUT_MS } = await import("../src/menu.js");
+  assert.equal(MENU_TIMEOUT_MS, 30000);
+});
