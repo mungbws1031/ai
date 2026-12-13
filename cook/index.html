@@ -215,6 +215,20 @@
   .frbar #frAdd{flex-shrink:0;font-weight:700;font-size:13px;color:#1a130c;background:var(--accent);border:none;border-radius:10px;padding:0 16px;cursor:pointer}
   .frnotif{display:block;margin:2px 16px 6px;font-size:12px;color:var(--accent);background:none;border:none;cursor:pointer}
   .fralert{margin:4px 16px 10px;padding:10px 12px;background:rgba(224,162,60,.12);border:1px solid rgba(224,162,60,.35);border-radius:11px;font-size:12.5px;color:#6B5A2E}
+  .dcpick{display:block;width:calc(100% - 32px);margin:4px 16px 8px;min-height:48px;font-weight:700;font-size:14px;color:#1a130c;background:var(--accent);border:none;border-radius:12px;cursor:pointer}
+  .dcpick[hidden],.dcnotice[hidden]{display:none}
+  .dcnotice{margin:0 16px 10px;padding:12px;background:var(--accent-soft);border-radius:12px;font-size:13px;line-height:1.5}
+  .dcnotice button,.dcmonth button,.dcsave{min-height:44px;margin-top:8px;padding:0 16px;font-weight:700;font-size:13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+  .dcsave{display:block;width:calc(100% - 32px);margin:6px 16px 12px;background:var(--accent);border:none;color:#1a130c}
+  .dcstatus{margin:0 16px 8px;font-size:13px;color:var(--muted);min-height:1px}
+  .dcmonth{margin:0 16px 10px;font-size:13.5px;font-weight:700}
+  .dcmonth button{margin-right:6px}
+  .dc-hd{margin:6px 16px 6px;font-size:14px;font-weight:800}
+  .dc-row{margin:0 16px 8px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+  .dc-row .dc-d{font-size:12.5px;font-weight:800;margin-bottom:6px}
+  .dc-row label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:4px}
+  .dc-row input{flex:1;min-width:0;min-height:40px;font-family:var(--body);font-size:13px;color:var(--text);background:var(--bg,#fff);border:1px solid var(--border);border-radius:9px;padding:6px 10px}
+  .dcsaved{margin:0 16px 10px;font-size:12.5px;color:var(--muted)}
   .fritem{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 16px 8px;padding:11px 13px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
   .fritem.soon{border-color:rgba(224,162,60,.5);background:rgba(224,162,60,.06)}
   .fritem.exp{border-color:rgba(214,72,60,.5);background:rgba(214,72,60,.07)}
@@ -812,6 +826,23 @@
     <div id="frList"></div>
   </section>
 
+  <!-- ════════ 어린이집 식단 ════════ -->
+  <section class="view" id="view-daycare">
+    <div class="hd">
+      <div class="kicker">아이 밥</div>
+      <div class="row">
+        <div class="avatar" style="background:linear-gradient(135deg,#3FA36B,#25704a)">🏫</div>
+        <div><div class="name">어린이집 식단</div><div class="sub">낮에 먹은 메뉴와 안 겹치게 저녁을 골라요</div></div>
+      </div>
+    </div>
+    <button type="button" class="dcpick" id="dcPick" hidden>📷 식단표 사진 넣기</button>
+    <input type="file" id="dcFile" accept="image/*" hidden />
+    <div class="dcnotice" id="dcNotice" hidden><p>사진은 메뉴를 읽는 데만 쓰고 저장하지 않아요. 아이 이름이 보이면 가리고 올려 주세요.</p><button type="button" id="dcNoticeOk">알겠어요</button></div>
+    <div class="dcstatus" id="dcStatus" role="status"></div>
+    <div id="dcEdit"></div>
+    <div id="dcWeek"></div>
+  </section>
+
   <!-- ════════ 저장 ════════ -->
   <section class="view" id="view-saved">
     <div class="hd">
@@ -878,6 +909,7 @@
       <button type="button" data-go="recipe"><span class="mi">🍙</span><span><div class="mt">요리 레시피</div><div class="md">요리별 재료와 만드는 순서</div></span><span class="ma">›</span></button>
       <button type="button" data-go="sauce"><span class="mi">🥫</span><span><div class="mt">소스</div><div class="md">집에서 만드는 소스 배합</div></span><span class="ma">›</span></button>
       <button type="button" data-go="meal"><span class="mi">📅</span><span><div class="mt">식단</div><div class="md">한 주 식단 짜고 장보기</div></span><span class="ma">›</span></button>
+      <button type="button" data-go="daycare"><span class="mi">🏫</span><span><div class="mt">어린이집 식단</div><div class="md">식단표 사진으로 저녁 안 겹치게</div></span><span class="ma">›</span></button>
       <button type="button" data-go="fridge"><span class="mi">🧊</span><span><div class="mt">냉장고</div><div class="md">재료 소비기한 챙기기</div></span><span class="ma">›</span></button>
       <button type="button" data-go="fix"><span class="mi">🩹</span><span><div class="mt">맛 보정</div><div class="md">싱겁거나 짠 음식 살리기</div></span><span class="ma">›</span></button>
       <button type="button" data-go="saved"><span class="mi">★</span><span><div class="mt">저장한 배합</div><div class="md">내가 저장한 레시피 모음</div></span><span class="ma">›</span></button>
@@ -1421,7 +1453,7 @@ const STORAGE_KEY="electronic_tongue_saved_recipes";
 
 /* ── 네비게이션 ── */
 var _findReady=false; /* 찾기 목록 함수가 준비되기 전(새로고침 직후 화면 복원)에는 그리지 않는다 */
-const MORE_VIEWS=["calc","recipe","sauce","meal","fridge","fix","saved","explore"];
+const MORE_VIEWS=["calc","recipe","sauce","meal","daycare","fridge","fix","saved","explore"];
 var _kidList=false;
 const KID_LOG_KEY="cj_kid_log";
 function loadKidLog(){
@@ -1450,6 +1482,7 @@ function showView(viewId, opts={}){
   $("frame").classList.toggle("inmore",more);
   if(viewId==="saved") renderSaved();
   if(viewId==="fridge") renderFridge();
+  if(viewId==="daycare") renderDaycare();
   if(viewId==="cart") renderCart();
   if(viewId==="find"&&_findReady){ _kidList=false; renderDishSearch(); }
   window.scrollTo(0,0);
@@ -2954,6 +2987,110 @@ async function convertRecipe(body){
   shortsMsg(SHORTS_MSG[code]||SHORTS_MSG.other, code==="no_recipe"||code==="not_youtube");
 }
 if(RECIPE_API) $("shortsBox").hidden=false;
+
+/* ═════ 어린이집 식단: 사진 → 날짜별 점심·간식 → 저장 (사진은 어디에도 저장 안 함) ═════ */
+const DAYCARE_KEY="cj_daycare_menu", WEEK_KEY="cj_week_dinner", DC_NOTICE_KEY="cj_daycare_notice_seen";
+const DC_MSG={
+  not_menu:"식단표 사진이 아닌 것 같아요. 식단표가 잘 보이게 다시 올려 주세요",
+  offline:"인터넷 연결이 안 돼요. 연결되면 다시 해 보세요",
+  device_limit:"오늘은 더 읽을 수 없어요. 내일 다시 해 보세요",
+  global_limit:"오늘은 사람이 많아요. 내일 다시 해 보세요",
+  bad_input:"사진이 너무 커요. 식단표 부분만 잘라서 올려 주세요",
+  other:"잘 안 됐어요. 잠시 뒤 다시 해 보세요"
+};
+const DOW="일월화수목금토";
+function isoDate(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function dcNames(v){ return Array.isArray(v)?v.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean):[]; }
+function loadDaycare(){
+  let o; try{ o=JSON.parse(localStorage.getItem(DAYCARE_KEY)||"{}"); }catch(e){ return {}; }
+  const out={}; if(!o||typeof o!=="object"||Array.isArray(o)) return out;
+  for(const k in o){ if(!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue; const e=o[k]; if(!e||typeof e!=="object") continue;
+    out[k]={lunch:dcNames(e.lunch),snack:dcNames(e.snack)}; }
+  return out;
+}
+function daycareFor(iso){ const e=loadDaycare()[iso]; return e&&(e.lunch.length||e.snack.length)?e:null; }
+function dcHasMonth(y,m){ const pre=y+"-"+String(m).padStart(2,"0")+"-"; return Object.keys(loadDaycare()).some(k=>k.startsWith(pre)); }
+function saveDaycareMonth(year,month,days){
+  const pre=year+"-"+String(month).padStart(2,"0")+"-", cur=year*12+month, st=loadDaycare(), out={};
+  for(const k in st){ const y=+k.slice(0,4), m=+k.slice(5,7); if(k.startsWith(pre)||cur-(y*12+m)>3) continue; out[k]=st[k]; }
+  (days||[]).forEach(d=>{ const dt=new Date(year,month-1,d.day); if(dt.getMonth()!==month-1) return;
+    const lunch=dcNames(d.lunch), snack=dcNames(d.snack); if(lunch.length||snack.length) out[isoDate(dt)]={lunch,snack}; });
+  try{ localStorage.setItem(DAYCARE_KEY,JSON.stringify(out)); localStorage.removeItem(WEEK_KEY); }catch(e){}
+}
+function menuApi(){ return RECIPE_API?RECIPE_API.replace(/\/api\/recipe$/,"/api/menu"):""; }
+async function shrinkPhoto(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=url; });
+    const w=im.naturalWidth, h=im.naturalHeight, k=Math.min(1,1600/Math.max(w,h));
+    const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+    const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg",0.8).split(",")[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+var _dc={draft:null,busy:false};
+function dcStatus(t){ $("dcStatus").textContent=t||""; }
+function renderDaycare(){
+  $("dcPick").hidden=!menuApi();
+  const ed=$("dcEdit"), d=_dc.draft;
+  if(!d){
+    const months=[...new Set(Object.keys(loadDaycare()).map(k=>k.slice(0,7)))].sort();
+    ed.innerHTML=months.length?`<p class="dcsaved">저장한 식단: ${months.map(m=>esc(+m.slice(5,7)+"월")).join(", ")}</p>`:`<p class="dcsaved">어린이집 앱에서 받은 식단표 사진을 넣어 주세요.</p>`;
+  } else if(!d.month){
+    ed.innerHTML=`<div class="dcmonth" id="dcMonthAsk">몇 월 식단인가요?<br><button type="button" data-m="this">이번 달</button><button type="button" data-m="next">다음 달</button></div>`;
+  } else {
+    ed.innerHTML=`<div class="dc-hd">${d.year}년 ${d.month}월 식단 — 틀린 곳은 고쳐 주세요</div>`+
+      d.days.map(x=>{ const dt=new Date(d.year,d.month-1,x.day); if(dt.getMonth()!==d.month-1) return "";
+        return `<div class="dc-row" data-day="${isoDate(dt)}"><div class="dc-d">${d.month}/${x.day} ${DOW[dt.getDay()]}</div>`+
+        `<label>점심<input data-k="lunch" value="${escAttr(x.lunch.join(", "))}" aria-label="${d.month}월 ${x.day}일 점심"></label>`+
+        `<label>간식<input data-k="snack" value="${escAttr(x.snack.join(", "))}" aria-label="${d.month}월 ${x.day}일 간식"></label></div>`; }).join("")+
+      `<button type="button" class="dcsave" id="dcSave">저장하기</button>`;
+  }
+  if(typeof renderWeekDinner==="function") renderWeekDinner();
+}
+async function dcRead(file){
+  if(_dc.busy||!menuApi()) return;
+  _dc.busy=true; _dc.draft=null; renderDaycare(); dcStatus("읽는 중이에요… (10~20초)");
+  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),RECIPE_TIMEOUT);
+  let code="other";
+  try{
+    if(navigator.onLine===false){ code="offline"; throw 0; }
+    const image=await shrinkPhoto(file);
+    let res;
+    try{ res=await fetch(menuApi(),{method:"POST",headers:{"Content-Type":"application/json","X-Device-Id":deviceId()},body:JSON.stringify({image}),signal:ctl.signal}); }
+    catch(e){ code=ctl.signal.aborted?"other":"offline"; throw e; }
+    let d=null; try{ d=await res.json(); }catch(e){}
+    if(d&&d.ok===true&&Array.isArray(d.days)&&d.days.length){
+      const days=d.days.filter(x=>x&&Number.isInteger(x.day)).map(x=>({day:x.day,lunch:dcNames(x.lunch),snack:dcNames(x.snack)}));
+      const okM=Number.isInteger(d.year)&&Number.isInteger(d.month)&&d.month>=1&&d.month<=12;
+      _dc.draft={year:okM?d.year:null,month:okM?d.month:null,days};
+      dcStatus(""); return;
+    }
+    code=d&&DC_MSG[d.reason]?d.reason:"other";
+  }catch(e){}
+  finally{ clearTimeout(to); _dc.busy=false; $("dcFile").value=""; renderDaycare(); }
+  dcStatus(DC_MSG[code]||DC_MSG.other);
+}
+$("dcPick").addEventListener("click",()=>{
+  let seen=false; try{ seen=localStorage.getItem(DC_NOTICE_KEY)==="1"; }catch(e){}
+  if(!seen){ $("dcNotice").hidden=false; return; }
+  $("dcFile").click();
+});
+$("dcNoticeOk").addEventListener("click",()=>{ try{ localStorage.setItem(DC_NOTICE_KEY,"1"); }catch(e){} $("dcNotice").hidden=true; $("dcFile").click(); });
+$("dcFile").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; if(f) dcRead(f); });
+$("dcEdit").addEventListener("click",e=>{
+  const d=_dc.draft; if(!d) return;
+  const m=e.target.closest("[data-m]");
+  if(m){ const n=new Date(), base=n.getFullYear()*12+n.getMonth()+(m.dataset.m==="next"?1:0);
+    d.year=Math.floor(base/12); d.month=base%12+1; renderDaycare(); return; }
+  if(e.target.closest("#dcSave")){
+    if(dcHasMonth(d.year,d.month)&&!confirm(`이미 저장한 ${d.month}월 식단이 있어요. 새 사진 내용으로 덮어쓸까요?`)) return;
+    const split=v=>v.split(/[,，、]/).map(x=>x.trim()).filter(Boolean);
+    const days=[...document.querySelectorAll("#dcEdit .dc-row")].map(r=>({day:+r.dataset.day.slice(8),
+      lunch:split(r.querySelector("[data-k=lunch]").value), snack:split(r.querySelector("[data-k=snack]").value)}));
+    saveDaycareMonth(d.year,d.month,days); _dc.draft=null; renderDaycare(); toast(`${d.month}월 식단을 저장했어요`);
+  }
+});
 /* https:// 없이 붙여 넣은 유튜브 주소도 받는다 */
 function normalizeLink(v){ const t=String(v||"").trim(); return /^(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/)/i.test(t)?"https://"+t:t; }
 const SHORTS_CHANNELS=[
