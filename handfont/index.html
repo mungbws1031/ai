@@ -138,6 +138,16 @@ details.more[open] > summary { margin-bottom: 8px; }
 .hangul { display: grid; gap: 8px; }
 @media (min-width: 900px) { .hangul .varslots, .hangul .varpick, .hangul .hgsel { max-width: 760px; } }
 
+/* 사진 분석 창 */
+#photoDlg { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); color: var(--ink); padding: 18px; width: min(700px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; }
+#photoDlg::backdrop { background: rgba(10, 14, 22, .45); }
+#photoDlg h2 { margin: 0 0 10px; font-size: 17px; }
+#photoDlg[open] { display: grid; gap: 10px; }
+#photoCanvas { max-width: 100%; border: 1px solid var(--rule-soft); border-radius: 6px; }
+#photoText { width: 100%; font-size: 20px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); resize: vertical; }
+#photoDlg .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#photoDlg .row.end { justify-content: flex-end; }
+
 /* 손글씨 타자 */
 .typer { display: grid; gap: 10px; }
 .typebar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; color: var(--muted); }
@@ -365,6 +375,22 @@ details.more[open] > summary { margin-bottom: 8px; }
   </ol>
   <div id="scanResults"></div>
 </section>
+<dialog id="photoDlg" aria-labelledby="photoTitle">
+  <h2 id="photoTitle">사진 속 글씨로 폰트 만들기</h2>
+  <canvas id="photoCanvas" aria-label="찾은 글자 위치"></canvas>
+  <p class="hint" id="photoCount"></p>
+  <label for="photoText" class="hint">사진에 쓰인 글자 (줄마다 한 줄씩)</label>
+  <textarea id="photoText" rows="3" spellcheck="false"></textarea>
+  <div class="row">
+    <button class="btn" id="photoAi" type="button" hidden>AI로 글씨 읽기</button>
+    <span class="hint" id="photoAiNote"></span>
+  </div>
+  <label class="hint"><input type="checkbox" id="photoJamo" checked> 한글이면 자모를 뽑아 나머지 음절도 자동으로 만들기</label>
+  <div class="row end">
+    <button class="btn ghost" id="photoCancel" type="button">취소</button>
+    <button class="btn primary" id="photoOk" type="button">폰트에 넣기</button>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -2056,37 +2082,114 @@ function photoGlyph(P, x0, x1, y0, y1, k, baseImg, baseU) {
   }
   return traceBinary(bin, S);
 }
+// 글자 하나가 차지하는 조각 묶기: 한글은 합친 폭이 한 글자(줄 높이 정도)를 넘지 않을 때까지 묶는다
+function groupRow(r, wideAt) {
+  const out = []; let j = 0, n = 0;
+  while (j < r.segs.length) {
+    let s0 = r.segs[j][0], s1 = r.segs[j][1]; j++;
+    if (wideAt(n)) while (j < r.segs.length && r.segs[j][1] - s0 + 1 <= r.H * 1.05 && r.segs[j][0] - s1 < r.H * 0.35) { s1 = r.segs[j][1]; j++; }
+    out.push([s0, s1]); n++;
+  }
+  return out;
+}
+// 사진 속 글자(줄 단위 텍스트)를 조각에 짝지음 → [{ch, row, x0, x1}]
+function matchPhoto(P, lines) {
+  const wide = ch => !!ch && (isWide(ch) || isJamo(ch));
+  const rowsText = lines.map(l => [...l.replace(/\s+/g, "")]).filter(a => a.length);
+  const res = [];
+  if (rowsText.length === P.rows.length) {
+    P.rows.forEach((r, ri) => { const t = rowsText[ri]; groupRow(r, n => wide(t[n] ?? t[t.length - 1])).forEach((g, n) => { if (t[n]) res.push({ ch: t[n], row: r, x0: g[0], x1: g[1] }); }); });
+  } else {
+    const flat = rowsText.flat(); let k = 0;
+    for (const r of P.rows) groupRow(r, n => wide(flat[k + n] ?? flat[flat.length - 1])).forEach(g => { if (k < flat.length) res.push({ ch: flat[k++], row: r, x0: g[0], x1: g[1] }); });
+  }
+  return res;
+}
+let photoState = null;
 async function photoInsert(file) {
   let P;
   try { P = photoSegments(await loadGray(file, 0)); } catch (e) { toast("사진을 읽지 못했어요. JPG나 PNG인지 확인해 주세요."); return; }
   const total = P.rows.reduce((a, r) => a + r.segs.length, 0);
   if (!total) { toast("글씨를 찾지 못했어요. 흰 종이에 진한 펜으로 쓰고, 글씨가 가장자리에 닿지 않게 찍어 주세요."); return; }
-  const inkY = (s, r) => { let a = r.r1, b = r.r0; for (let y = r.r0; y <= r.r1; y++) for (let x = s[0]; x <= s[1]; x++) if (P.mask[y * P.w + x]) { if (y < a) a = y; if (y > b) b = y; } return [a, b]; };
-  const firstCh = state.chars[cur];
-  let i = cur, n = 0;
-  if (total === 1) { // 한 글자: 칸에 꽉 차게
-    const r = P.rows[0], sg = r.segs[0], [a, b] = inkY(sg, r), ch = state.chars[cur], wide = isWide(ch) || isJamo(ch);
-    const k = Math.min(820 / (b - a + 1), 880 / (sg[1] - sg[0] + 1));
-    const c = photoGlyph(P, sg[0], sg[1], a, b, k, b, wide ? -80 : 0);
-    if (c.length) { pushHistory(ch); state.outlines[ch] = c; state.glyphs[ch] = []; if (state.autoVars) delete state.autoVars[ch]; n = 1; i = cur + 1; }
-  } else {
-    for (const r of P.rows) {
-      const k = 820 / r.H; let j = 0;
-      while (j < r.segs.length && i < state.chars.length) {
-        const ch = state.chars[i]; let s0 = r.segs[j][0], s1 = r.segs[j][1]; j++;
-        // 이·하처럼 떨어진 자모는 합친 폭이 한 글자(정사각, 줄 높이 정도)를 넘지 않을 때까지 묶는다
-        if (isWide(ch) || isJamo(ch)) while (j < r.segs.length && r.segs[j][1] - s0 + 1 <= r.H * 1.05 && r.segs[j][0] - s1 < r.H * 0.35) { s1 = r.segs[j][1]; j++; }
-        const c = photoGlyph(P, s0, s1, r.r0, r.r1, k, r.r1, isWide(ch) || isJamo(ch) ? -80 : 0);
-        if (c.length) { pushHistory(ch); state.outlines[ch] = c; state.glyphs[ch] = []; if (state.autoVars) delete state.autoVars[ch]; n++; }
-        i++;
-      }
-    }
+  // 처음 칸: 지금 글자부터 목록 순서(이전과 같은 동작). AI가 읽거나 직접 고칠 수 있다.
+  const seq = state.chars.slice(cur).filter(c => [...c].length === 1);
+  const lines = []; let k = 0;
+  for (const r of P.rows) { const n = groupRow(r, () => true).length; lines.push(seq.slice(k, k + n).join("")); k += n; }
+  photoState = { P, file };
+  $("photoText").value = lines.filter(Boolean).join("\n");
+  $("photoAiNote").textContent = "";
+  const dlg = $("photoDlg");
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  drawPhotoPreview();
+  const sample = window.claude && window.claude.use ? await window.claude.use("sample").catch(() => null) : null;
+  const lim = sample ? await sample.limits().catch(() => null) : null;
+  $("photoAi").hidden = !(lim && lim.images);
+  photoState.sample = lim && lim.images ? sample : null;
+}
+function drawPhotoPreview() {
+  if (!photoState) return;
+  const { P } = photoState, cv = $("photoCanvas"), sc = Math.min(1, 640 / P.w), g = cv.getContext("2d");
+  cv.width = Math.round(P.w * sc); cv.height = Math.round(P.h * sc);
+  const im = g.createImageData(cv.width, cv.height);
+  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) { const on = P.mask[Math.floor(y / sc) * P.w + Math.floor(x / sc)], o = (y * cv.width + x) * 4, v = on ? 30 : 250; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  const m = matchPhoto(P, $("photoText").value.split("\n"));
+  g.lineWidth = 1.5; g.font = "bold 13px sans-serif";
+  m.forEach((t, i) => {
+    g.strokeStyle = "#2450d6"; g.strokeRect(t.x0 * sc, t.row.r0 * sc, (t.x1 - t.x0 + 1) * sc, (t.row.r1 - t.row.r0 + 1) * sc);
+    g.fillStyle = "#2450d6"; g.fillText(t.ch, t.x0 * sc + 2, t.row.r0 * sc + 13);
+  });
+  const total = P.rows.reduce((a, r) => a + groupRow(r, () => true).length, 0), typed = [...$("photoText").value.replace(/\s+/g, "")].length;
+  $("photoCount").textContent = `찾은 글자 약 ${total}개 · 적은 글자 ${typed}개` + (typed && Math.abs(typed - total) > 0 ? " — 수가 다르면 파란 상자 위 글자를 보고 고쳐 주세요." : "");
+}
+async function photoAiRead() {
+  const st = photoState; if (!st || !st.sample) return;
+  const btn = $("photoAi"); btn.disabled = true; $("photoAiNote").textContent = "AI가 사진 속 글씨를 읽는 중…";
+  try {
+    const r = await st.sample.json(
+      "이 사진은 사람이 종이에 손으로 쓴 글씨입니다. 보이는 글자를 줄마다 그대로 옮겨 적으세요. " +
+      "맞춤법이나 띄어쓰기를 고치지 말고 쓰인 그대로, 글자 수를 정확히 지키세요. 알아볼 수 없는 글자는 ?로 적으세요. " +
+      '다른 말 없이 JSON만: {"lines": ["첫째 줄", "둘째 줄"]}', { images: [st.file] });
+    const lines = Array.isArray(r && r.lines) ? r.lines.map(x => String(x)) : [];
+    if (!lines.length) throw { code: "invalid_json" };
+    $("photoText").value = lines.join("\n");
+    $("photoAiNote").textContent = "AI가 읽은 글자예요. 틀린 글자는 고쳐 주세요. ?는 건너뜁니다.";
+    drawPhotoPreview();
+  } catch (e) {
+    const code = e && e.code;
+    $("photoAiNote").textContent = code === "not_granted" || code === "sampling_disabled" ? "AI 읽기를 쓸 수 없어요. 글자를 직접 적어 주세요."
+      : code === "rate_limited" ? "잠시 뒤에 다시 눌러 주세요." : "AI가 읽지 못했어요. 글자를 직접 적어 주세요.";
+    if (code === "not_granted" || code === "sampling_disabled") btn.hidden = true;
+  } finally { btn.disabled = false; }
+}
+function photoApply() {
+  const st = photoState; if (!st) return;
+  const { P } = st, m = matchPhoto(P, $("photoText").value.split("\n")).filter(t => t.ch !== "?" && t.ch.codePointAt(0) <= 0xFFFF);
+  const total = P.rows.reduce((a, r) => a + r.segs.length, 0);
+  let n = 0;
+  const inkY = (x0, x1, r) => { let a = r.r1, b = r.r0; for (let y = r.r0; y <= r.r1; y++) for (let x = x0; x <= x1; x++) if (P.mask[y * P.w + x]) { if (y < a) a = y; if (y > b) b = y; } return [a, b]; };
+  for (const t of m) {
+    const wide = isWide(t.ch) || isJamo(t.ch); let c;
+    if (total === 1 && m.length === 1) { const [a, b] = inkY(t.x0, t.x1, t.row); c = photoGlyph(P, t.x0, t.x1, a, b, Math.min(820 / (b - a + 1), 880 / (t.x1 - t.x0 + 1)), b, wide ? -80 : 0); }
+    else c = photoGlyph(P, t.x0, t.x1, t.row.r0, t.row.r1, 820 / t.row.H, t.row.r1, wide ? -80 : 0);
+    if (!c.length) continue;
+    if (!state.chars.includes(t.ch)) state.chars.push(t.ch);
+    pushHistory(t.ch); state.outlines[t.ch] = c; state.glyphs[t.ch] = []; if (state.autoVars) delete state.autoVars[t.ch]; n++;
   }
-  placeCache.clear(); save(); buildGrid(); select(Math.min(i, state.chars.length - 1)); updateHangulInfo(); scheduleBuild();
-  toast(n ? (n === 1 && total === 1 ? `'${firstCh}'에 사진 글씨를 넣었어요.` : `사진에서 ${n}글자를 찾아 차례대로 넣었어요. 되돌리기로 하나씩 되돌릴 수 있어요.`) : "글씨를 찾지 못했어요.");
+  let ex = null;
+  if ($("photoJamo").checked && m.some(t => decompose(t.ch.codePointAt(0)))) ex = extractJamo();
+  $("photoDlg").close ? $("photoDlg").close() : $("photoDlg").removeAttribute("open");
+  photoState = null;
+  placeCache.clear(); save(); buildGrid(); const last = m.length ? state.chars.indexOf(m[m.length - 1].ch) : cur; select(last < 0 ? cur : last); updateHangulInfo(); scheduleBuild();
+  const have = [...HG.BASIC].filter(hasInk).length;
+  toast(n ? `사진에서 ${n}글자를 넣었어요.` + (ex ? ` 기본 자모 ${have}/24${have < 24 ? " — 한글 조합 탭에서 빠진 자모를 확인하세요." : " — 나머지 한글도 자동으로 만들었어요."}` : "") : "넣을 글자가 없었어요. 사진 속 글자를 적어 주세요.");
 }
 function initScan() {
   $("photoBtn").addEventListener("click", () => $("photoFile").click());
+  $("photoText").addEventListener("input", drawPhotoPreview);
+  $("photoAi").addEventListener("click", photoAiRead);
+  $("photoOk").addEventListener("click", photoApply);
+  $("photoCancel").addEventListener("click", () => { photoState = null; $("photoDlg").close ? $("photoDlg").close() : $("photoDlg").removeAttribute("open"); });
   $("photoFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) photoInsert(f); });
   $("tplBtn").addEventListener("click", downloadTemplate);
   $("scanBtn").addEventListener("click", () => $("scanFile").click());
