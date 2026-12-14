@@ -1,6 +1,6 @@
 /* 챙겨줘 트립 — 화면 · 저장 · 알림 */
 (function () {
-  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, BAG_RULES, PACK_TIPS, STYLES, FIT, CLIMATE, COUPONS, HOT, SHOP, EATS, QUICK } = window.TRIP_DATA;
+  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, BAG_RULES, PACK_TIPS, STYLES, FIT, CLIMATE, COUPONS, HOT, SHOP, EATS, QUICK, HIDDEN } = window.TRIP_DATA;
   const E = window.TripEngine;
   const ART = window.TripArt || { scene: () => '' };
   /* ── 이모지 그림말: 글자에서 키워드를 찾아 어울리는 그림을 붙인다 (첫 번째로 맞는 것) ── */
@@ -321,11 +321,12 @@
 
   /* ── 소개 (첫 방문) ── */
   const INTRO = [
-    ['🗺', '코스만 고르면 일정 완성', '나라·코스를 고르면 하루하루 갈 곳과 이동 방법, 점심·저녁 맛집까지 짜드려요. 지도에서 이동경로가 움직이며 보여요.'],
+    ['🎯', '키워드만 고르면 맞춤 코스', '조용한 쉼, 숨겨진 찐 여행지, 엄마랑 여행, 부모님 효도처럼 원하는 여행을 고르거나 적으면 맞는 코스부터 순위로 보여드려요.'],
+    ['🗺', '코스만 고르면 일정 완성', '하루하루 갈 곳과 이동 방법, 역·출구, 점심·저녁까지 짜드려요. 지도에서 이동경로가 움직이며 보여요.'],
+    ['🍽', '날짜마다 맛집·쇼핑·쿠폰', '그날 갈 곳 근처 맛집 순위, 어디서 뭘 살지, 챙길 특가 쿠폰과 핫한 정보까지 날짜별로 모아요.'],
     ['👨‍👩‍👧', '함께 가는 사람에 맞춰서', '아이·아기·부모님·친구, 남녀 인원만 넣으면 준비물과 할 일이 사람에 맞게 바뀌어요.'],
-    ['⏰', 'D-day 거꾸로 할 일 알림', '여권 확인, 항공·배편 예약, 환전까지 출발일에서 거꾸로 날짜를 잡고 끝낼 때까지 알려드려요.'],
-    ['🏆', '추천 순위·인기 숙소·예상 경비', '인기순·가격순 TOP 10, 코스별 인기 숙소와 항공(배)+숙소 예상 경비를 한눈에 비교해요.'],
-    ['⛴', '비행기 말고 배로도', '부산→후쿠오카·오사카, 인천→톈진처럼 배로 가는 길도 골라요.']
+    ['⏰', 'D-day 거꾸로 할 일 알림', '여권 확인, 항공·숙소 예약, 환전까지 출발일에서 거꾸로 날짜를 잡고 끝낼 때까지 알려드려요.'],
+    ['⚡', '갑자기 떠나도 OK', '2주 안에 떠나는 벼락치기 여행은 바로 준비되는 짧은 코스와 급한 순서로 챙겨드려요.']
   ];
   function viewIntro() {
     const again = !!S.settings.introSeen;
@@ -345,12 +346,49 @@
       </div></main>`;
   }
 
+  /* 🎯 키워드로 찾기 — 적은 말에서 테마를 찾아요 (예: "엄마랑 조용한 온천") */
+  function kwMatch(text) {
+    const t = String(text || '');
+    const ids = STYLES.filter((st) => st.kw && new RegExp(st.kw).test(t)).map((st) => st.id);
+    const temp = /따뜻|더운|더운 나라|여름 나라/.test(t) ? 'warm' : /눈|겨울 나라|시원|선선|설경/.test(t) ? 'cool' : '';
+    return { ids, temp };
+  }
+  const HOME_KW = ['quiet', 'hidden', 'mom', 'parents', 'friends', 'active', 'onsen', 'budget'];
+  const kwForm = (id, ph) => `<form class="kw-form" role="search" aria-label="키워드로 여행 찾기"><label class="sr-only" for="${id}">원하는 여행을 적어 보세요</label>
+    <input class="kw-input" id="${id}" type="search" placeholder="${ph}" autocomplete="off" enterkeyhint="search"><button type="submit" class="btn primary small">찾기</button></form>`;
+  function homeHero() {
+    return `<section class="home-hero" aria-labelledby="hh-h">
+      <p class="intro-gate"><span>ICN</span> 탑승 안내</p>
+      <h2 id="hh-h">누구나 쉽게 떠나는 여행</h2>
+      <p class="hh-lead">원하는 여행을 키워드로 고르면 코스·일정·맛집·준비물·할 일까지 다 챙겨드려요.</p>
+      <div class="hh-kw" role="group" aria-label="테마 키워드">${HOME_KW.map((id) => { const st = STYLES.find((x) => x.id === id); return `<button type="button" class="hh-chip" data-act="go-theme" data-v="${id}">${st.e} ${esc(st.n)}</button>`; }).join('')}</div>
+      ${kwForm('home-kw', '예: 엄마랑 조용한 온천')}
+      <ul class="hh-feat">${INTRO.slice(1, 5).map(([ic, t]) => `<li><span aria-hidden="true">${ic}</span>${esc(t)}</li>`).join('')}</ul>
+      <a class="hh-more" href="#/intro">챙겨줘 트립 자세히 알아보기 ›</a>
+    </section>`;
+  }
+  /* 일정 탭: 고른 테마 팁 + 💎 숨겨진 찐 여행지 */
+  function themeBox(trip) {
+    const sts = (trip.styles || []).map((id) => STYLES.find((x) => x.id === id)).filter((x) => x && x.tip);
+    if (!sts.length) return '';
+    return `<details class="theme-box" open><summary>🎯 우리 여행 테마 <small>${sts.map((x) => `${x.e} ${esc(x.n)}`).join(' · ')}</small></summary>
+      <ul>${sts.map((x) => `<li><b>${x.e} ${esc(x.n)}</b><span>${esc(x.tip)}</span></li>`).join('')}</ul></details>`;
+  }
+  function gemBox(trip) {
+    const hs = HIDDEN[trip.courseId] || []; if (!hs.length) return '';
+    const want = (trip.styles || []).includes('hidden');
+    return `<details class="gem"${want ? ' open' : ''}><summary>💎 숨겨진 찐 여행지 <small>덜 알려진 곳 ${hs.length}곳</small></summary>
+      <ul class="gem-list">${hs.map((h) => `<li><b>${esc(h.n)}</b><span>${esc(h.why)}</span>
+        <div class="t-book"><a class="book-link" href="${maps(h.q)}" target="_blank" rel="noopener">지도<span class="sr-only"> (${esc(h.n)} · 새 창)</span> ↗</a><a class="book-link" href="https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(h.n.split(' (')[0] + ' 후기')}&nso=so%3Add" target="_blank" rel="noopener">최신 후기<span class="sr-only"> (${esc(h.n)} · 새 창)</span> ↗</a></div></li>`).join('')}</ul>
+      <p class="note">관광객이 덜 가는 곳을 골랐어요. 운영 시간·교통은 바뀔 수 있으니 최신 후기로 확인하고, 가고 싶은 날의 일정 하나와 바꿔 가 보세요.</p></details>`;
+  }
+
   /* ── 홈 ── */
   function viewHome() {
     const nt = nextTrip(), due = dueTasks(), past = S.trips.filter((t) => phase(t).kind === 'after');
     if (!S.trips.length) {
       return `<header class="top"><h1>챙겨줘 트립</h1><span class="top-links"><a class="icon-link" href="#/intro" aria-label="앱 소개">ⓘ</a><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></span></header>
-      <main class="home"><section class="empty">
+      <main class="home">${homeHero()}<section class="empty">
         <div class="board big demo" aria-hidden="true"><div class="flaps">${'D-60'.split('').map((c, i) => `<span class="flap" style="--i:${i}">${c}</span>`).join('')}</div></div>
         <h2>어디로, 누구랑 가요?</h2>
         <p>나라와 코스, 함께 갈 가족만 고르면 준비물·일정·맛집·D-day 할 일을 한 번에 짜드려요. 할 일은 끝낼 때까지 계속 알려드려요.</p>
@@ -360,7 +398,7 @@
       ${exploreBlock()}</main>`;
     }
     return `<header class="top"><h1>챙겨줘 트립</h1><span class="top-links"><a class="icon-link" href="#/intro" aria-label="앱 소개">ⓘ</a><a class="icon-link" href="#/settings" aria-label="설정">⚙</a></span></header>
-      <main class="home">${nt ? `<a class="board-link" href="#/trip/${nt.id}/tasks">${board(nt, true)}</a>` : ''}
+      <main class="home">${homeHero()}${nt ? `<a class="board-link" href="#/trip/${nt.id}/tasks">${board(nt, true)}</a>` : ''}
       ${nt && phase(nt).d <= 1 && phase(nt).kind !== 'during' ? departCard(nt, { home: true }) : ''}
       <section class="today">
         <h2>오늘 할 일 <span class="count">${due.length}</span></h2>
@@ -470,8 +508,9 @@
         : (byPrice ? pool.filter((c) => FARE[c.id]).sort((a, b) => est(a)[0] - est(b)[0]) : pool.filter((c) => RANK[c.id]).sort((a, b) => RANK[a.id][0] - RANK[b.id][0])).slice(0, 10).map((c) => ({ c }));
       const tempName = temp === 'warm' ? '따뜻한 나라' : temp === 'cool' ? '시원한 나라' : '';
       body = `<h2 class="q">어느 나라로 가요?</h2>
-        <section class="wish" aria-labelledby="wish-h"><h3 id="wish-h">🎯 어떤 여행을 하고 싶어요? <small>여러 개 골라도 돼요</small></h3>
-          <div class="chips style-chips">${STYLES.map((st) => `<button type="button" class="tag-btn" data-act="w-style" data-v="${st.id}" aria-pressed="${styles.includes(st.id)}">${st.e} ${esc(st.n)}</button>`).join('')}</div>
+        <section class="wish" aria-labelledby="wish-h"><h3 id="wish-h">🎯 어떤 여행을 하고 싶어요? <small>키워드를 여러 개 골라도 돼요</small></h3>
+          ${kwForm('w-kw', '직접 적어도 돼요 — 예: 부모님이랑 조용한 바다')}
+          ${[['who', '누구랑'], ['what', '어떤 여행']].map(([g, l]) => `<p class="kw-g">${l}</p><div class="chips style-chips" role="group" aria-label="${l}">${STYLES.filter((st) => st.g === g).map((st) => `<button type="button" class="tag-btn" data-act="w-style" data-v="${st.id}" aria-pressed="${styles.includes(st.id)}">${st.e} ${esc(st.n)}</button>`).join('')}</div>`).join('')}
           <div class="wish-row"><label class="w-month">언제 가요? <select id="w-month" data-act="w-month">${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i === m ? 'selected' : ''}>${i + 1}월</option>`).join('')}</select></label>
             <div class="seg-tabs temp-tabs" role="group" aria-label="날씨">${[['', '🌏 상관없음'], ['warm', '☀️ 따뜻한 나라'], ['cool', '❄️ 시원한 나라']].map(([v, l]) => `<button type="button" data-act="w-temp" data-v="${v}" aria-pressed="${temp === v}">${l}</button>`).join('')}</div></div>
           ${temp ? `<p class="note">${m + 1}월 날씨 기준이에요. ${temp === 'warm' ? '☀️ 따뜻함·더움인 곳' : '❄️ 선선함·추움인 곳'}만 보여줘요.</p>` : ''}</section>
@@ -1020,6 +1059,7 @@
         const city = c.name.split(/[·+ ]/)[0], mo = Number(trip.start.slice(5, 7)), hotN = days.reduce((n, d) => n + hotOf(trip, d).length, 0);
         const fest = `<p class="note plan-hot">🔥 날짜마다 "이 날 핫한 정보"에 꼭 알아둘 것${hotN ? ` ${hotN}개` : ''}와 최신 후기 찾기 링크를 넣었어요. <a href="https://www.google.com/search?q=${encodeURIComponent(`${city} ${mo}월 축제 행사 ${trip.start.slice(0, 4)}`)}" target="_blank" rel="noopener">여행 기간(${mo}월) ${esc(city)} 축제·행사 찾기<span class="sr-only"> (새 창)</span> ↗</a></p>`;
         return fest + (all.length || mine.length ? `<p class="note plan-cpn">🎟️ 날짜마다 아래 "이 날 챙길 특가 쿠폰"에 모았어요 — 추천 ${all.length}개 중 ${all.filter((x) => got[x.key]).length}개 챙김${mine.length ? ` · 내 쿠폰 ${mine.filter((x) => !x.used).length}개 아직 안 씀` : ''}${exp ? ` · <b class="cpn-exp">⚠️ 쓰기 전에 만료되는 쿠폰 ${exp}개</b>` : ''}</p>` : ''); })()}
+      ${themeBox(trip)}${gemBox(trip)}
       ${shopBlock(c.c, trip)}
       <ol class="days">${days.map((d) => {
         const w = wx[d.date];
@@ -1240,6 +1280,17 @@
     save();
   }
 
+  app.addEventListener('submit', (e) => {
+    const f = e.target.closest('.kw-form'); if (!f) return; e.preventDefault();
+    const inp = f.querySelector('.kw-input'), { ids, temp } = kwMatch(inp.value);
+    if (!ids.length && !temp) { toast('키워드를 못 찾았어요. 예: 조용한, 숨겨진, 엄마랑, 부모님, 온천, 바다, 가성비'); inp.focus(); return; }
+    const home = inp.id === 'home-kw';
+    if (home || !W) W = newW();
+    W.styles = [...new Set([...(W.styles || []), ...ids])]; if (temp) W.temp = temp; rankSort = 'fit';
+    const names = [...ids.map((id) => STYLES.find((x) => x.id === id).n), ...(temp ? [temp === 'warm' ? '따뜻한 나라' : '시원한 나라'] : [])];
+    toast(`🎯 ${names.join(' · ')} — 맞는 코스부터 보여드려요.`);
+    if (home) { location.hash = '#/new'; } else { render(); const t = document.querySelector('.top10'); if (t) t.scrollIntoView(); }
+  });
   app.addEventListener('toggle', (e) => { if (W && e.target.classList && e.target.classList.contains('quick')) W.qopen = e.target.open; }, true);
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
@@ -1275,6 +1326,7 @@
       save(); cpnOpen = day; render(); toast('쿠폰을 지웠어요.'); const f = $(`#cpn-n-${day}`); if (f) f.focus(); return; }
     if (a === 'rank-sort') { rankSort = b.dataset.v; render(); const nb = document.querySelector(`[data-act="rank-sort"][data-v="${rankSort}"]`); if (nb) nb.focus(); }
     if (a === 'w-style') { const v = b.dataset.v; W.styles = W.styles.includes(v) ? W.styles.filter((x) => x !== v) : [...W.styles, v]; if (W.styles.length && rankSort === 'pop') rankSort = 'fit'; render(); const nb = document.querySelector(`[data-act="w-style"][data-v="${v}"]`); if (nb) nb.focus(); }
+    if (a === 'go-theme') { W = newW(); W.styles = [b.dataset.v]; rankSort = 'fit'; location.hash = '#/new'; if (location.hash === '#/new') render(); window.scrollTo(0, 0); return; }
     if (a === 'go-quick') { W = newW(); W.qopen = true; if (location.hash === '#/new') render(); else location.hash = '#/new'; setTimeout(() => { const q = document.querySelector('.quick'); if (q) { q.scrollIntoView(); const f = q.querySelector('[aria-pressed="true"]'); if (f) f.focus(); } }, 60); return; }
     if (a === 'q-lead') { W.qlead = b.dataset.v; W.qopen = true; render(); const nb = document.querySelector(`[data-act="q-lead"][data-v="${W.qlead}"]`); if (nb) nb.focus(); return; }
     if (a === 'pick-quick') { const q = QUICK.find((x) => x.id === b.dataset.id); W.c = E.course(q.id).c; W.courseId = q.id; W.nights = q.n; W.start = E.addDays(E.today(), qLeadDays(W.qlead)); W.quick = true; W.step = 3; render(); window.scrollTo(0, 0); return; }
