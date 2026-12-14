@@ -1,0 +1,16 @@
+{
+  "name": "jeonjahyeo-recipe-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy",
+    "try": "node scripts/try.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

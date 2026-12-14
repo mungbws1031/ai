@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
-const { openApp } = require("./helpers");
+const { openApp, toFind } = require("./helpers");
 
 // 사용자에게 보이는 말에 전문용어·옛 이름이 남지 않았는지 확인한다.
 const BANNED = /셰프 미강|味江|味|요똥|존맛|조절좌|GOLDEN ZONE|황금 균형|Na⁺|글루탐산|이노신산|캡사이신|배합 시뮬레이터|5축|Taste Engine|TASTE ENGINE|Electronic Tongue|산미|산도|염도|지방감|시너지|Weekly Plan|Shopping Cart|Privacy Policy|시뮬레이터/i;
@@ -41,9 +41,11 @@ test("모든 화면에 옛 이름·전문용어가 없다", async () => {
     await page.evaluate(() => showView("sauce"));
     await clickAll("#sauceChips > *", "sauce");
     await page.evaluate(() => showView("sense"));
+    await toFind(page);
     const cards = await page.locator("#senseGrid .scard").count();
     for (let i = 0; i < cards; i++) {
       await page.evaluate(() => showView("sense"));
+      await toFind(page);
       await page.locator("#senseGrid .scard").nth(i).click();
       texts["sense" + i] = await collect(page);
     }
@@ -110,8 +112,10 @@ test("맛 카드와 맛 설명에 영어 부제가 없다", async () => {
   const { browser, page } = await openApp({ device: "Pixel 7" });
   page.setDefaultTimeout(4000);
   try {
+    await toFind(page);
     const grid = await page.locator("#senseGrid").innerText();
     assert.ok(!/[A-Za-z]{3,}/.test(grid), "카드 영어: " + (grid.match(/[A-Za-z]{3,}/) || [])[0]);
+    await toFind(page);
     await page.locator("#senseGrid .scard").first().click();
     const d = await page.locator("#senseDetail").innerText();
     assert.ok(!/[A-Za-z]{3,}/.test(d), "설명 영어: " + (d.match(/[A-Za-z]{3,}/) || [])[0]);

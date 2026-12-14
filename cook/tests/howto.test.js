@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
-const { openApp } = require("./helpers");
+const { openApp, toFind, toStep } = require("./helpers");
 
 async function withApp(fn) {
   const { browser, page } = await openApp({ device: "Pixel 7" });
@@ -21,6 +21,7 @@ test("맛 카드의 모든 요리에 조리 순서가 3단계 이상 있다", ()
 }));
 
 test("요리 고르기 → 만드는 법: 재료 양과 순서가 보이고, 인분이 반영된다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-opt >> nth=0");
@@ -45,6 +46,7 @@ test("레시피에 연결된 요리(떡볶이)도 만드는 법이 나온다", (
 }));
 
 test("장바구니에서 담은 요리의 만드는 법을 다시 열 수 있고, 담을 때 고른 인분을 기억한다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-opt >> nth=0");
@@ -70,6 +72,7 @@ test("단계 문장에서 타이머 시간을 읽는다", () => withApp(async pa
 }));
 
 test("만드는 법 재료에 저울 없이 쓸 숟가락 양이 함께 나온다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-how");
@@ -84,26 +87,25 @@ async function passPrep(page) {
 }
 
 test("요리 모드: 한 단계씩 넘기고, 타이머가 끝나면 알리고, 마지막에 맛보기 처방이 나온다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-how");
   await page.click("#dishSheet .dish-cook");
   await passPrep(page);
   assert.ok((await page.innerText("#dishSheet .cook-prog")).includes("1 / 5"));
-  assert.strictEqual(await page.innerText('#dishSheet [data-ck="prev"]'), "◀ 준비"); // 1단계의 ◀ 는 준비 체크로 돌아간다
   // 1단계 "5분 불리고" → 타이머 버튼
-  assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("5:00"));
-  await page.click('#dishSheet [data-ck="next"]');
-  await page.click('#dishSheet [data-ck="next"]');
+  assert.ok((await page.innerText("#dishSheet .cook-card.now .cook-timer")).includes("5:00"));
+  await toStep(page, 3);
   assert.ok((await page.innerText("#dishSheet .cook-prog")).includes("3 / 5"));
-  await page.click('#dishSheet [data-ck="timer"]');
-  assert.ok((await page.innerText("#dishSheet .cook-timer")).includes("남음"));
-  await page.evaluate(() => { _cook.left = 1; });
+  await page.click('#dishSheet .cook-card.now [data-ck="timer"]');
+  assert.ok((await page.innerText("#dishSheet .cook-card.now .cook-timer")).includes("남음"));
+  await page.evaluate(() => { _cook.timers[_cook.i].endAt = Date.now() + 1000; });
   await page.waitForFunction(() => document.getElementById("toastMsg").textContent.includes("시간 됐어요"));
-  // 이전으로 갔다가 끝까지
-  await page.click('#dishSheet [data-ck="prev"]');
+  // 위로 갔다가 끝까지
+  await toStep(page, 2);
   assert.ok((await page.innerText("#dishSheet .cook-prog")).includes("2 / 5"));
-  for (let i = 0; i < 4; i++) await page.click('#dishSheet [data-ck="next"]');
+  await page.click('#dishSheet [data-ck="taste"]');
   assert.ok((await page.innerText("#dishSheet")).includes("이제 맛을 보세요"));
   await page.click('#dishSheet [data-fix="too_salty"]');
   assert.ok((await page.innerText("#cookFix")).includes("처방"));
@@ -113,6 +115,7 @@ test("요리 모드: 한 단계씩 넘기고, 타이머가 끝나면 알리고, 
 }));
 
 test("요리 모드에서 '← 만드는 법'으로 돌아가고, 장바구니에서 연 요리도 요리 모드가 된다", () => withApp(async page => {
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-how");
@@ -143,14 +146,14 @@ test("요리 레시피 카드에서도 요리 모드를 시작할 수 있다", (
 test("양념 섞는 단계는 식용유를 빼라고 하고, 요리 모드에서 양념 양을 바로 보여 준다", () => withApp(async page => {
   const st = await page.evaluate(() => dishSteps(findDish("기름떡볶이").dish).steps[1]);
   assert.ok(st.includes("식용유는 빼고"), st);
+  await toFind(page);
   await page.click(".scard:has-text('기름떡볶이맛')");
   await page.click("text=살 재료 · 만드는 법");
   await page.click("#dishSheet .dish-how");
   await page.click("#dishSheet .dish-cook");
   await passPrep(page);
-  assert.strictEqual(await page.locator("#dishSheet .cook-seas").count(), 0, "1단계엔 양념 목록 없음");
-  await page.click('#dishSheet [data-ck="next"]');
-  const t = await page.innerText("#dishSheet .cook-seas");
+  assert.strictEqual(await page.locator('#dishSheet .cook-card[data-step="1"] .cook-seas').count(), 0, "1단계엔 양념 목록 없음");
+  const t = await page.innerText('#dishSheet .cook-card[data-step="2"] .cook-seas');
   assert.ok(t.includes("간장") && /큰술|작은술/.test(t), t);
   assert.ok(!t.includes("식용유"), t);
 }));

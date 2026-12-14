@@ -25,10 +25,11 @@ test("dishMinutes: 분·시간·별도", () => withApp(async page => {
 }));
 
 test("첫 화면 맨 위에 카드와 첫 질문, '처음이라면' 목록은 없다", () => withApp(async page => {
-  const [ty, sy] = await page.evaluate(() => [$("todayPick").getBoundingClientRect().top, $("dishSearch").getBoundingClientRect().top]);
-  assert.ok(ty < sy, ty + " " + sy);
+  const [ty, fy] = await page.evaluate(() => [$("todayPick").getBoundingClientRect().top, document.querySelector("#view-sense>.today-find").getBoundingClientRect().top]);
+  assert.ok(ty < fy, ty + " " + fy);
+  assert.strictEqual((await page.innerText("#view-sense .hd .name")).trim(), "오늘 뭐 먹을까요?");
   const t = await q(page);
-  assert.ok(t.includes("오늘 뭐 먹을까요?") && t.includes("오늘 누구랑 먹어요?"), t);
+  assert.ok(t.includes("오늘 누구랑 먹어요?"), t);
   for (const l of ["👶 아이랑", "🙋 혼자", "👨‍👩‍👧 가족 다"]) assert.ok(t.includes(l), t);
   assert.ok(!(await page.innerText("#view-sense")).includes("처음이라면"));
 }));
@@ -114,15 +115,15 @@ test("처음부터: 첫 질문으로 돌아간다", () => withApp(async page => 
   assert.ok((await q(page)).includes("오늘 누구랑 먹어요?"));
 }));
 
-test("이걸로 할게요 → 혼자는 1인분, 가족은 4인분으로 만드는 법", () => withApp(async page => {
+test("이걸로 할게요 → 혼자는 1인분, 가족은 4인분으로 안심 화면", () => withApp(async page => {
   await answer(page, "solo", 0, 1);
   await page.click('#todayPick [data-today="go"]');
-  assert.ok((await page.innerText("#dishSheet")).includes(" · 1인분"));
+  assert.ok((await page.innerText("#dishSheet")).includes("(1인분)"));
   await page.click("#dishSheet .dish-close");
   await page.click('#todayPick [data-today="reset"]');
   await answer(page, "family", 0, 1);
   await page.click('#todayPick [data-today="go"]');
-  assert.ok((await page.innerText("#dishSheet")).includes(" · 4인분"));
+  assert.ok((await page.innerText("#dishSheet")).includes("(4인분)"));
 }));
 
 test("조건 완화: 맞는 요리가 없으면 시간 조건을 없애고 안내", () => withApp(async page => {
@@ -164,7 +165,38 @@ test("dishes.js 없어도 카드가 오류 없이 안내를 보여 준다", asyn
     page.on("pageerror", e => errors.push(String(e)));
     await page.goto(pathToFileURL(path.join(dir, "index.html")).href);
     const t = await page.innerText("#todayPick");
-    assert.ok(t.includes("오늘 뭐 먹을까요?") && t.includes("찾기"), t);
+    assert.ok(t.includes("찾기") && !t.includes("아래"), t);
     assert.deepStrictEqual(errors, []);
   } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+/* ───── 어린이집 오늘 점심 반영 ───── */
+function todayIso() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+const lunchStore = (lunch) => ({ cj_daycare_menu: JSON.stringify({ [todayIso()]: { lunch, snack: ["우유"] } }) });
+const DC_LINE = "🏫 오늘 점심 닭갈비덮밥 — 겹치지 않게 골랐어요";
+
+test("아이랑: 오늘 점심과 같은 요리를 피하고 🏫 한 줄을 보여 준다", () => withApp(async page => {
+  await answer(page, "kid", 0);
+  assert.ok((await q(page)).includes(DC_LINE), await q(page));
+  for (let i = 0; i < 15; i++) {
+    const n = await dishName(page);
+    assert.strictEqual(await page.evaluate(n => dishHits(HOME.find(h => h.name === n), ["닭갈비덮밥", "우유"]), n), false, n);
+    assert.notStrictEqual(await page.evaluate(n => dishProtein(HOME.find(h => h.name === n)), n), "닭", n);
+    await page.click('#todayPick [data-today="next"]');
+  }
+}, { storage: lunchStore(["닭갈비덮밥"]) }));
+
+test("가족 다도 적용된다", () => withApp(async page => {
+  await answer(page, "family", 0, 0);
+  assert.ok((await q(page)).includes(DC_LINE));
+}, { storage: lunchStore(["닭갈비덮밥"]) }));
+
+test("혼자면 적용하지 않는다", () => withApp(async page => {
+  await answer(page, "solo", 0, 0);
+  assert.ok(!(await q(page)).includes("🏫"));
+}, { storage: lunchStore(["닭갈비덮밥"]) }));
+
+test("오늘 식단이 없으면 🏫 문구가 없다", () => withApp(async page => {
+  await answer(page, "kid", 0);
+  assert.ok(!(await q(page)).includes("🏫"));
+}));

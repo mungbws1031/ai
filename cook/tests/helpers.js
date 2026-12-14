@@ -52,4 +52,16 @@ async function engineSnapshot(page) {
   });
 }
 
-module.exports = { openApp, engineSnapshot, APP_URL, pageUrl, loadPlaywright };
+/* 검색창·맛 카드는 찾기 화면에 있다. 이미 찾기 화면이면 아무것도 하지 않는다 */
+async function toFind(page) {
+  if (!(await page.locator("#view-find.active").count())) await page.click('.nav button[data-view="find"]');
+}
+
+/* 스크롤 요리 모드: 화면 가운데의 단계가 '지금 단계' */
+const NOW = "#dishSheet .cook-card.now";
+async function toStep(page, n) {
+  await page.locator(`#dishSheet .cook-card[data-step="${n}"]`).evaluate(el => el.scrollIntoView({ block: "center" }));
+  await page.waitForSelector(`#dishSheet .cook-card.now[data-step="${n}"]`);
+}
+
+module.exports = { NOW, toStep, openApp, engineSnapshot, APP_URL, pageUrl, loadPlaywright, toFind };
