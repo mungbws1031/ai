@@ -1,6 +1,6 @@
 /* 챙겨줘 트립 — 화면 · 저장 · 알림 */
 (function () {
-  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, BAG_RULES, PACK_TIPS, STYLES, FIT, CLIMATE, COUPONS, HOT, SHOP, EATS } = window.TRIP_DATA;
+  const { COUNTRIES, COURSES, AIRPORTS, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, BAG_RULES, PACK_TIPS, STYLES, FIT, CLIMATE, COUPONS, HOT, SHOP, EATS, QUICK } = window.TRIP_DATA;
   const E = window.TripEngine;
   const ART = window.TripArt || { scene: () => '' };
   /* ── 이모지 그림말: 글자에서 키워드를 찾아 어울리는 그림을 붙인다 (첫 번째로 맞는 것) ── */
@@ -355,6 +355,7 @@
         <h2>어디로, 누구랑 가요?</h2>
         <p>나라와 코스, 함께 갈 가족만 고르면 준비물·일정·맛집·D-day 할 일을 한 번에 짜드려요. 할 일은 끝낼 때까지 계속 알려드려요.</p>
         <a class="new-trip" href="#/new"><span class="nt-plus" aria-hidden="true">＋</span><span class="nt-t"><b>새 여행 만들기</b><small>나라·코스·가족만 고르면 끝</small></span></a>
+        <button type="button" class="quick-go" data-act="go-quick"><span aria-hidden="true">⚡</span><span class="nt-t"><b>벼락치기 여행</b><small>2주 안에 떠나요 — 바로 준비되는 짧은 코스</small></span></button>
       </section>
       ${exploreBlock()}</main>`;
     }
@@ -368,6 +369,7 @@
         : `<p class="calm">오늘은 할 일이 없어요. 다음 할 일 날짜가 되면 알려드릴게요.</p>`}
       </section>
       <a class="new-trip" href="#/new"><span class="nt-plus" aria-hidden="true">＋</span><span class="nt-t"><b>새 여행 만들기</b><small>나라·코스·가족만 고르면 끝</small></span></a>
+        <button type="button" class="quick-go" data-act="go-quick"><span aria-hidden="true">⚡</span><span class="nt-t"><b>벼락치기 여행</b><small>2주 안에 떠나요 — 바로 준비되는 짧은 코스</small></span></button>
       <section class="trips">
         <h2>내 여행</h2>
         <ul class="trip-list">${S.trips.filter((t) => phase(t).kind !== 'after').sort((a, b) => a.start.localeCompare(b.start)).map((t) => tripLine(t)).join('')}</ul>
@@ -422,6 +424,29 @@
       <button class="tl-del" data-act="delete-trip" data-trip="${t.id}" aria-label="${esc(c.name)} ${esc(E.label(t.start))} 여행 지우기">지우기</button></li>`;
   }
 
+  /* ⚡ 벼락치기 여행 — 출발까지 며칠 남았는지 고르면, 그 안에 준비가 되는 짧은 코스부터 보여줘요 */
+  const QLEADS = [['wk', '이번 주말'], ['3', '3일 뒤'], ['7', '1주 뒤'], ['14', '2주 뒤']];
+  const weekendLead = () => ((6 - E.parse(E.today()).getDay() + 7) % 7) || 7; // 다가오는 토요일까지
+  const qLeadDays = (v) => (v === 'wk' ? weekendLead() : Number(v || 7));
+  function quickBlock() {
+    const lv = W.qlead || '7', lead = qLeadDays(lv), start = E.addDays(E.today(), lead);
+    const rows = QUICK.map((q, i) => {
+      const c = E.course(q.id), t = { courseId: q.id, nights: q.n, start, members: FAM3, from: 'ICN', mode: 'air' };
+      const resv = E.itinerary(t).reduce((n, d) => n + d.s.filter((sp) => sp.r).length, 0);
+      return { q, c, i, resv, tight: q.lead > lead, cost: E.cost(t).total };
+    }).sort((a, b) => a.tight - b.tight || a.i - b.i);
+    return `<details class="quick"${W.qopen ? ' open' : ''}><summary>⚡ 벼락치기 여행 <small>2주 안에 떠나도 준비되는 짧은 코스</small></summary>
+      <div class="seg-tabs q-lead" role="group" aria-label="출발까지 남은 날">${QLEADS.map(([v, l]) => `<button type="button" data-act="q-lead" data-v="${v}" aria-pressed="${lv === v}">${l}</button>`).join('')}</div>
+      <p class="note">출발 <b>${esc(E.label(start))}</b> (${lead}일 뒤) 기준이에요. 코스를 누르면 이 날짜와 추천 박 수로 바로 채워요.</p>
+      <ol class="rank-list q-list">${rows.map(({ q, c, resv, tight, cost }, i) => `<li><button class="rank-row q-row${tight ? ' tight' : ''}" data-act="pick-quick" data-id="${q.id}">
+        <span class="rk">${i + 1}</span>
+        <span class="rk-main"><strong>${esc(c.name)} · ${q.n}박 ${q.n + 1}일</strong><small>✈ ${esc(q.fly)} · ${esc(COUNTRIES[c.c].visa.split(/[·(]/)[0].trim())} · ${resv ? `미리 예약 ${resv}곳` : '미리 예약할 곳 없음'}</small>
+          <span class="q-why">👍 ${esc(q.why)}</span><span class="q-risk">⚠️ ${esc(q.risk)}</span>
+          ${tight ? `<span class="q-tight">⏳ ${lead}일이면 빠듯해요 — ${q.lead}일 이상 여유가 있으면 좋아요</span>` : ''}</span>
+        <span class="rk-price">${won(cost[0])}~</span></button></li>`).join('')}</ol>
+      <p class="note">⚡ 벼락치기 3가지 먼저: ① 가족 모두 여권 만료일이 6개월 이상 남았는지 ② 항공권과 숙소를 같은 날 잡기 ③ 꼭 갈 곳은 입장권 남은 날짜부터 확인. 금액은 어른 2 + 아이 1 · 비수기 항공+숙소 어림값이라 임박한 표는 더 비쌀 수 있어요.</p></details>`;
+  }
+
   /* ── 새 여행 (5단계) ── */
   let W = null;
   let rankSort = 'pop'; // TOP 10 기준: pop 인기순, price 가격순
@@ -450,6 +475,7 @@
           <div class="wish-row"><label class="w-month">언제 가요? <select id="w-month" data-act="w-month">${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i === m ? 'selected' : ''}>${i + 1}월</option>`).join('')}</select></label>
             <div class="seg-tabs temp-tabs" role="group" aria-label="날씨">${[['', '🌏 상관없음'], ['warm', '☀️ 따뜻한 나라'], ['cool', '❄️ 시원한 나라']].map(([v, l]) => `<button type="button" data-act="w-temp" data-v="${v}" aria-pressed="${temp === v}">${l}</button>`).join('')}</div></div>
           ${temp ? `<p class="note">${m + 1}월 날씨 기준이에요. ${temp === 'warm' ? '☀️ 따뜻함·더움인 곳' : '❄️ 선선함·추움인 곳'}만 보여줘요.</p>` : ''}</section>
+        ${quickBlock()}
         <details class="top10" open><summary>${mode === 'fit' ? `우리 가족 맞춤 순위 <small>${styles.map((id) => STYLES.find((x) => x.id === id).e).join('')}${tempName ? ` · ${tempName}` : ''} · ${m + 1}월</small>` : `아이 동반 추천 TOP 10 <small>${tempName ? `${tempName} · ${m + 1}월` : '겨울방학 · 인천 출발 기준'}</small>`}</summary>
           <div class="seg-tabs" role="group" aria-label="순위 기준">
             <button type="button" aria-pressed="${!byPrice}" data-act="rank-sort" data-v="${styles.length ? 'fit' : 'pop'}">${styles.length ? '맞춤순' : '인기순'}</button>
@@ -858,6 +884,10 @@
     return `<details class="depart book"${done ? '' : ' open'}><summary>🎫 ${ship ? '배편' : '항공권'} 남은 자리 찾기 <small>${done ? '예약 완료' : esc(route)}</small></summary>${body}</details>`;
   }
 
+  /* ⚡ 벼락치기 순서 — 출발이 2주 안인데 밀린 일이 많으면, 날짜 대신 급한 순서로 묶어요 */
+  const qPri = (x) => (/^(pp-|r-)/.test(x.id) || ['flight', 'hotel', 'safety'].includes(x.id) ? 1
+    : /^(x-|en-|meds-|allergy-)/.test(x.id) || ['insurance', 'esim', 'money', 'bassinet', 'kidmeal', 'assist', 'adapter', 'coupon', 'seasick'].includes(x.id) ? 2 : 3);
+  const QSTEPS = [['🔥 오늘 바로', 1, '여권 확인·항공권·숙소·입장권은 늦을수록 자리가 없어져요. 이것부터 끝내세요.'], ['⏩ 내일까지', 2, '보험·eSIM·환전·기내 요청은 출발 하루 이틀 전에도 돼요.'], ['🧳 출발 전까지', 3, '']];
   function viewTasks(trip) {
     const all = taskList(trip), t = E.today();
     const late = all.filter((x) => !x.done && x.date < t), now = all.filter((x) => !x.done && x.date === t);
@@ -865,12 +895,16 @@
     const pct = Math.round((done.length / all.length) * 100);
     const k = COUNTRIES[E.course(trip.courseId).c];
     const sec = (title, list, note) => list.length ? `<section class="t-sec"><h2>${title}<span class="count">${list.length}</span></h2>${note ? `<p class="note">${note}</p>` : ''}<ul class="tasks">${list.map((x) => taskRow(x, { trip, expand: true })).join('')}</ul></section>` : '';
+    const toGo = E.diff(t, trip.start), urgent = [...late, ...now], quick = toGo >= 0 && toGo <= 14 && late.length >= 2;
     const notifOn = 'Notification' in window && Notification.permission === 'granted';
     return `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><span style="width:${pct}%"></span><em>${done.length}/${all.length} 끝냄</em></div>
       ${(() => { const dc = departCard(trip), bc = bookCard(trip); return dc || bc ? `<section class="grp-stack" aria-labelledby="g-dep"><h2 class="grp-h" id="g-dep">🧳 출발 준비</h2>${dc}${bc}</section>` : ''; })()}
       ${!notifOn ? `<div class="banner"><p>알림을 켜면 할 일을 끝낼 때까지 ${INTENSITY[S.settings.intensity][1]} 알려드려요.</p><button class="btn small primary" data-act="notif">알림 켜기</button></div>` : ''}
-      ${sec('지금 처리할 것', late, '날짜가 지났어요. 빨간 줄은 놓치면 되돌릴 수 없는 일이에요.')}
-      ${sec('오늘', now)}
+      ${quick ? `<section class="q-mode" aria-labelledby="q-mode-h"><h2 id="q-mode-h">⚡ 벼락치기 순서 <small>출발까지 ${toGo === 0 ? '오늘 출발' : `${toGo}일`}</small></h2>
+        <p class="note">날짜가 지났거나 오늘 할 일을 급한 순서로 다시 모았어요. 위에서부터 하나씩 끝내면 돼요.</p>
+        ${QSTEPS.map(([h, f, n]) => sec(h, urgent.filter((x) => qPri(x) === f), n)).join('')}</section>`
+        : `${sec('지금 처리할 것', late, '날짜가 지났어요. 빨간 줄은 놓치면 되돌릴 수 없는 일이에요.')}
+      ${sec('오늘', now)}`}
       ${(() => { const left = (x) => -E.diff(x.date, t);
         const W4 = [['⏳ 7일 안에', (n) => n <= 7], ['📆 2주 안에', (n) => n > 7 && n <= 14], ['🗓️ 한 달 안에', (n) => n > 14 && n <= 30], ['🧭 한 달 넘게 남음', (n) => n > 30]];
         return W4.map(([h, f]) => sec(h, soon.filter((x) => f(left(x))))).join(''); })()}
@@ -1206,6 +1240,7 @@
     save();
   }
 
+  app.addEventListener('toggle', (e) => { if (W && e.target.classList && e.target.classList.contains('quick')) W.qopen = e.target.open; }, true);
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
     const a = b.dataset.act;
@@ -1240,6 +1275,9 @@
       save(); cpnOpen = day; render(); toast('쿠폰을 지웠어요.'); const f = $(`#cpn-n-${day}`); if (f) f.focus(); return; }
     if (a === 'rank-sort') { rankSort = b.dataset.v; render(); const nb = document.querySelector(`[data-act="rank-sort"][data-v="${rankSort}"]`); if (nb) nb.focus(); }
     if (a === 'w-style') { const v = b.dataset.v; W.styles = W.styles.includes(v) ? W.styles.filter((x) => x !== v) : [...W.styles, v]; if (W.styles.length && rankSort === 'pop') rankSort = 'fit'; render(); const nb = document.querySelector(`[data-act="w-style"][data-v="${v}"]`); if (nb) nb.focus(); }
+    if (a === 'go-quick') { W = newW(); W.qopen = true; if (location.hash === '#/new') render(); else location.hash = '#/new'; setTimeout(() => { const q = document.querySelector('.quick'); if (q) { q.scrollIntoView(); const f = q.querySelector('[aria-pressed="true"]'); if (f) f.focus(); } }, 60); return; }
+    if (a === 'q-lead') { W.qlead = b.dataset.v; W.qopen = true; render(); const nb = document.querySelector(`[data-act="q-lead"][data-v="${W.qlead}"]`); if (nb) nb.focus(); return; }
+    if (a === 'pick-quick') { const q = QUICK.find((x) => x.id === b.dataset.id); W.c = E.course(q.id).c; W.courseId = q.id; W.nights = q.n; W.start = E.addDays(E.today(), qLeadDays(W.qlead)); W.quick = true; W.step = 3; render(); window.scrollTo(0, 0); return; }
     if (a === 'w-temp') { W.temp = b.dataset.v; render(); const nb = document.querySelector(`[data-act="w-temp"][data-v="${W.temp}"]`); if (nb) nb.focus(); }
     if (a === 'pick-ranked') { W.c = E.course(b.dataset.id).c; W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); window.scrollTo(0, 0); }
     if (a === 'pick-course') { W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); }

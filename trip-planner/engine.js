@@ -83,7 +83,7 @@ window.TripEngine = (function () {
 
     // 코스 속 예약 필요 장소
     itinerary(trip).forEach((d) => d.s.forEach((sp, j) => {
-      if (sp.r) add(`r-${c.id}-${d.no}-${j}`, -sp.r[0], `${sp.r[1]} 예약`, { cat: '예약', link: `https://www.google.com/search?q=${encodeURIComponent(sp.n + ' 예약')}`, why: `${d.no}일차 (${label(d.date)}) 일정이에요. 아이 키 제한·나이별 요금도 함께 확인하세요.` });
+      if (sp.r) add(`r-${c.id}-${d.no}-${j}`, -sp.r[0], /예약$/.test(sp.r[1]) ? sp.r[1] : `${sp.r[1]} 예약`, { cat: '예약', link: `https://www.google.com/search?q=${encodeURIComponent(sp.n + ' 예약')}`, why: `${d.no}일차 (${label(d.date)}) 일정이에요. 아이 키 제한·나이별 요금도 함께 확인하세요.` });
     }));
     (c.extra || []).forEach((e, i) => add(`x-${c.id}-${i}`, e.off, e.t, { red: e.red, why: e.why, link: e.link, cat: '예약' }));
 

@@ -1030,6 +1030,21 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 .eat-what { font-size: .875rem; }
 .eat-tip { font-size: .8125rem; color: var(--muted); line-height: 1.5; }
 .eat-main .t-book { margin-top: 2px; }
+/* ⚡ 벼락치기 여행 */
+.quick-go { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; margin: 8px 0 4px; padding: 10px 18px; border-radius: var(--r-panel); border: 2px solid var(--ink); background: var(--sign); color: #13203B; font: inherit; text-align: left; cursor: pointer; }
+.quick-go > span:first-child { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #13203B; color: #FFCB2E; font-size: 1.25rem; }
+.quick-go:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.quick { border: 2px solid var(--sign); border-radius: var(--radius-l); background: var(--paper); padding: 0 14px; margin: 12px 0 16px; }
+.quick > summary { cursor: pointer; min-height: 48px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-weight: 700; }
+.quick > summary small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
+.quick[open] { padding-bottom: 8px; }
+.q-lead { margin: 4px 0 8px; }
+.q-why, .q-risk, .q-tight { display: block; font-size: .8125rem; line-height: 1.5; margin-top: 4px; }
+.q-risk { color: var(--muted); }
+.q-tight { font-weight: 600; color: var(--alert); }
+.q-mode { border: 2px solid var(--sign); border-radius: var(--radius-l); padding: 4px 14px 8px; margin: 12px 0; }
+.q-mode > h2 { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.q-mode > h2 small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
 </style>
 </head>
 <body>

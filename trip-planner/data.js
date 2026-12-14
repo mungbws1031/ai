@@ -948,6 +948,19 @@ window.TRIP_DATA = (function () {
     ]
   };
 
+  /* ⚡ 벼락치기 여행 — 2주 안에 떠나도 준비가 되는 짧은 코스 (순서 = 추천 순)
+   * n 추천 박 수 · fly 인천 출발 비행시간(대략) · lead 마음 편한 최소 준비 일수 · why 좋은 점 · risk 벼락치기라 조심할 것 */
+  const QUICK = [
+    { id: 'jp-fukuoka', n: 2, fly: '1시간 20분', lead: 2, why: '비행이 가장 짧아 오후 비행기로 가도 첫날 저녁을 즐겨요. 시내가 작아 지하철·버스로 다 다녀요.', risk: '유후인노모리 열차는 미리 매진되는 일이 잦아요. 표가 없으면 하카타 버스터미널에서 고속버스로 가요. 가족탕은 당일 전화 예약도 돼요.' },
+    { id: 'tw-taipei', n: 2, fly: '2시간 30분', lead: 2, why: '미리 예약할 곳이 거의 없어요. 예스진지 투어는 전날까지 예약돼요.', risk: '야시장·지우펀은 주말 저녁에 아주 붐벼요. 아이와는 평일 이른 시간이 편해요.' },
+    { id: 'jp-kansai', n: 2, fly: '1시간 40분', lead: 3, why: '항공편이 가장 많아 갑자기 가도 표를 구하기 쉬워요.', risk: '유니버설 입장권은 날짜 지정제예요. 공식 사이트에서 남은 날짜를 먼저 보고 항공권을 사세요. 익스프레스 패스는 금방 매진돼요.' },
+    { id: 'cn-shanghai', n: 2, fly: '1시간 50분', lead: 3, why: '비행이 짧고, 디즈니 표는 전날까지 온라인으로 사요.', risk: '무비자는 한시 정책이라 출발 전 연장 여부를 꼭 확인하세요. 현금·카드가 잘 안 돼서 알리페이·위챗페이에 카드를 미리 연결해야 해요.' },
+    { id: 'hk-hkmo', n: 2, fly: '3시간 40분', lead: 3, why: '디즈니가 작아 하루면 충분하고, 당일 표도 온라인으로 사요. 교통이 편해요.', risk: '연말·연휴엔 숙소값이 크게 올라요. 숙소부터 잡고 항공권을 사세요.' },
+    { id: 'vn-danang', n: 3, fly: '4시간 30분', lead: 3, why: '밤 비행기가 많아 휴가를 적게 써요. 리조트가 넓고 싸서 쉬기 좋아요.', risk: '바나힐은 전날 예약으로 충분해요. 연말·설 연휴엔 리조트 가격이 크게 올라요.' },
+    { id: 'jp-tokyo', n: 2, fly: '2시간 20분', lead: 5, why: '볼거리가 많아 짧게 다녀와도 알차요.', risk: '디즈니 표는 날짜별로 매진돼요. 공식 앱에서 남은 날짜부터 확인하고 항공권을 사세요.' },
+    { id: 'jp-okinawa', n: 2, fly: '2시간 10분', lead: 5, why: '렌터카로 다녀서 짐·유모차 걱정이 없어요.', risk: '국제운전면허증이 꼭 필요해요 (경찰서·운전면허시험장·인천공항에서 당일 발급, 여권·사진 지참). 성수기엔 렌터카가 먼저 동나요.' }
+  ];
+
   const CLIMATE = {
     c: { name: '추움', items: ['패딩·두꺼운 외투', '핫팩', '장갑·목도리·모자', '보습 크림·립밤'] },
     m: { name: '선선함', items: ['가벼운 겉옷 (아침저녁 쌀쌀)', '긴팔·긴바지'] },
@@ -1012,5 +1025,5 @@ window.TRIP_DATA = (function () {
     ['🧴', '화장품 뚜껑은 랩으로 한 번 감기', '깨지기 쉬운 건 옷 사이에 넣어요.']
   ];
 
-  return { BAG_RULES, PACK_TIPS, COUNTRIES, COURSES, AIRPORTS, CLIMATE, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, STYLES, FIT, COUPONS, HOT, SHOP, EATS };
+  return { BAG_RULES, PACK_TIPS, COUNTRIES, COURSES, AIRPORTS, CLIMATE, RANK, FARE, FERRY, HOTELS, HOTEL_QUERY, TICKETS, STYLES, FIT, COUPONS, HOT, SHOP, EATS, QUICK };
 })();
