@@ -183,7 +183,28 @@
     return '';
   }
 
+  /* ⚡ 벼락치기: 여행을 만들 때 이미 권장 날짜가 지난 일은 '지났다'가 아니라 '지금 바로' 할 일이에요 */
+  const madeDay = (trip) => trip.created ? E.fmt(new Date(trip.created)) : E.today();
+  const bornLate = (x, trip) => !!trip && x.off < 0 && E.diff(x.date, madeDay(trip)) > 0 && E.diff(trip.start, E.today()) <= 0;
+  // 지금 해도 시간이 모자랄 수 있는 일 — 안 될 수도 있다고 솔직하게, 대안과 함께
+  function rushRisk(x, trip) {
+    const toGo = E.diff(E.today(), trip.start), id = x.id;
+    if (id.startsWith('pp-')) return toGo < 7 ? '일반 여권은 발급까지 1~2주라 출발 전에 못 받을 수 있어요. 공항 영사민원실 등에서 긴급여권(1회용)을 당일 받을 수 있는지 바로 알아보세요.' : toGo < 14 ? '일반 여권 발급(1~2주)이 빠듯해요. 오늘 신청하고, 늦어지면 긴급여권을 알아보세요.' : '';
+    if (id === 'kidmeal' && toGo < 2) return '차일드밀은 보통 출발 24~48시간 전에 마감돼서 안 될 수 있어요. 항공사에 바로 물어보고, 안 되면 아이 간식을 넉넉히 챙기세요.';
+    if (id === 'assist' && toGo < 2) return '휠체어 서비스는 보통 48시간 전 마감이에요. 항공사 고객센터에 바로 전화하세요. 공항 현장에서도 도움을 받을 수 있어요.';
+    if (id === 'bassinet') return '배시넷은 선착순이라 이미 찼을 수 있어요. 항공사에 바로 물어보세요.';
+    if (id.startsWith('en-')) return '입국 서류는 승인까지 시간이 걸릴 수 있어요. 오늘 바로 신청하고 승인 메일을 확인하세요.';
+    if (id.startsWith('r-') || id.startsWith('x-')) return '인기 날짜는 이미 매진일 수 있어요. 남은 날짜부터 확인하고, 없으면 일정의 다른 날로 바꿔요.';
+    if (id === 'flight' || id === 'hotel') return toGo <= 7 ? '임박해서 값이 오르고 가족이 붙어 앉을 자리가 적을 수 있어요. 오늘 같이 잡으세요.' : '';
+    return '';
+  }
+  function rushWhy(x, trip) {
+    const by = `출발 ${-x.off}일 전`, risk = rushRisk(x, trip);
+    return `⚡ 벼락치기 여행이라 보통 ${by}에 하는 일을 지금 하는 거예요. 지금 하면 돼요.${risk ? ` ⚠️ ${esc(risk)}` : ''}`;
+  }
+
   function lateWhy(x, trip, late) {
+    if (bornLate(x, trip)) return rushWhy(x, trip);
     const by = x.off < 0 ? `출발 ${-x.off}일 전` : x.off === 0 ? '출발 당일' : `여행 ${x.off + 1}일째`;
     const made = trip.created ? E.fmt(new Date(trip.created)) : '';
     const tip = lateTip(x);
@@ -309,14 +330,15 @@
     if (x.done) return '<span class="badge book done">✓ 예약 완료</span>';
     const left = E.diff(E.today(), x.date);
     const when = `${E.label(x.date)}까지 예약 (출발 ${sp.r[0]}일 전)`;
+    if (left < 0 && bornLate(x, trip)) return `<span class="badge book late">⚡ 지금 바로 예약 — 벼락치기라 남은 날짜부터 확인하세요</span>`;
     if (left < 0) return `<span class="badge book late">⚠️ 예약 마감 ${-left}일 지남 — ${esc(when)}. 아직 할 수 있으면 오늘 하세요</span>`;
     return `<span class="badge book">📅 ${esc(when)} · ${left === 0 ? '오늘 마감' : `${left}일 남음`}</span>`;
   }
 
   function taskRow(x, opts = {}) {
     const t = E.today(), late = E.diff(x.date, t);
-    const when = x.done ? '완료' : late > 0 ? `${late}일 지남` : late === 0 ? '오늘' : `${E.label(x.date)} · D${x.off >= 0 ? '+' : ''}${x.off}`;
-    const trip = opts.trip;
+    const trip = opts.trip, rush = !x.done && late > 0 && bornLate(x, trip);
+    const when = x.done ? '완료' : rush ? `⚡ 지금 바로${rushRisk(x, trip) ? ' · 빠듯해요' : ''}` : late > 0 ? `${late}일 지남` : late === 0 ? '오늘' : `${E.label(x.date)} · D${x.off >= 0 ? '+' : ''}${x.off}`;
     const owner = trip && x.owner ? (trip.members.find((m) => m.id === x.owner) || {}).name : '';
     const why = !x.done && late > 0 && trip ? lateWhy(x, trip, late) : '';
     return `<li class="task${x.red ? ' red' : ''}${x.done ? ' done' : ''}${!x.done && late > 0 ? ' late' : ''}">
@@ -495,7 +517,7 @@
       const resv = E.itinerary(t).reduce((n, d) => n + d.s.filter((sp) => sp.r).length, 0);
       return { q, c, i, resv, tight: q.lead > lead, cost: E.cost(t).total };
     }).sort((a, b) => a.tight - b.tight || a.i - b.i);
-    return `<details class="quick"${W.qopen ? ' open' : ''}><summary>⚡ 벼락치기 여행 <small>2주 안에 떠나도 준비되는 짧은 코스</small></summary>
+    return `<details class="quick qk"${W.qopen ? ' open' : ''}><summary>⚡ 벼락치기 여행 <small>2주 안에 떠나도 준비되는 짧은 코스</small></summary>
       <div class="seg-tabs q-lead" role="group" aria-label="출발까지 남은 날">${QLEADS.map(([v, l]) => `<button type="button" data-act="q-lead" data-v="${v}" aria-pressed="${lv === v}">${l}</button>`).join('')}</div>
       <p class="note">출발 <b>${esc(E.label(start))}</b> (${lead}일 뒤) 기준이에요. 코스를 누르면 이 날짜와 추천 박 수로 바로 채워요.</p>
       <ol class="rank-list q-list">${rows.map(({ q, c, resv, tight, cost }, i) => `<li><button class="rank-row q-row${tight ? ' tight' : ''}" data-act="pick-quick" data-id="${q.id}">
@@ -684,7 +706,7 @@
           ${E.byShip(trip) ? `<li><b>⛴ 배로 가요</b> — ${esc(FERRY[trip.courseId].from)} → ${esc(FERRY[trip.courseId].to)}</li>` : ''}
           ${budgetLine(trip)}
           <li><b>${wonRange(E.cost(trip).total)}</b> 예상 경비 (${moveName(trip)}+숙소만 · 식비·입장료 제외)</li>
-          ${late.length ? `<li class="warn"><b>${late.length}개</b>는 이미 날짜가 지났어요. 맨 위에 "지금 처리할 것"으로 모아 드릴게요.</li>` : ''}
+          ${late.length ? (() => { const hard = late.filter((x) => rushRisk(x, trip)).length; return `<li class="warn">⚡ <b>${late.length}개</b>는 벼락치기라 지금 바로 할 일이에요. 맨 위에 "지금 바로 할 일"로 모아 드릴게요.${hard ? ` 그중 ${hard}개는 시간이 빠듯할 수 있어서 대안도 적어 드려요.` : ''}</li>`; })() : ''}
         </ul>`;
     }
     const can = (W.step === 1 && W.c) || (W.step === 2 && W.courseId) || W.step === 3 || (W.step === 4 && W.members.length) || W.step === 5;
@@ -1052,6 +1074,7 @@
   function viewTasks(trip) {
     const all = taskList(trip), t = E.today();
     const late = all.filter((x) => !x.done && x.date < t), now = all.filter((x) => !x.done && x.date === t);
+    const rush = late.filter((x) => bornLate(x, trip)), over = late.filter((x) => !bornLate(x, trip));
     const soon = all.filter((x) => !x.done && x.date > t), done = all.filter((x) => x.done);
     const pct = Math.round((done.length / all.length) * 100);
     const k = COUNTRIES[E.course(trip.courseId).c];
@@ -1062,9 +1085,10 @@
       ${(() => { const dc = departCard(trip), bc = bookCard(trip); return dc || bc ? `<section class="grp-stack" aria-labelledby="g-dep"><h2 class="grp-h" id="g-dep">🧳 출발 준비</h2>${dc}${bc}</section>` : ''; })()}
       ${!notifOn ? `<div class="banner"><p>알림을 켜면 할 일을 끝낼 때까지 ${INTENSITY[S.settings.intensity][1]} 알려드려요.</p><button class="btn small primary" data-act="notif">알림 켜기</button></div>` : ''}
       ${quick ? `<section class="q-mode" aria-labelledby="q-mode-h"><h2 id="q-mode-h">⚡ 벼락치기 순서 <small>출발까지 ${toGo === 0 ? '오늘 출발' : `${toGo}일`}</small></h2>
-        <p class="note">날짜가 지났거나 오늘 할 일을 급한 순서로 다시 모았어요. 위에서부터 하나씩 끝내면 돼요.</p>
+        <p class="note">지금 바로 할 일과 오늘 할 일을 급한 순서로 모았어요. 위에서부터 하나씩 끝내면 돼요. "빠듯해요"는 시간이 모자랄 수 있는 일이라 대안도 적었어요.</p>
         ${QSTEPS.map(([h, f, n]) => sec(h, urgent.filter((x) => qPri(x) === f), n)).join('')}</section>`
-        : `${sec('지금 처리할 것', late, '날짜가 지났어요. 빨간 줄은 놓치면 되돌릴 수 없는 일이에요.')}
+        : `${sec('⚡ 지금 바로 할 일', rush, '벼락치기 여행이라 보통 더 일찍 하는 일들이에요. 지금 하면 돼요. "빠듯해요"는 시간이 모자랄 수 있는 일이라 대안도 적었어요.')}
+      ${sec('지금 처리할 것', over, '날짜가 지났어요. 빨간 줄은 놓치면 되돌릴 수 없는 일이에요.')}
       ${sec('오늘', now)}`}
       ${(() => { const left = (x) => -E.diff(x.date, t);
         const W4 = [['⏳ 7일 안에', (n) => n <= 7], ['📆 2주 안에', (n) => n > 7 && n <= 14], ['🗓️ 한 달 안에', (n) => n > 14 && n <= 30], ['🧭 한 달 넘게 남음', (n) => n > 30]];
@@ -1413,7 +1437,7 @@
     toast(`🎯 ${names.join(' · ')} — 맞는 코스부터 보여드려요.`);
     if (home) { location.hash = '#/new'; } else { render(); const t = document.querySelector('.top10'); if (t) t.scrollIntoView(); }
   });
-  app.addEventListener('toggle', (e) => { if (W && e.target.classList && e.target.classList.contains('quick')) W.qopen = e.target.open; }, true);
+  app.addEventListener('toggle', (e) => { const c = e.target.classList; if (!W || !c || !c.contains('quick')) return; if (c.contains('wish')) W.wopen = e.target.open; else if (c.contains('budget-fit')) W.bopen = e.target.open; else W.qopen = e.target.open; }, true);
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
     const a = b.dataset.act;
@@ -1455,7 +1479,7 @@
     if (a === 'rank-sort') { rankSort = b.dataset.v; render(); const nb = document.querySelector(`[data-act="rank-sort"][data-v="${rankSort}"]`); if (nb) nb.focus(); }
     if (a === 'w-style') { const v = b.dataset.v; W.styles = W.styles.includes(v) ? W.styles.filter((x) => x !== v) : [...W.styles, v]; if (W.styles.length && rankSort === 'pop') rankSort = 'fit'; render(); const nb = document.querySelector(`[data-act="w-style"][data-v="${v}"]`); if (nb) nb.focus(); }
     if (a === 'go-theme') { W = newW(); W.styles = [b.dataset.v]; rankSort = 'fit'; location.hash = '#/new'; if (location.hash === '#/new') render(); window.scrollTo(0, 0); return; }
-    if (a === 'go-quick') { W = newW(); W.qopen = true; if (location.hash === '#/new') render(); else location.hash = '#/new'; setTimeout(() => { const q = document.querySelector('.quick'); if (q) { q.scrollIntoView(); const f = q.querySelector('[aria-pressed="true"]'); if (f) f.focus(); } }, 60); return; }
+    if (a === 'go-quick') { W = newW(); W.qopen = true; if (location.hash === '#/new') render(); else location.hash = '#/new'; setTimeout(() => { const q = document.querySelector('.quick.qk'); if (q) { q.scrollIntoView(); const f = q.querySelector('[aria-pressed="true"]'); if (f) f.focus(); } }, 60); return; }
     if (a === 'q-lead') { W.qlead = b.dataset.v; W.qopen = true; render(); const nb = document.querySelector(`[data-act="q-lead"][data-v="${W.qlead}"]`); if (nb) nb.focus(); return; }
     if (a === 'pick-quick') { const q = QUICK.find((x) => x.id === b.dataset.id); W.c = E.course(q.id).c; W.courseId = q.id; W.nights = q.n; W.start = E.addDays(E.today(), qLeadDays(W.qlead)); W.quick = true; W.step = 3; render(); window.scrollTo(0, 0); return; }
     if (a === 'w-temp') { W.temp = b.dataset.v; render(); const nb = document.querySelector(`[data-act="w-temp"][data-v="${W.temp}"]`); if (nb) nb.focus(); }
