@@ -16,7 +16,8 @@ companion app), `scent-mixer/` (single-file PWA), `handfont/` (손글씨 → TTF
 `pm-map/` (PM 역량 맵 PWA — 16개 역량 맵·업무별 하이라이트·회고 퀴즈·PM 캐릭터·팀 퀘스트 배정, 단일 HTML), and
 `file2md/` (파일 → 마크다운 변환기 — PDF·DOCX·XLSX·PPTX·HWPX·이미지 등을 브라우저 안에서 .md로, 단일 HTML), and
 `mold-quote/` (단일 파일 금형·사출 가상 견적 — QDM/일반/정밀 금형비와 개당 사출비 어림), and
-`deulimi/` (들리미 — 청각장애 사용자용 갤럭시 소리 인지 보조 안드로이드 앱, Kotlin/Compose, `:core` JVM + `:app`, CI APK).
+`deulimi/` (들리미 — 청각장애 사용자용 갤럭시 소리 인지 보조 안드로이드 앱, Kotlin/Compose, `:core` JVM + `:app`, CI APK), and
+`trip-planner/` (챙겨줘 트립 — 아이 동반 여행 플래너 PWA, 정적 파일 · 코스+가족 기반 일정·맛집·준비물·D-day 역산 알림).
 
 ## Scope of rules
 
