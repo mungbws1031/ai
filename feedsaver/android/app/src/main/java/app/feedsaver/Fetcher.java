@@ -2,6 +2,7 @@ package app.feedsaver;
 
 import android.app.Activity;
 import android.content.Context;
+import app.feedsaver.core.BrowserProbe;
 import app.feedsaver.core.Cookies;
 import app.feedsaver.core.Errors;
 import app.feedsaver.core.MediaParser;
@@ -31,9 +32,11 @@ final class Fetcher {
     }
 
     private final String ua;
+    private final boolean reel;
     private final Activity activity;   // 앱 안 브라우저용 (없으면 그 단계 건너뜀)
 
-    Fetcher(Context c) {
+    Fetcher(Context c, boolean reel) {
+        this.reel = reel;
         this.ua = Session.userAgent(c);
         this.activity = c instanceof Activity a ? a : null;
     }
@@ -79,7 +82,7 @@ final class Fetcher {
     /**
      * 로그인 없이: ① 인스타 웹사이트의 로그아웃용 요청(graphql) ② 게시물 페이지 안 데이터
      * ③ 앱 안 브라우저(진짜 크롬 엔진) ④ 퍼가기 페이지.
-     * 로그인 쿠키는 쓰지 않고, 이번 요청들끼리만 쿠키를 주고받는다.
+     * HTTP 요청은 임시 쿠키만 쓴다. 앱 WebView는 쿠키를 공유하므로 로그인 상태에서는 응답 관찰을 끈다.
      * 모두 실패하면 어느 단계에서 막혔는지 [진단: …] 을 오류 문구 끝에 붙인다.
      */
     private Parsed instagramLoggedOut(Post post, String apiError) throws FetchException {
@@ -88,15 +91,18 @@ final class Fetcher {
         String mediaId = Shortcode.toMediaId(post.code()).toString();
         String postUrl = Session.IG + "/p/" + post.code() + "/";
 
+        String stage = "홈";
         try {
             Resp home = request(Session.IG + "/", jar, null, null);
             String lsd = Polaris.lsdToken(home.body);
             if (lsd == null) {
-                steps.add("홈 " + home.code + " 토큰없음");
+                steps.add("홈 " + (home.code == 200 ? "토큰없음" : BrowserProbe.explain(home.code, home.body)));
             } else {
                 Map<String, String> h = apiHeaders();
+                stage = "공개여부";
                 Resp ruling = request(Session.IG + "/api/v1/web/get_ruling_for_content/?content_type=MEDIA&target_id="
                         + mediaId, jar, h, null);
+                if (ruling.code != 200) steps.add(stage + " HTTP " + ruling.code);
                 String csrf = Cookies.value(jar.header(), "csrftoken");
                 if (csrf != null && ruling.code == 200 && ruling.body.contains("\"ok\"")) h.put("X-CSRFToken", csrf);
                 h.put("X-FB-Friendly-Name", Polaris.FRIENDLY_NAME);
@@ -104,36 +110,51 @@ final class Fetcher {
                 h.put("X-Requested-With", "XMLHttpRequest");
                 h.put("Referer", postUrl);
                 h.put("Content-Type", "application/x-www-form-urlencoded");
+                stage = "GraphQL";
                 Resp gq = request(Session.IG + "/api/graphql", jar, h, Polaris.formBody(lsd, mediaId));
-                Parsed p = Polaris.fromGraphql(gq.body);
-                if (!p.media().isEmpty()) return p;
-                steps.add("graphql " + gq.code + " 비어있음");
+                if (gq.code == 200) {
+                    Parsed p = Polaris.fromGraphql(gq.body, post.code(), reel);
+                    if (Polaris.usable(p, reel)) return p;
+                }
+                steps.add(stage + " " + BrowserProbe.explain(gq.code, gq.body));
             }
         } catch (IOException e) {
-            steps.add("graphql " + e.getClass().getSimpleName());
+            steps.add(stage + " " + e.getClass().getSimpleName());
         }
 
         try {
             Resp page = request(postUrl, jar, htmlHeaders(), null);
-            Parsed p = Polaris.fromPostPage(page.body);
-            if (!p.media().isEmpty()) return p;
-            steps.add("페이지 " + page.code + (page.url.contains("/accounts/login") ? " 로그인요구" : " 비어있음"));
+            boolean login = page.url.contains("/accounts/login");
+            if (!login && page.code == 200) {
+                Parsed p = Polaris.fromPostPage(page.body, post.code(), reel);
+                if (Polaris.usable(p, reel)) return p;
+            }
+            steps.add("페이지 " + (login ? "로그인요구"
+                    : page.code == 200 ? "200 미디어없음" : BrowserProbe.explain(page.code, page.body)));
         } catch (IOException e) {
             steps.add("페이지 " + e.getClass().getSimpleName());
         }
 
         if (activity != null) {
             BrowserFetcher browser = new BrowserFetcher(activity);
-            Parsed p = browser.fetch(post);
-            if (p != null && !p.media().isEmpty()) return p;
+            Parsed p = browser.fetch(post, reel, apiError == null && !Session.loggedIn(Platform.INSTAGRAM));
+            if (Polaris.usable(p, reel)) return p;
             steps.add(browser.step());
+        } else {
+            steps.add("브라우저 화면없음");
         }
 
         try {
             Resp embed = request(MediaParser.instagramEmbedUrl(post.code()), new Jar(), htmlHeaders(), null);
-            Parsed p = MediaParser.fromInstagramEmbed(embed.body);
-            if (!p.media().isEmpty()) return p;
-            steps.add("퍼가기 " + embed.code + " 비어있음");
+            if (embed.url.contains("/accounts/login")) {
+                steps.add("퍼가기 로그인요구");
+            } else if (embed.code != 200) {
+                steps.add("퍼가기 " + BrowserProbe.explain(embed.code, embed.body));
+            } else {
+                Parsed p = MediaParser.fromInstagramEmbed(embed.body);
+                if (Polaris.usable(p, reel)) return p;
+                steps.add(p.media().isEmpty() ? "퍼가기 200 미디어없음" : "퍼가기 표지만 있음");
+            }
         } catch (IOException e) {
             steps.add("퍼가기 " + e.getClass().getSimpleName());
         }
