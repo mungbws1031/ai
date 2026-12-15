@@ -64,19 +64,20 @@ test("타이머를 켜면 끝 시각에 알림을 예약한다", () => withNativ
 
 test("단계마다 예약 하나: 새로 걸기 전엔 그 번호만 취소, 멈춤은 그 단계만 취소", () => withNative(async page => {
   await openCook(page, DISH); await toStep(page, 3);
+  await page.clock.setFixedTime(1000000);
   await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page);
-  await page.clock.runFor(10000);
+  await page.clock.setFixedTime(1010250);
   let mark = (await notif(page)).length;
   await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page); // 멈춤
   let after = (await notif(page)).slice(mark);
   assert.ok(after.length && after.every(c => c.fn === "cancel"), JSON.stringify(after));
-  const t1 = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(1020000);
   mark = (await notif(page)).length;
   await page.click('#dishSheet .cook-card.now [data-ck="timer"]'); await tick(page); // 이어서
   after = (await notif(page)).slice(mark);
   const sc = after.filter(c => c.fn === "schedule");
   assert.strictEqual(sc.length, 1);
-  near(sc[0].arg.notifications[0].schedule.at, t1 + 170000);
+  assert.strictEqual(Date.parse(sc[0].arg.notifications[0].schedule.at), 1020000 + 169750);
   // 2단계 타이머를 따로 켜면 7102로 예약, 3단계 예약은 건드리지 않음
   await toStep(page, 2);
   mark = (await notif(page)).length;
