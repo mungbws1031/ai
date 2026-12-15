@@ -56,12 +56,16 @@ window.TripEngine = (function () {
     const need = total - 2;
     let picked = [...middle].sort((a, b) => (b.p || 0) - (a.p || 0) || a._i - b._i).slice(0, need).sort((a, b) => a._i - b._i);
     while (picked.length < need) picked.push({ t: '자유 일정 · 숙소 근처에서 쉬기', s: [], f: [], free: true });
-    const cr = crew(trip.members);
+    const cr = crew(trip.members), car = byCar(trip);
     return [first, ...picked, last].map((d, i) => ({
       ...d,
       date: addDays(trip.start, i),
       no: i + 1,
-      s: (d.s || []).map((sp) => ({ ...sp, warn: cr.mobility && sp.s ? (sp.alt || '계단·오르막이 많아요') : '' }))
+      // 역을 건너뛰어도 기존 여행에서 체크한 예약의 ID는 그대로 유지한다.
+      s: (d.s || []).map((sp, index) => ({
+        ...sp, index, t: car && sp.drive ? sp.drive : sp.t,
+        warn: cr.mobility && sp.s ? (sp.alt || '계단·오르막이 많아요') : ''
+      })).filter((sp) => !car || !sp.railOnly)
     }));
   }
 
@@ -97,8 +101,8 @@ window.TripEngine = (function () {
     else add('hotel', -45, '숙소 예약하기', { cat: '예약', link: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(kr ? c.base + ' 가족 숙소' : 'family hotel near ' + c.base + ' ' + k.name)}`, why: `추천 위치: ${c.base}. ${c.tip} 패밀리룸·엘리베이터·아기 침대 가능 여부를 확인하세요. 예산 탭에서 숙소를 고르면 여기에 반영돼요.` });
 
     // 코스 속 예약 필요 장소
-    itinerary(trip).forEach((d) => d.s.forEach((sp, j) => {
-      if (sp.r) add(`r-${c.id}-${d.no}-${j}`, -sp.r[0], /예약$/.test(sp.r[1]) ? sp.r[1] : `${sp.r[1]} 예약`, { cat: '예약', link: `https://www.google.com/search?q=${encodeURIComponent(sp.n + ' 예약')}`, why: `${d.no}일차 (${label(d.date)}) 일정이에요. 아이 키 제한·나이별 요금도 함께 확인하세요.` });
+    itinerary(trip).forEach((d) => d.s.forEach((sp) => {
+      if (sp.r) add(`r-${c.id}-${d.no}-${sp.index}`, -sp.r[0], /예약$/.test(sp.r[1]) ? sp.r[1] : `${sp.r[1]} 예약`, { cat: '예약', link: `https://www.google.com/search?q=${encodeURIComponent(sp.n + ' 예약')}`, why: `${d.no}일차 (${label(d.date)}) 일정이에요. 아이 키 제한·나이별 요금도 함께 확인하세요.` });
     }));
     (c.extra || []).forEach((e, i) => add(`x-${c.id}-${i}`, e.off, e.t, { red: e.red, why: e.why, link: e.link, cat: '예약' }));
 
@@ -108,12 +112,12 @@ window.TripEngine = (function () {
 
     if (!kr) add('insurance', -21, '여행자 보험 가입 (가족 모두)', { cat: '준비', why: cr.kids ? '아이는 현지에서 열·장염으로 병원 갈 일이 잦아요. 해외 의료비 한도를 넉넉히.' : '해외 의료비·휴대품 보장을 확인하세요.' });
     if (fy) add('seasick', -7, '멀미약·멀미 밴드 챙기기 (가족 모두)', { cat: '준비', why: '아이용 멀미약은 나이 제한이 있어요. 약국에서 아이 나이를 말하고 사세요. 배 안에선 창가·아래층·가운데가 덜 흔들려요.' });
-    if (fy || ktx) { /* 배·기차로 가면 항공사 신청 항목은 건너뜀 */ } else {
+    if (fy || ktx || car) { /* 배·기차·차로 가면 항공사 신청 항목은 건너뜀 */ } else {
     if (cr.infant && !kr) add('bassinet', -14, '항공사에 배시넷·아기 기내식 요청', { cat: '예약', why: '배시넷은 선착순이라 일찍 요청할수록 좋아요. 유모차는 탑승구까지 가져갈 수 있는지 확인하세요.' });
     if (cr.kids && !kr) add('kidmeal', -14, '아이 기내식(차일드밀) 신청', { cat: '예약', why: '출발 24~48시간 전에 마감되는 항공사가 많아요.' });
     if (cr.mobility) add('assist', -14, '항공사·공항 휠체어 서비스 신청', { cat: '예약', why: '어르신·거동이 불편한 가족을 위해 미리 신청하면 공항 이동이 훨씬 편해요.' });
     }
-    cr.meds.forEach((m) => add(`meds-${m.id}`, -10, `${m.name} 복용약 + 영문 처방전 준비`, { cat: '준비', why: '여행 일수 + 3일치를 챙기고, 약은 기내 가방에 넣으세요.' }));
+    cr.meds.forEach((m) => add(`meds-${m.id}`, -10, kr ? `${m.name} 복용약 준비` : `${m.name} 복용약 + 영문 처방전 준비`, { cat: '준비', why: kr ? '여행 중에 쓸 약을 손에 닿는 가방에 챙기세요.' : '여행 일수 + 3일치를 챙기고, 약은 기내 가방에 넣으세요.' }));
     if (!kr) cr.allergy.forEach((m) => add(`allergy-${m.id}`, -7, `${m.name} 알레르기 카드 만들기 (현지어)`, { cat: '준비', link: `https://translate.google.com/?sl=ko&tl=auto&text=${encodeURIComponent(`저는 ${m.allergy || '음식'} 알레르기가 있어요. ${m.allergy || '이 재료'}를 빼 주세요.`)}`, why: `식당에서 보여줄 문장을 번역해 휴대폰에 저장하세요. (${m.allergy || '알레르기 재료'})` }));
     if (!kr) add('esim', -7, 'eSIM·로밍 준비', { cat: '준비', why: '지도·번역·그랩이 데이터로 돌아가요. 아이와 떨어질 때를 대비해 어른 2명 모두 준비하세요.' });
     if (!kr) add('money', -7, `환전·트래블카드 — ${k.cur}`, { cat: '준비', why: '트래블카드(해외 수수료 없는 체크카드)를 기본으로, 비상용 현금을 조금 챙기세요.' });
@@ -152,24 +156,25 @@ window.TripEngine = (function () {
     const month = parse(trip.start).getMonth();
     const clim = CLIMATE[c.climate[month]];
     const days = trip.nights + 1;
+    const ground = k.domestic && goOf(c) === 'ktx';
     const groups = [];
     const g = (title, items, who) => { if (items.length) groups.push({ title, who, items: items.map((n) => ({ id: `${title}:${n}`, n })) }); };
 
     if (k.domestic) g('서류·돈', ['신분증 (어른)', ...(rentsCar(trip) || byCar(trip) ? ['운전면허증'] : []), ...(goOf(c) === 'air' ? ['아이 신분 확인 서류 (주민등록등본·건강보험증 등)'] : []), '카드·간편결제', '예약 확인 화면 캡처']);
     else g('서류·돈', ['여권 (가족 모두)', '여권 사본·사진 (휴대폰에도)', '트래블카드·신용카드', `현지 현금 (${k.cur.split(' ')[0]})`, '예약 확인 화면 캡처']);
     if (byCar(trip)) g('🚗 차에서', ['하이패스 카드', '차량용 충전기·거치대', '간식·물', '멀미약·비닐봉지', '쓰레기봉투', ...(cr.kids || cr.infant ? ['카시트·부스터', '아이 목베개·담요'] : [])]);
-    g('전자기기', ['휴대폰 충전기', '보조배터리 (기내 가방)', ...(k.adapter ? [`콘센트 어댑터 — ${k.plug}`] : []), '멀티탭']);
+    g('전자기기', ['휴대폰 충전기', ground ? '보조배터리' : '보조배터리 (기내 가방)', ...(k.adapter ? [`콘센트 어댑터 — ${k.plug}`] : []), '멀티탭']);
     g('가족 공통', ['상비약 (해열제·소화제·지사제·밴드)', '세면도구', `속옷·양말 ${days}일치`, '잠옷', '물티슈·손소독제', '지퍼백 (젖은 옷)']);
     g(`날씨 — ${clim.name}`, [...clim.items, ...(['vn', 'th', 'ph', 'my', 'sg'].includes(c.c) ? ['모기 기피제 (아이용)', '수영복·래시가드', '물놀이 튜브·구명조끼'] : [])]);
 
     trip.members.forEach((m) => {
       const it = [];
-      if (m.type === 'infant') it.push(`기저귀 ${days * 7}개`, '분유·젖병 / 이유식', '보온병', '휴대용 유모차', '아기띠', '아기 해열제(시럽)·체온계', '턱받이·손수건', '아기 여벌옷 넉넉히', '이륙·착륙 때 물릴 젖병·쪽쪽이');
-      if (m.type === 'child') it.push('아이 여벌옷 (하루 2벌 기준)', '기내 놀잇감·색칠책', '태블릿 + 아이 헤드폰 (영상 미리 다운로드)', '좋아하는 간식', '아이 해열제·체온계', '보호자 연락처 팔찌·이름표');
+      if (m.type === 'infant') it.push(`기저귀 ${days * 7}개`, '분유·젖병 / 이유식', '보온병', '휴대용 유모차', '아기띠', '아기 해열제(시럽)·체온계', '턱받이·손수건', '아기 여벌옷 넉넉히', ...(ground ? [] : ['이륙·착륙 때 물릴 젖병·쪽쪽이']));
+      if (m.type === 'child') it.push('아이 여벌옷 (하루 2벌 기준)', ground ? '이동 중 놀잇감·색칠책' : '기내 놀잇감·색칠책', '태블릿 + 아이 헤드폰 (영상 미리 다운로드)', '좋아하는 간식', '아이 해열제·체온계', '보호자 연락처 팔찌·이름표');
       if (m.type === 'senior') it.push('편한 신발', '보온 겉옷', '돋보기');
       if (m.sex === 'f' && (m.type === 'adult' || (m.type === 'child' && m.age >= 10))) it.push('여성용품 (필요하면)');
       if (m.sex === 'm' && (m.type === 'adult' || m.type === 'senior')) it.push('면도기');
-      if ((m.tags || []).includes('meds')) it.push('복용약 (여행일수 + 3일치)', '영문 처방전');
+      if ((m.tags || []).includes('meds')) it.push('복용약 (여행일수 + 3일치)', ...(k.domestic ? [] : ['영문 처방전']));
       if ((m.tags || []).includes('allergy')) it.push(`알레르기 카드 (${m.allergy || '재료'})`, '항히스타민제 / 처방받은 응급약');
       if ((m.tags || []).includes('mobility')) it.push('무릎 보호대·지팡이');
       if ((m.tags || []).includes('motion')) it.push('멀미약');

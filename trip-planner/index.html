@@ -1038,7 +1038,23 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 .quick > summary { cursor: pointer; min-height: 48px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-weight: 700; }
 .quick > summary small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
 .quick[open] { padding-bottom: 8px; }
-.q-lead { margin: 4px 0 8px; }
+.scope-tabs { scroll-margin-top: 78px; }
+.q-lead { margin: 6px 0 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.q-lead button { font-size: .875rem; padding-inline: 2px; }
+.q-lead.q-lead-kr { grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 20px; }
+.q-transport { margin-bottom: 8px; }
+.qk > summary { position: relative; padding: 8px 20px 8px 0; }
+.qk > summary::after { content: ''; position: absolute; right: 4px; top: 50%; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); }
+.qk .note { word-break: keep-all; overflow-wrap: anywhere; }
+.qk[open] > summary::after { transform: translateY(-20%) rotate(225deg); }
+.q-row { align-items: start; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 10px; }
+.q-row .rk { font-size: 1rem; grid-row: 1 / 3; }
+.q-row .rk-main { gap: 3px; word-break: keep-all; overflow-wrap: anywhere; }
+.q-row .rk-price { grid-column: 2; font: inherit; font-size: .875rem; font-weight: 700; color: var(--ink); }
+.q-stay { white-space: nowrap; }
+@media (max-width: 365px) {
+  .q-lead { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 20px; }
+}
 .q-why, .q-risk, .q-tight { display: block; font-size: .8125rem; line-height: 1.4; margin-top: 2px; }
 .q-risk { color: var(--muted); }
 .q-tight { font-weight: 600; color: var(--alert); }
@@ -1098,8 +1114,8 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 .home-hero .hh-tabs button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .more-ways { margin: 20px 0 4px; font-size: .875rem; font-weight: 700; color: var(--muted); }
 .wiz .quick { margin: 8px 0; }
-.seg-tabs.mode3 { grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 18px; }
-.seg-tabs.mode3 button { border-radius: 14px; font-size: .875rem; }
+.seg-tabs.mode3 { grid-template-columns: 1fr 1fr 1.55fr; border-radius: 18px; }
+.seg-tabs.mode3 button { border-radius: 14px; font-size: .875rem; word-break: keep-all; }
 .home-hero .hh-quick { margin: 4px 0 16px; }
 .wiz .scope-tabs + .quick.qk { margin-top: 12px; }
 </style>
