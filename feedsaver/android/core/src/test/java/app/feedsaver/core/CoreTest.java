@@ -267,6 +267,27 @@ class CoreTest {
         assertEquals(List.of(new Media(Kind.VIDEO, "https://cdn/big.mp4")), Polaris.fromPostPage(html).media());
     }
 
+    @Test void postPageHandlesAttributeOrderAndWhitespace() {
+        String html = "<script data-sjs=\"\" type=\"application/json\" nonce=\"x\">\n  "
+                + new JSONObject().put("xig_polaris_media",
+                        new JSONObject().put("if_not_gated_logged_out", reelItem())) + "\n</script>";
+        assertEquals(List.of(new Media(Kind.VIDEO, "https://cdn/big.mp4")), Polaris.fromPostPage(html).media());
+    }
+
+    @Test void graphqlReadsGuardedMultilineResponse() {
+        String reply = "for (;;);{\"data\":null}\n" + new JSONObject().put("data",
+                new JSONObject().put("xig_polaris_media",
+                        new JSONObject().put("if_not_gated_logged_out", reelItem())));
+        assertEquals(List.of(new Media(Kind.VIDEO, "https://cdn/big.mp4")), Polaris.fromGraphql(reply).media());
+    }
+
+    @Test void browserReportsStatusWithoutExceptionText() {
+        String js = Polaris.browserScript("t", "1", null, "https://www.instagram.com/p/ABC/");
+        assertTrue(js.contains("r.status"));
+        assertTrue(js.contains("location.origin"));
+        assertFalse(js.contains("\"ERR \"+e"));
+    }
+
     @Test void setCookieHeadersToCookieString() {
         String c = Cookies.fromSetCookie(List.of(
                 "csrftoken=abc; Domain=.instagram.com; Path=/; Secure",

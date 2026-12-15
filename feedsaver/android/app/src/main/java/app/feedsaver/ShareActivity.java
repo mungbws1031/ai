@@ -40,12 +40,12 @@ public class ShareActivity extends Activity {
             return;
         }
         title.setText(post.platform() == Platform.INSTAGRAM ? "인스타그램에서 받는 중" : "스레드에서 받는 중");
-        new Thread(() -> run(post), "feedsaver-download").start();
+        new Thread(() -> run(post, Links.isReel(text)), "feedsaver-download").start();
     }
 
-    private void run(Post post) {
+    private void run(Post post, boolean reel) {
         try {
-            Parsed parsed = new Fetcher(this).fetch(post);
+            Parsed parsed = new Fetcher(this, reel).fetch(post);
             if (parsed.media().isEmpty()) {
                 post(() -> fail(Errors.NO_MEDIA));
                 return;
