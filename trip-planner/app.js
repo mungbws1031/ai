@@ -400,6 +400,7 @@
       <p class="intro-gate"><span>ICN</span> 탑승 안내</p>
       <h2 id="hh-h">누구나 쉽게 떠나는 여행</h2>
       <p class="hh-lead">국내인지 해외인지만 고르세요. 코스·일정·맛집·준비물·할 일은 다 챙겨드려요.</p>
+      <button type="button" class="quick-go hh-quick" data-act="go-quick"><span aria-hidden="true">⚡</span><span class="nt-t"><b>급하게 떠나요? 벼락치기 여행</b><small>2주 안에 출발 — 지금 할 일부터 순서대로 챙겨드려요</small></span></button>
       <div class="hh-scope" role="group" aria-label="국내 또는 해외">
         <button type="button" class="hh-go" data-act="go-scope" data-v="kr"><span aria-hidden="true">🇰🇷</span><span><b>국내 여행</b><small>KTX·국내선 · 신분증만 챙겨요</small></span></button>
         <button type="button" class="hh-go" data-act="go-scope" data-v="intl"><span aria-hidden="true">✈️</span><span><b>해외 여행</b><small>${countryIds().filter((id) => !COUNTRIES[id].domestic).length}개 나라 · 여권·환전까지</small></span></button></div>
@@ -437,7 +438,6 @@
         <h2>어디로, 누구랑 가요?</h2>
         <p>나라와 코스, 함께 갈 가족만 고르면 준비물·일정·맛집·D-day 할 일을 한 번에 짜드려요. 할 일은 끝낼 때까지 계속 알려드려요.</p>
         <a class="new-trip" href="#/new"><span class="nt-plus" aria-hidden="true">＋</span><span class="nt-t"><b>새 여행 만들기</b><small>나라·코스·가족만 고르면 끝</small></span></a>
-        <button type="button" class="quick-go" data-act="go-quick"><span aria-hidden="true">⚡</span><span class="nt-t"><b>벼락치기 여행</b><small>2주 안에 떠나요 — 바로 준비되는 짧은 코스</small></span></button>
       </section>
       ${exploreBlock()}</main>`;
     }
@@ -451,7 +451,6 @@
         : `<p class="calm">오늘은 할 일이 없어요. 다음 할 일 날짜가 되면 알려드릴게요.</p>`}
       </section>
       <a class="new-trip" href="#/new"><span class="nt-plus" aria-hidden="true">＋</span><span class="nt-t"><b>새 여행 만들기</b><small>나라·코스·가족만 고르면 끝</small></span></a>
-        <button type="button" class="quick-go" data-act="go-quick"><span aria-hidden="true">⚡</span><span class="nt-t"><b>벼락치기 여행</b><small>2주 안에 떠나요 — 바로 준비되는 짧은 코스</small></span></button>
       <section class="trips">
         <h2>내 여행</h2>
         <ul class="trip-list">${S.trips.filter((t) => phase(t).kind !== 'after').sort((a, b) => a.start.localeCompare(b.start)).map((t) => tripLine(t)).join('')}</ul>
@@ -611,6 +610,7 @@
       const tempName = temp === 'warm' ? '따뜻한 나라' : temp === 'cool' ? '시원한 나라' : '';
       const scopeTabs = `<div class="seg-tabs scope-tabs" role="group" aria-label="국내 또는 해외">${[['kr', '🇰🇷 국내 여행'], ['intl', '✈️ 해외 여행']].map(([v, l]) => `<button type="button" data-act="w-scope" data-v="${v}" aria-pressed="${W.scope === v}">${l}</button>`).join('')}</div>`;
       body = `<p class="scope-q">먼저, 국내예요? 해외예요?</p>${scopeTabs}
+        ${dom ? '' : quickBlock()}
         <h2 class="q">${dom ? '국내 어디로 가요?' : '어느 나라로 가요?'}</h2>
         ${dom ? '<p class="note">🇰🇷 국내 여행은 여권·환전·eSIM이 필요 없어요. 할 일과 준비물도 국내에 맞게 줄여 드려요.</p>' : ''}
         <details class="top10" open><summary>${mode === 'fit' ? `우리 가족 맞춤 순위 <small>${styles.map((id) => STYLES.find((x) => x.id === id).e).join('')}${tempName ? ` · ${tempName}` : ''} · ${m + 1}월</small>` : dom ? `국내 추천 순위 <small>서울 출발 기준</small>` : `아이 동반 추천 TOP 10 <small>${tempName ? `${tempName} · ${m + 1}월` : '겨울방학 · 인천 출발 기준'}</small>`}</summary>
@@ -634,7 +634,6 @@
             ${dom ? '' : `<div class="seg-tabs temp-tabs" role="group" aria-label="날씨">${[['', '🌏 상관없음'], ['warm', '☀️ 따뜻한 나라'], ['cool', '❄️ 시원한 나라']].map(([v, l]) => `<button type="button" data-act="w-temp" data-v="${v}" aria-pressed="${temp === v}">${l}</button>`).join('')}</div>`}</div>
           ${temp ? `<p class="note">${m + 1}월 날씨 기준이에요. ${temp === 'warm' ? '☀️ 따뜻함·더움인 곳' : '❄️ 선선함·추움인 곳'}만 보여줘요.</p>` : ''}</details>
         ${budgetBlock()}
-        ${dom ? '' : quickBlock()}
         ${regions.map((r) => `<h3 class="region">${esc(r)}</h3><div class="chips">${Object.entries(COUNTRIES).filter(([, k]) => k.region === r).map(([id, k]) => {
           const n = COURSES.filter((c) => c.c === id && tempOk(c, temp, m)).length;
           return `<button class="chip${W.c === id ? ' on' : ''}${temp && !n ? ' dim' : ''}" data-act="pick-country" data-id="${id}">${esc(k.name)}<small>${temp ? (n ? `${tempName} 코스 ${n}` : `${m + 1}월엔 ${temp === 'warm' ? '추워요' : '더워요'}`) : `코스 ${n}`}</small></button>`;
