@@ -16,6 +16,9 @@ window.TripEngine = (function () {
   const label = (s) => { const d = parse(s); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})`; };
 
   const course = (id) => COURSES.find((c) => c.id === id);
+  /* 국내 여행인지, 기차(KTX)로 가는지 */
+  const isKr = (trip) => { const c = course(trip.courseId); return !!(c && COUNTRIES[c.c].domestic); };
+  const goOf = (c) => c.go || 'air'; // air 비행기 · ktx 기차
 
   /* ── 구성원 성격 ── */
   function crew(members) {
@@ -66,8 +69,9 @@ window.TripEngine = (function () {
 
     const sky = `https://www.skyscanner.co.kr/transport/flights/${trip.from.toLowerCase()}/${c.air.toLowerCase()}/${trip.start.slice(2).replace(/-/g, '')}/${end.slice(2).replace(/-/g, '')}/?adults=${trip.members.filter((m) => m.type === 'adult' || m.type === 'senior').length || 1}&children=${trip.members.filter((m) => m.type === 'child').length}&infants=${trip.members.filter((m) => m.type === 'infant').length}`;
 
-    // 여권 — 사람마다
-    trip.members.forEach((m) => {
+    const kr = !!k.domestic, ktx = goOf(c) === 'ktx';
+    // 여권 — 사람마다 (국내 여행은 여권이 필요 없어요)
+    if (!kr) trip.members.forEach((m) => {
       // 만료일을 넣은 사람만 확인 (안 넣으면 할 일을 만들지 않음)
       if (m.passport && m.passport < sixMonth) {
         add(`pp-${m.id}`, -90, `${m.name} 여권 새로 발급받기`, { red: true, cat: '서류', link: 'https://www.passport.go.kr/', why: `만료일 ${m.passport} — 귀국일 기준 6개월 미만이라 입국을 거절당할 수 있어요. 발급까지 1~2주 걸려요.` });
@@ -75,11 +79,13 @@ window.TripEngine = (function () {
     });
 
     const fy = byShip(trip) ? FERRY[trip.courseId] : null;
-    if (fy) add('flight', -60, `배편(승선권) 예약하기 — ${fy.from} → ${fy.to}`, { cat: '예약', red: true, link: `https://www.google.com/search?q=${encodeURIComponent(fy.search)}`, why: `${fy.time}. 운항 일정이 자주 바뀌니 운항사 공지에서 출항 요일·시간을 먼저 확인하세요. ${fy.tip}` });
+    if (kr && ktx) add('flight', -30, 'KTX 승차권 예매하기', { cat: '예약', red: true, link: 'https://www.letskorail.com/', why: 'KTX는 출발 한 달 전 오전 7시에 예매가 열려요. 가족이 붙어 앉으려면 열리자마자 예매하세요. 만 6세 미만 아이는 어른 1명당 1명 무료(좌석 없이)이고, 좌석이 필요하면 어린이 요금으로 사요. 수서역에서 타면 SRT도 함께 비교해 보세요.' });
+    else if (kr) add('flight', -45, '국내선 항공권 예약하기', { cat: '예약', link: `https://flight.naver.com/flights/domestic/${trip.from}-${c.air}-${trip.start.replace(/-/g, '')}/${c.air}-${trip.from}-${end.replace(/-/g, '')}?adult=${trip.members.filter((m) => m.type === 'adult' || m.type === 'senior').length || 1}&child=${trip.members.filter((m) => m.type === 'child').length}&infant=${trip.members.filter((m) => m.type === 'infant').length}&fareType=YC`, why: '국내선은 저가 항공사 특가가 자주 열려요. 만 2세 미만은 무릎에 앉고, 아이도 신분 확인 서류(주민등록등본·건강보험증 등)가 필요해요.' });
+    else if (fy) add('flight', -60, `배편(승선권) 예약하기 — ${fy.from} → ${fy.to}`, { cat: '예약', red: true, link: `https://www.google.com/search?q=${encodeURIComponent(fy.search)}`, why: `${fy.time}. 운항 일정이 자주 바뀌니 운항사 공지에서 출항 요일·시간을 먼저 확인하세요. ${fy.tip}` });
     else add('flight', -60, '항공권 예약하기', { cat: '예약', link: sky, why: cr.infant ? '아기는 좌석 없이 무릎에 앉아요(만 2세 미만). 예약할 때 배시넷 좌석을 같이 요청하세요.' : '아이 요금은 만 나이 기준이에요. 가족이 붙어 앉도록 좌석 지정까지 해두세요.' });
     const myHotel = (HOTELS[trip.courseId] || []).find((h) => h.n === trip.hotel);
     if (myHotel) add('hotel', -45, `숙소 예약하기 — ${myHotel.n}`, { cat: '예약', link: `https://www.google.com/travel/hotels?q=${encodeURIComponent(myHotel.n + ' ' + c.base)}&hl=ko&curr=KRW`, why: `예산 탭에서 고른 우리 숙소예요. 패밀리룸·엘리베이터·아기 침대 가능 여부를 확인하세요.` });
-    else add('hotel', -45, '숙소 예약하기', { cat: '예약', link: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('family hotel near ' + c.base + ' ' + k.name)}`, why: `추천 위치: ${c.base}. ${c.tip} 패밀리룸·엘리베이터·아기 침대 가능 여부를 확인하세요. 예산 탭에서 숙소를 고르면 여기에 반영돼요.` });
+    else add('hotel', -45, '숙소 예약하기', { cat: '예약', link: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(kr ? c.base + ' 가족 숙소' : 'family hotel near ' + c.base + ' ' + k.name)}`, why: `추천 위치: ${c.base}. ${c.tip} 패밀리룸·엘리베이터·아기 침대 가능 여부를 확인하세요. 예산 탭에서 숙소를 고르면 여기에 반영돼요.` });
 
     // 코스 속 예약 필요 장소
     itinerary(trip).forEach((d) => d.s.forEach((sp, j) => {
@@ -87,31 +93,36 @@ window.TripEngine = (function () {
     }));
     (c.extra || []).forEach((e, i) => add(`x-${c.id}-${i}`, e.off, e.t, { red: e.red, why: e.why, link: e.link, cat: '예약' }));
 
-    // 입국·나라별
-    add('safety', -30, '외교부 해외안전여행 — 여행경보·입국 규정 확인', { cat: '서류', link: 'https://www.0404.go.kr/', why: `${k.name}: ${k.visa}` });
+    // 입국·나라별 (해외만)
+    if (!kr) add('safety', -30, '외교부 해외안전여행 — 여행경보·입국 규정 확인', { cat: '서류', link: 'https://www.0404.go.kr/', why: `${k.name}: ${k.visa}` });
     k.entry.forEach((e, i) => add(`en-${c.c}-${i}`, e.off, e.t, { red: e.red, why: e.why || '', link: e.link || '', cat: '서류' }));
 
-    add('insurance', -21, '여행자 보험 가입 (가족 모두)', { cat: '준비', why: cr.kids ? '아이는 현지에서 열·장염으로 병원 갈 일이 잦아요. 해외 의료비 한도를 넉넉히.' : '해외 의료비·휴대품 보장을 확인하세요.' });
+    if (!kr) add('insurance', -21, '여행자 보험 가입 (가족 모두)', { cat: '준비', why: cr.kids ? '아이는 현지에서 열·장염으로 병원 갈 일이 잦아요. 해외 의료비 한도를 넉넉히.' : '해외 의료비·휴대품 보장을 확인하세요.' });
     if (fy) add('seasick', -7, '멀미약·멀미 밴드 챙기기 (가족 모두)', { cat: '준비', why: '아이용 멀미약은 나이 제한이 있어요. 약국에서 아이 나이를 말하고 사세요. 배 안에선 창가·아래층·가운데가 덜 흔들려요.' });
-    if (fy) { /* 배로 가면 항공사 신청 항목은 건너뜀 */ } else {
-    if (cr.infant) add('bassinet', -14, '항공사에 배시넷·아기 기내식 요청', { cat: '예약', why: '배시넷은 선착순이라 일찍 요청할수록 좋아요. 유모차는 탑승구까지 가져갈 수 있는지 확인하세요.' });
-    if (cr.kids) add('kidmeal', -14, '아이 기내식(차일드밀) 신청', { cat: '예약', why: '출발 24~48시간 전에 마감되는 항공사가 많아요.' });
+    if (fy || ktx) { /* 배·기차로 가면 항공사 신청 항목은 건너뜀 */ } else {
+    if (cr.infant && !kr) add('bassinet', -14, '항공사에 배시넷·아기 기내식 요청', { cat: '예약', why: '배시넷은 선착순이라 일찍 요청할수록 좋아요. 유모차는 탑승구까지 가져갈 수 있는지 확인하세요.' });
+    if (cr.kids && !kr) add('kidmeal', -14, '아이 기내식(차일드밀) 신청', { cat: '예약', why: '출발 24~48시간 전에 마감되는 항공사가 많아요.' });
     if (cr.mobility) add('assist', -14, '항공사·공항 휠체어 서비스 신청', { cat: '예약', why: '어르신·거동이 불편한 가족을 위해 미리 신청하면 공항 이동이 훨씬 편해요.' });
     }
     cr.meds.forEach((m) => add(`meds-${m.id}`, -10, `${m.name} 복용약 + 영문 처방전 준비`, { cat: '준비', why: '여행 일수 + 3일치를 챙기고, 약은 기내 가방에 넣으세요.' }));
-    cr.allergy.forEach((m) => add(`allergy-${m.id}`, -7, `${m.name} 알레르기 카드 만들기 (현지어)`, { cat: '준비', link: `https://translate.google.com/?sl=ko&tl=auto&text=${encodeURIComponent(`저는 ${m.allergy || '음식'} 알레르기가 있어요. ${m.allergy || '이 재료'}를 빼 주세요.`)}`, why: `식당에서 보여줄 문장을 번역해 휴대폰에 저장하세요. (${m.allergy || '알레르기 재료'})` }));
-    add('esim', -7, 'eSIM·로밍 준비', { cat: '준비', why: '지도·번역·그랩이 데이터로 돌아가요. 아이와 떨어질 때를 대비해 어른 2명 모두 준비하세요.' });
-    add('money', -7, `환전·트래블카드 — ${k.cur}`, { cat: '준비', why: '트래블카드(해외 수수료 없는 체크카드)를 기본으로, 비상용 현금을 조금 챙기세요.' });
+    if (!kr) cr.allergy.forEach((m) => add(`allergy-${m.id}`, -7, `${m.name} 알레르기 카드 만들기 (현지어)`, { cat: '준비', link: `https://translate.google.com/?sl=ko&tl=auto&text=${encodeURIComponent(`저는 ${m.allergy || '음식'} 알레르기가 있어요. ${m.allergy || '이 재료'}를 빼 주세요.`)}`, why: `식당에서 보여줄 문장을 번역해 휴대폰에 저장하세요. (${m.allergy || '알레르기 재료'})` }));
+    if (!kr) add('esim', -7, 'eSIM·로밍 준비', { cat: '준비', why: '지도·번역·그랩이 데이터로 돌아가요. 아이와 떨어질 때를 대비해 어른 2명 모두 준비하세요.' });
+    if (!kr) add('money', -7, `환전·트래블카드 — ${k.cur}`, { cat: '준비', why: '트래블카드(해외 수수료 없는 체크카드)를 기본으로, 비상용 현금을 조금 챙기세요.' });
     if (k.adapter) add('adapter', -5, '콘센트 어댑터 사기', { cat: '준비', why: k.plug });
-    add('coupon', -3, '일정별 특가 쿠폰 챙기기', { cat: '준비', why: '일정 탭의 날짜마다 "이 날 챙길 특가 쿠폰"을 열어 미리 받아 두세요. 회원가입·앱 설치가 필요한 쿠폰이 많아서 현지에서 받으려면 번거로워요.' });
+    add('coupon', -3, '일정별 특가 쿠폰 챙기기', { cat: '준비', why: kr ? '일정 탭의 날짜마다 "이 날 챙길 특가 쿠폰"을 열어 입장권 할인을 미리 받아 두세요. 온라인으로 사면 현장보다 싼 곳이 많아요.' : '일정 탭의 날짜마다 "이 날 챙길 특가 쿠폰"을 열어 미리 받아 두세요. 회원가입·앱 설치가 필요한 쿠폰이 많아서 현지에서 받으려면 번거로워요.' });
     add('pack1', -3, '날씨 확인하고 짐 1차 싸기', { cat: '짐', why: '준비물 탭에서 70% 이상 체크해 두세요. 날씨에 따라 우산·겉옷을 더해요.' });
-    if (fy) add('route', -2, `${fy.from} 가는 방법 정하기`, { cat: '짐', why: '출항 2시간 전까지 터미널에 도착하세요. 승선 수속이 출항 1시간 전쯤 마감돼요.' });
+    if (kr && ktx) add('route', -2, '역 가는 방법 정하기', { cat: '짐', why: '출발 20분 전 승강장 도착을 기준으로 잡으세요. 짐이 많으면 택시가 편해요. 서울역·용산역은 역이 넓어 걷는 시간이 길어요.' });
+    else if (kr) add('route', -2, '공항 가는 방법 정하기', { cat: '짐', why: '국내선은 출발 1시간 전 도착이면 충분해요(연휴는 1시간 30분). 공항 주차장은 주말에 빨리 차니 미리 예약하세요.' });
+    else if (fy) add('route', -2, `${fy.from} 가는 방법 정하기`, { cat: '짐', why: '출항 2시간 전까지 터미널에 도착하세요. 승선 수속이 출항 1시간 전쯤 마감돼요.' });
     else add('route', -2, '공항 가는 방법 정하기', { cat: '짐', why: '아이와 짐을 생각해 출발 3시간 전 도착 기준으로. 공항 주차장은 미리 예약하면 싸요.' });
-    if (fy) add('checkin', -1, '출항 시간·결항 여부 다시 확인 + 짐 싸기 마감', { cat: '짐', why: '파도가 높으면 결항될 수 있어요. 운항사 문자·공지를 확인하세요. 배 안에서 쓸 간식·여벌옷은 작은 가방에.' });
+    if (kr && ktx) add('checkin', -1, '승차권 앱에서 다시 확인 + 짐 싸기 마감', { cat: '짐', why: '가족 승차권을 한 사람 휴대폰(코레일톡)에 모아 두세요. 아이 간식·물티슈는 손에 드는 가방에.' });
+    else if (kr) add('checkin', -1, '모바일 탑승권 받기 + 짐 싸기 마감', { cat: '짐', why: '보조배터리는 국내선도 기내 가방으로. 아이 신분 확인 서류(등본·건강보험증 등)를 꼭 챙기세요.' });
+    else if (fy) add('checkin', -1, '출항 시간·결항 여부 다시 확인 + 짐 싸기 마감', { cat: '짐', why: '파도가 높으면 결항될 수 있어요. 운항사 문자·공지를 확인하세요. 배 안에서 쓸 간식·여벌옷은 작은 가방에.' });
     else add('checkin', -1, '온라인 체크인 + 짐 싸기 마감', { cat: '짐', why: '보조배터리는 꼭 기내 가방으로. 아이 간식·여벌옷·물티슈는 손에 드는 가방에.' });
-    add('door', 0, '집 나서기 전 문 앞 체크 (여권·지갑·휴대폰·충전기·약)', { red: true, cat: '출발', why: '가족 여권은 한 사람이 모두 들고 다니세요.' });
+    if (kr) add('door', 0, '집 나서기 전 문 앞 체크 (신분증·지갑·휴대폰·충전기·약)', { red: true, cat: '출발', why: ktx ? '승차권은 앱에 있어요. 휴대폰 배터리를 넉넉히 채워 두세요.' : '국내선은 어른 신분증과 아이 신분 확인 서류가 꼭 필요해요.' });
+    else add('door', 0, '집 나서기 전 문 앞 체크 (여권·지갑·휴대폰·충전기·약)', { red: true, cat: '출발', why: '가족 여권은 한 사람이 모두 들고 다니세요.' });
     add('checkout', trip.nights, '체크아웃 전에 두고 온 것 확인 (충전기·아이 인형·옷장·금고)', { cat: '귀국' });
-    add('customs', trip.nights, '면세 한도 확인 — 1인 800달러', { cat: '귀국', why: '아이도 1인 한도가 따로 있어요. 넘으면 자진 신고하면 세금 감면이 돼요.' });
+    if (!kr) add('customs', trip.nights, '면세 한도 확인 — 1인 800달러', { cat: '귀국', why: '아이도 1인 한도가 따로 있어요. 넘으면 자진 신고하면 세금 감면이 돼요.' });
 
     return list.sort((a, b) => a.off - b.off);
   }
@@ -127,7 +138,8 @@ window.TripEngine = (function () {
     const groups = [];
     const g = (title, items, who) => { if (items.length) groups.push({ title, who, items: items.map((n) => ({ id: `${title}:${n}`, n })) }); };
 
-    g('서류·돈', ['여권 (가족 모두)', '여권 사본·사진 (휴대폰에도)', '트래블카드·신용카드', `현지 현금 (${k.cur.split(' ')[0]})`, '예약 확인 화면 캡처']);
+    if (k.domestic) g('서류·돈', ['신분증 (어른)', ...(goOf(c) === 'air' ? ['아이 신분 확인 서류 (주민등록등본·건강보험증 등)'] : []), '카드·간편결제', '예약 확인 화면 캡처']);
+    else g('서류·돈', ['여권 (가족 모두)', '여권 사본·사진 (휴대폰에도)', '트래블카드·신용카드', `현지 현금 (${k.cur.split(' ')[0]})`, '예약 확인 화면 캡처']);
     g('전자기기', ['휴대폰 충전기', '보조배터리 (기내 가방)', ...(k.adapter ? [`콘센트 어댑터 — ${k.plug}`] : []), '멀티탭']);
     g('가족 공통', ['상비약 (해열제·소화제·지사제·밴드)', '세면도구', `속옷·양말 ${days}일치`, '잠옷', '물티슈·손소독제', '지퍼백 (젖은 옷)']);
     g(`날씨 — ${clim.name}`, [...clim.items, ...(['vn', 'th', 'ph', 'my', 'sg'].includes(c.c) ? ['모기 기피제 (아이용)', '수영복·래시가드', '물놀이 튜브·구명조끼'] : [])]);
@@ -152,6 +164,8 @@ window.TripEngine = (function () {
 
   /* 문 앞 체크 — 출발 당일 */
   const DOOR = ['가족 여권', '지갑·카드', '휴대폰', '충전기·보조배터리', '약'];
+  const DOOR_KR = ['신분증', '지갑·카드', '휴대폰', '충전기·보조배터리', '약'];
+  const doorOf = (trip) => isKr(trip) ? DOOR_KR : DOOR;
 
 
   /* ── 예상 경비 (항공 + 숙소만, 대략) ──
@@ -212,5 +226,5 @@ window.TripEngine = (function () {
     return { share: Math.round(share), paid, moves };
   }
 
-  return { byShip, cost, course, crew, itinerary, tasks, packing, DOOR, parse, fmt, addDays, today, diff, label, budget, budgetDefault, settle };
+  return { byShip, isKr, goOf, doorOf, cost, course, crew, itinerary, tasks, packing, DOOR, parse, fmt, addDays, today, diff, label, budget, budgetDefault, settle };
 })();

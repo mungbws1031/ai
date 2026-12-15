@@ -10,6 +10,11 @@
  */
 window.TRIP_DATA = (function () {
   const COUNTRIES = {
+    kr: { name: '국내', region: '국내', domestic: true, cur: '원화(KRW)', plug: '220V — 한국 플러그 그대로', adapter: false,
+      visa: '여권 필요 없어요 — 신분증만 (국내선은 아이도 신분 확인 서류)',
+      ban: [],
+      pay: { cash: [1, '시장·노점 일부는 현금이 편해요'], card: [2, '거의 모든 곳에서 카드·간편결제가 돼요'], apple: [1, '애플페이 되는 카드·가게가 늘고 있어요'], samsung: [2, '삼성페이가 거의 어디서나 돼요'], tip: '지역화폐·관광지 할인 앱(지자체)을 미리 받아 두면 입장권이 싸져요.' },
+      entry: [] },
     jp: { name: '일본', region: '일본', cur: '엔화(JPY)', plug: 'A타입 100V — 돼지코 어댑터 필요', adapter: true,
       visa: '무비자 90일',
       ban: ['육류·육가공품 (육포·소시지·햄·고기 들어간 라면 스프 포함) — 걸리면 벌금', '생과일·채소·씨앗·흙 묻은 것'],
@@ -460,6 +465,110 @@ window.TRIP_DATA = (function () {
           { n: '차이나타운', x: ['차이나타운역 (노스이스트·다운타운선)', 'A 출구 → 파고다 스트리트 바로', 'Chinatown MRT Station'], q: 'Chinatown Singapore', t: 'MRT' },
           { n: '창이공항', q: 'Singapore Changi Airport', t: 'MRT·택시 — 출발 3시간 전' }],
           f: [['맥스웰 호커센터', 'Maxwell Food Centre', 'kv']] }
+      ] },
+    /* ───────── 국내 ─────────
+     * go: 'air' 국내선 · 'ktx' 기차(KTX). air/airName에 도착 공항·역을 적어요. */
+    { id: 'kr-jeju', c: 'kr', go: 'air', name: '제주 한 바퀴 (렌터카)', nights: 3, air: 'CJU', airName: '제주국제공항',
+      extra: [{ off: -30, t: '렌터카 + 카시트 예약', red: true, link: 'https://www.google.com/search?q=%EC%A0%9C%EC%A3%BC+%EB%A0%8C%ED%84%B0%EC%B9%B4+%EC%B9%B4%EC%8B%9C%ED%8A%B8', why: '제주는 렌터카가 있어야 편해요. 만 6세 미만은 카시트가 법으로 의무라, 렌터카를 고를 때 카시트(유료 대여)를 함께 신청하세요. 성수기엔 한 달 전에 마감돼요.' }],
+      base: '제주시·애월', lat: 33.4996, lon: 126.5312, climate: C('ccmmwwrhhwmc'),
+      tip: '렌터카가 거의 필수예요. 카시트를 함께 예약하고, 동쪽·서쪽을 하루씩 나눠 돌면 이동이 줄어요.',
+      days: [
+        { t: '도착 · 제주시', s: [
+          { n: '제주공항 → 렌터카 하우스', q: '제주공항 렌터카하우스', t: '공항 5번 게이트 앞 렌터카 셔틀 약 10분' },
+          { n: '용두암 해안', q: '용두암', t: '차로 10분', k: 1 },
+          { n: '동문재래시장 (야시장)', q: '제주 동문재래시장', t: '차로 10분', k: 1 }],
+          f: [['제주 흑돼지 구이', '제주시 흑돼지거리', 'k'], ['고기국수', '제주 고기국수 자매국수', 'k'], ['동문시장 야시장 먹거리', '동문시장 야시장', 'k']] },
+        { t: '동쪽 — 성산일출봉 · 아쿠아플라넷', p: 3, s: [
+          { n: '성산일출봉', q: '성산일출봉', t: '제주시에서 차로 1시간', s: 1, alt: '정상까지 계단 25분 — 아이와는 입구 옆 무료 해안 산책로까지만' },
+          { n: '아쿠아플라넷 제주', q: '아쿠아플라넷 제주', t: '차로 5분', k: 1, r: [7, '아쿠아플라넷 제주 입장권 (온라인 할인)'] },
+          { n: '섭지코지', q: '섭지코지', t: '차로 5분', k: 1 }],
+          f: [['해녀의집 전복죽', '성산 해녀의집 전복죽', 'k'], ['갈치조림', '성산 갈치조림', 'h']] },
+        { t: '서쪽 — 협재 · 오설록', p: 2, s: [
+          { n: '한림공원', q: '한림공원', t: '숙소에서 차로 40분', k: 1 },
+          { n: '협재해수욕장', q: '협재해수욕장', t: '차로 3분', k: 1 },
+          { n: '오설록 티뮤지엄', q: '오설록 티뮤지엄', t: '차로 25분', k: 1 }],
+          f: [['보말칼국수', '협재 보말칼국수', 'k'], ['녹차 아이스크림·롤케이크', '오설록 티뮤지엄 카페', 'kv']] },
+        { t: '이호테우 · 귀국', s: [
+          { n: '이호테우 해변 (말 등대)', q: '이호테우해변', t: '차로 15분', k: 1 },
+          { n: '제주국제공항', q: '제주국제공항', t: '렌터카 반납 후 셔틀 — 출발 1시간 30분 전' }],
+          f: [['몸국·해장국', '제주 은희네해장국', 'k']] }
+      ] },
+    { id: 'kr-busan', c: 'kr', go: 'ktx', name: '부산 바다 + 원도심', nights: 2, air: '부산역', airName: '부산역 (KTX)',
+      base: '해운대', lat: 35.1587, lon: 129.1604, climate: C('ccmmwwrhhwmc'),
+      tip: '해운대에 숙소를 잡으면 바다·스카이캡슐·아쿠아리움이 걸어서 다 돼요. 원도심은 하루 몰아서 가요.',
+      days: [
+        { t: '도착 · 해운대', s: [
+          { n: '부산역 → 해운대', q: '해운대역', t: '지하철 약 1시간 · 택시 약 40분' },
+          { n: '해운대 해수욕장', q: '해운대해수욕장', t: '해운대역 5번 출구 → 도보 10분', k: 1 },
+          { n: '씨라이프 부산 아쿠아리움', q: '씨라이프 부산아쿠아리움', t: '해변 바로 앞', k: 1, r: [3, '씨라이프 부산 아쿠아리움 입장권 (온라인 할인)'] }],
+          f: [['돼지국밥', '해운대 돼지국밥', 'k'], ['해운대시장 떡볶이·어묵', '해운대시장', 'k']] },
+        { t: '원도심 — 감천 · 자갈치 · 국제시장', p: 3, s: [
+          { n: '감천문화마을', q: '감천문화마을', t: '택시 약 40분', s: 1, alt: '오르막·계단이 많아요 — 택시로 마을 위쪽 입구(감내어울터)까지 가서 내려오며 보기' },
+          { n: '자갈치시장', q: '자갈치시장', x: ['자갈치역 (1호선)', '10번 출구 → 도보 5분', '자갈치역'], t: '택시 15분', k: 1 },
+          { n: 'BIFF 광장 · 국제시장', q: '부산 국제시장', t: '도보 5분', k: 1 }],
+          f: [['씨앗호떡', 'BIFF광장 씨앗호떡', 'kv'], ['밀면', '부산 밀면', 'k'], ['자갈치 회·생선구이', '자갈치시장 생선구이', 'k']] },
+        { t: '해변열차 · 귀국', s: [
+          { n: '해운대 블루라인파크 스카이캡슐', q: '해운대 블루라인파크 미포정거장', t: '해운대 해변 동쪽 끝 도보 10분', k: 1, r: [14, '해운대 블루라인파크 스카이캡슐 예약 (주말 매진 잦음)'] },
+          { n: '부산역', q: '부산역', t: '지하철 약 1시간 — KTX 출발 20분 전 도착' }],
+          f: [['부산역 앞 초량 만두', '초량 차이나타운 만두', 'k']] }
+      ] },
+    { id: 'kr-gangneung', c: 'kr', go: 'ktx', name: '강릉 · 정동진 바다', nights: 2, air: '강릉역', airName: '강릉역 (KTX)',
+      base: '경포', lat: 37.7956, lon: 128.9089, climate: C('ccmmwwrhhwmc'),
+      tip: '서울역·청량리역에서 KTX로 2시간이 안 걸려요. 경포에 숙소를 잡고 택시·버스로 다니면 편해요.',
+      days: [
+        { t: '도착 · 경포', s: [
+          { n: '강릉역 → 경포', q: '경포해변', t: '택시 약 15분' },
+          { n: '경포해변', q: '경포해변', t: '숙소 앞', k: 1 },
+          { n: '경포호 산책길 (자전거)', q: '경포호', t: '도보 5분', k: 1 }],
+          f: [['초당순두부', '강릉 초당순두부마을', 'kv'], ['짬뽕순두부', '강릉 짬뽕순두부 동화가든', 'h']] },
+        { t: '정동진 · 안목 커피거리', p: 3, s: [
+          { n: '정동진 레일바이크', q: '정동진 레일바이크', t: '택시 약 35분', k: 1, r: [7, '정동진 레일바이크 예약'] },
+          { n: '정동진 해변', q: '정동진해변', t: '도보 5분', k: 1 },
+          { n: '안목해변 커피거리', q: '안목해변 커피거리', t: '택시 약 30분' }],
+          f: [['장칼국수', '강릉 장칼국수', 'h'], ['감자옹심이', '강릉 감자옹심이', 'kv']] },
+        { t: '오죽헌 · 중앙시장 · 귀국', s: [
+          { n: '아르떼뮤지엄 강릉', q: '아르떼뮤지엄 강릉', t: '택시 15분', k: 1, r: [3, '아르떼뮤지엄 강릉 입장권 (온라인 할인)'] },
+          { n: '강릉 중앙시장', q: '강릉 중앙시장', t: '택시 15분', k: 1 },
+          { n: '강릉역', q: '강릉역', t: '도보 15분 · 택시 5분 — KTX 출발 20분 전' }],
+          f: [['중앙시장 닭강정', '강릉 중앙시장 닭강정', 'k'], ['고로케·호떡', '강릉 중앙시장 고로케', 'kv']] }
+      ] },
+    { id: 'kr-gyeongju', c: 'kr', go: 'ktx', name: '경주 역사 + 놀이공원', nights: 2, air: '신경주역', airName: '신경주역 (KTX)',
+      base: '보문관광단지', lat: 35.8436, lon: 129.2867, climate: C('ccmmwwrhhwmc'),
+      tip: '보문단지에 숙소를 잡으면 경주월드·호수 산책이 가까워요. 대릉원·황리단길은 저녁 야경까지 묶어서 가요.',
+      days: [
+        { t: '도착 · 대릉원 · 동궁과 월지 야경', s: [
+          { n: '신경주역 → 시내', q: '대릉원', t: '택시 약 20분 · 버스 약 40분' },
+          { n: '대릉원 · 첨성대', q: '경주 대릉원', t: '도보 10분', k: 1 },
+          { n: '황리단길', q: '경주 황리단길', t: '도보 5분' },
+          { n: '동궁과 월지 야경', q: '경주 동궁과 월지', t: '택시 5분', k: 1 }],
+          f: [['경주 쌈밥', '경주 대릉원 쌈밥', 'kv'], ['십원빵', '황리단길 십원빵', 'k']] },
+        { t: '불국사 · 경주월드', p: 3, s: [
+          { n: '불국사', q: '경주 불국사', t: '택시 약 20분', s: 1, alt: '계단이 있어요 — 유모차는 오른쪽 경사로로 돌아가기' },
+          { n: '경주월드', q: '경주월드', t: '택시 약 20분', k: 1, r: [3, '경주월드 자유이용권 (온라인 할인)'] }],
+          f: [['보문단지 한식 정식', '경주 보문단지 한정식', 'k']] },
+        { t: '박물관 · 교촌마을 · 귀국', s: [
+          { n: '국립경주박물관', q: '국립경주박물관', t: '택시 15분', k: 1 },
+          { n: '교촌마을 (최부잣집)', q: '경주 교촌마을', t: '택시 5분' },
+          { n: '신경주역', q: '신경주역', t: '택시 약 20분 — KTX 출발 20분 전' }],
+          f: [['교리김밥', '경주 교리김밥', 'k'], ['황남빵', '경주 황남빵', 'kv']] }
+      ] },
+    { id: 'kr-yeosu', c: 'kr', go: 'ktx', name: '여수 밤바다 · 순천만', nights: 2, air: '여수엑스포역', airName: '여수엑스포역 (KTX)',
+      base: '여수 엑스포·돌산', lat: 34.7462, lon: 127.747, climate: C('ccmmwwrhhwmc'),
+      tip: '엑스포역 근처에 숙소를 잡으면 아쿠아플라넷·케이블카·밤바다가 가까워요. 순천은 기차·차로 30분이에요.',
+      days: [
+        { t: '도착 · 아쿠아플라넷 · 밤바다', s: [
+          { n: '아쿠아플라넷 여수', q: '아쿠아플라넷 여수', t: '여수엑스포역에서 도보 10분', k: 1, r: [7, '아쿠아플라넷 여수 입장권 (온라인 할인)'] },
+          { n: '여수 해상케이블카', q: '여수해상케이블카 돌산탑승장', t: '택시 10분', k: 1 },
+          { n: '이순신광장 · 낭만포차 거리', q: '여수 이순신광장', t: '택시 10분', k: 1 }],
+          f: [['게장 백반', '여수 게장백반', 'k'], ['낭만포차 해물삼합', '여수 낭만포차거리', 'h']] },
+        { t: '순천만국가정원 · 순천만습지', p: 3, s: [
+          { n: '순천만국가정원', q: '순천만국가정원', t: '여수엑스포역 → 순천역 기차 약 20분 + 택시 10분', k: 1 },
+          { n: '스카이큐브 → 순천만습지', q: '순천만습지', t: '정원에서 무인 궤도차 약 10분', k: 1, s: 1, alt: '용산전망대는 왕복 1시간 30분 — 아이와는 갈대 데크길만 걸어요' }],
+          f: [['꼬막 정식', '순천 꼬막정식', 'k']] },
+        { t: '오동도 · 귀국', s: [
+          { n: '오동도', q: '여수 오동도', t: '택시 10분 · 동백열차', k: 1 },
+          { n: '여수엑스포역', q: '여수엑스포역', t: '택시 5분 — KTX 출발 20분 전' }],
+          f: [['서대회무침', '여수 서대회', ''], ['돌산 갓김치', '돌산 갓김치', 'v']] }
       ] }
   ];
 
@@ -475,7 +584,13 @@ window.TRIP_DATA = (function () {
     'vn-danang': [7, '가성비 리조트 + 바나힐, 1월 이후가 더 좋음'],
     'jp-hokkaido': [8, '겨울에만 가능한 눈놀이 — 방한 준비 필수'],
     'cn-shanghai': [9, '가깝고 디즈니가 있음, 무비자 유지 여부 확인'],
-    'ph-cebu': [10, '12~5월 건기, 리조트에서 쉬는 여행']
+    'ph-cebu': [10, '12~5월 건기, 리조트에서 쉬는 여행'],
+    /* 국내 순위 (국내끼리 따로 매겨요) */
+    'kr-jeju': [1, '렌터카로 바다·아쿠아리움·놀거리 한 번에, 비행 1시간'],
+    'kr-busan': [2, 'KTX 2시간 반, 바다·시장·아쿠아리움이 도시 안에'],
+    'kr-gyeongju': [3, '역사 공부 + 경주월드, 보문단지 숙소가 편해요'],
+    'kr-gangneung': [4, 'KTX 2시간, 바다·순두부·레일바이크'],
+    'kr-yeosu': [5, '밤바다·케이블카 + 순천만정원, 아이 걷기 좋아요']
   };
 
   /* 왕복 항공권 1인 대략 범위 (만원, 인천 출발 이코노미·비수기 기준 직접 정한 참고값)
@@ -484,7 +599,9 @@ window.TRIP_DATA = (function () {
     'jp-kansai': [20, 40], 'jp-tokyo': [25, 45], 'jp-fukuoka': [15, 35], 'jp-okinawa': [25, 45], 'jp-hokkaido': [35, 60],
     'cn-shanghai': [25, 45], 'cn-beijing': [25, 45], 'hk-hkmo': [30, 50], 'tw-taipei': [25, 45],
     'vn-danang': [30, 55], 'vn-nhatrang': [35, 60], 'th-bangkok': [40, 65], 'th-phuket': [50, 80],
-    'ph-cebu': [35, 60], 'my-kk': [40, 65], 'sg-singapore': [50, 80]
+    'ph-cebu': [35, 60], 'my-kk': [40, 65], 'sg-singapore': [50, 80],
+    /* 국내: 제주는 국내선 왕복(김포 출발), 나머지는 KTX 왕복(서울 출발 어른 요금) */
+    'kr-jeju': [10, 25], 'kr-busan': [12, 13], 'kr-gangneung': [5, 6], 'kr-gyeongju': [10, 11], 'kr-yeosu': [9, 10]
   };
 
   /* 인기 숙소 — trivago 검색 결과 (평점 8.5+ · 리뷰 많은 순 · 4~5성)
@@ -492,6 +609,42 @@ window.TRIP_DATA = (function () {
   const HOTEL_QUERY = { date: '2027-01-20', checked: '2026-12-13', who: '어른 2 · 아이 1 · 객실 1' };
   /* trivago 조회 (어른 2·아이 1 · 1박) — img 대표 사진, am 주요 시설, dist 위치, fc 무료 취소 요금, bf 조식 포함 요금, lat·lng 위치 */
   const HOTELS = {
+    'kr-jeju': [
+      {"n": "쉐라톤 제주 호텔", "star": 5, "score": 8.5, "reviews": 7860, "krw": 220000, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/0b/fa/37651d3c4c9663010dd4f27a4eb795a285663f780350fbd7d682d8dcfa0e", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "제주시, 도심에서 2.5km", "fc": true, "bf": false, "lat": 33.518589, "lng": 126.517502},
+      {"n": "아스타호텔", "star": 4, "score": 8.6, "reviews": 3880, "krw": 86383, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/7b/31/9bc6d13c0480676c9e5ff89ae9ea6c011cdea61c1209a14681f56997ae4c", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "제주시, 도심에서 1.0km", "fc": true, "bf": false, "lat": 33.500801, "lng": 126.52005},
+      {"n": "Yeha Guesthouse", "star": 0, "score": 8.6, "reviews": 2850, "krw": 64145, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/37/9b/9c84956b36a86d1deb7d8ddd3e5ad682eef9bf4aaf970da0a1b58339e746", "am": "WiFi, 주방/간이 주방, 에어컨, 주차장", "dist": "제주시, 도심에서 1.3km", "fc": false, "bf": true, "lat": 33.499371, "lng": 126.517479},
+      {"n": "슬로우 스테이 (독채)", "star": 0, "score": 9.6, "reviews": 728, "krw": 187258, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/25/16/1aa45567cb401df97811377a41782d1cda30917eed2fb3fe86aca01c8bf5", "am": "WiFi, 주방/간이 주방, 에어컨, 주차장", "dist": "제주시, 도심에서 1.0km · 공항 10분", "fc": false, "bf": false, "lat": 33.49092, "lng": 126.52992},
+      {"n": "게스트하우스 레인보우 인 제주", "star": 0, "score": 8.7, "reviews": 431, "krw": 104878, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/f2/cf/efd9f5ab3c980e78805753d4fa415eefaa093ec8615977b3a4ba878dd3f0", "am": "WiFi, 주방/간이 주방, 에어컨, 주차장", "dist": "제주시, 도심에서 0.6km", "fc": true, "bf": true, "lat": 33.504211, "lng": 126.52758},
+      {"n": "Mangrove Jeju City", "star": 2, "score": 8.7, "reviews": 148, "krw": 87993, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/e3/5b/463de8a51293185475d53b6e4c4347d12e3f614929af20392f64d86f0086", "am": "WiFi", "dist": "제주시, 도심에서 2.0km", "fc": false, "bf": false, "lat": 33.516769, "lng": 126.524178}
+    ],
+    'kr-busan': [
+      {"n": "Shilla Stay Haeundae", "star": 4, "score": 8.7, "reviews": 13951, "krw": 122974, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/8c/8b/c0137af8e4458de2c2da9734c76b234c15cdfd3f6b18c18d8e218741c57c", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "부산, 도심에서 7.9km · 해운대", "fc": true, "bf": false, "lat": 35.15987, "lng": 129.158661},
+      {"n": "파라다이스 호텔 부산", "star": 5, "score": 9.0, "reviews": 12507, "krw": 285228, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/a4/14/d306ac06aa1e948d9c3a7d8366a56d02d4dc9371da83a36d357b98c87c7c", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "부산, 도심에서 8.4km · 해운대", "fc": true, "bf": false, "lat": 35.16013, "lng": 129.164688},
+      {"n": "파크 하얏트 부산", "star": 5, "score": 9.2, "reviews": 9706, "krw": 360800, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/ba/9f/aaa3260e38fc3dee5bbb3e1bf0018e9e12b1f910a9a44750e68f589a537d", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "부산, 도심에서 6.5km · 마린시티", "fc": false, "bf": false, "lat": 35.15654, "lng": 129.141907},
+      {"n": "The Westin Josun Busan", "star": 5, "score": 9.0, "reviews": 9240, "krw": 326700, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/b8/c1/ac171195aebf81e0cdb2e9219718734364f69bf16a2e2133c76aedf79090", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "부산, 도심에서 7.6km · 해운대", "fc": true, "bf": false, "lat": 35.155949, "lng": 129.154068},
+      {"n": "Grand Josun Busan", "star": 5, "score": 9.2, "reviews": 6423, "krw": 229680, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/f4/f3/8a0791461f88a15650f5d112331b49a6c62f48a4d0190014037a8adbef97", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "부산, 도심에서 8.2km · 해운대", "fc": true, "bf": false, "lat": 35.160019, "lng": 129.163055},
+      {"n": "L7 HAEUNDAE by LOTTE HOTELS", "star": 4, "score": 9.0, "reviews": 4779, "krw": 128700, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/72/e4/cb9e77907a0813ac9b569f88bcc6c4db36093fdb34389db5cc608ea0e07c", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "부산, 도심에서 8.0km · 해운대", "fc": true, "bf": false, "lat": 35.160099, "lng": 129.160095}
+    ],
+    'kr-gangneung': [
+      {"n": "Seamarq Hotel", "star": 5, "score": 9.2, "reviews": 3754, "krw": 390500, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/cd/28/387ec8229d420a3f61feee7b79ab250db8af3194b811ce436e05a6d5b77b", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "강릉, 경포해변 앞", "fc": true, "bf": false, "lat": 37.797958, "lng": 128.915359},
+      {"n": "Hi Ocean Gyeongpo", "star": 3, "score": 8.6, "reviews": 1093, "krw": 54048, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/a0/21/7a9896bbcaf757c3028d5102510f15ea39298b108c4cd2aef7f3e7463431", "am": "WiFi, 주차장, 에어컨", "dist": "강릉, 경포호 옆", "fc": true, "bf": false, "lat": 37.803959, "lng": 128.903427},
+      {"n": "굿스테이 수 모텔", "star": 3, "score": 8.7, "reviews": 1001, "krw": 110869, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/8c/db/7419fc0fd04793ac8c5cab2b2334b4696bc91ff68e14ebd44220493ef3ac", "am": "WiFi, 에어컨", "dist": "강릉, 경포 도심에서 6.3km", "fc": true, "bf": false, "lat": 37.800251, "lng": 128.912567},
+      {"n": "Gangneung S9 (펜션)", "star": 0, "score": 9.2, "reviews": 176, "krw": 92695, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/4a/5b/b5ff84e7c0fc25241edab5873f616db5809f936d17a52111cce583ac00c0", "am": "WiFi, 에어컨, 주차장", "dist": "강릉, 경포해변 근처", "fc": true, "bf": false, "lat": 37.79793, "lng": 128.91533},
+      {"n": "경포엔 펜션", "star": 0, "score": 9.1, "reviews": 156, "krw": 182514, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/e9/cc/27409aaa8b8cb1bcf2d560f35f732bbcb7930579eaa05352494e6078ab03", "am": "WiFi, 주방/간이 주방, 에어컨, 주차장", "dist": "강릉, 경포호 서쪽", "fc": true, "bf": false, "lat": 37.79546, "lng": 128.885712}
+    ],
+    'kr-gyeongju': [
+      {"n": "Lahan Select Gyeongju", "star": 5, "score": 8.6, "reviews": 7306, "krw": 171000, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/dc/2a/497c45bf8b820b48ae6e5acac77a9ce1357ce1c708513c6962581eca2558", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "경주 보문관광단지", "fc": true, "bf": false, "lat": 35.85038, "lng": 129.277145},
+      {"n": "Hilton Gyeongju", "star": 5, "score": 8.6, "reviews": 8283, "krw": 267894, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/ae/64/b106d1a37d4ae633cabe95fd7fc6edc1a803f098d1c734a8ce69b81682be", "am": "WiFi, 스파, 주차장, 에어컨, 피트니스", "dist": "경주 보문관광단지", "fc": false, "bf": false, "lat": 35.84, "lng": 129.285965},
+      {"n": "스위트 호텔 경주", "star": 4, "score": 9.0, "reviews": 652, "krw": 187278, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/9d/11/cc2c0f8988f07fd2e31b6e05f9a3ed8d4d3c6f8878fe90377649a266baae", "am": "WiFi, 주차장, 에어컨", "dist": "경주 보문관광단지", "fc": true, "bf": false, "lat": 35.851921, "lng": 129.27507},
+      {"n": "Albescent Poolvilla", "star": 0, "score": 8.7, "reviews": 244, "krw": 225000, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/e7/71/03d8c78dd4bc7001331820cbabba3d6f0cf96aca27929fcbff0b25e27e3b", "am": "WiFi, 주방/간이 주방, 에어컨, 주차장", "dist": "경주 보문관광단지 남쪽", "fc": true, "bf": false, "lat": 35.832352, "lng": 129.277023}
+    ],
+    'kr-yeosu': [
+      {"n": "Sono Calm Yeosu", "star": 5, "score": 8.9, "reviews": 7120, "krw": 254055, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/94/b5/d02d2e1d222e0643bff725c4ed3eb39551f57c4c0eeada3dc5c5ff186b5e", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "여수 엑스포·오동도 근처", "fc": true, "bf": false, "lat": 34.74229, "lng": 127.75428},
+      {"n": "여수 베네치아 호텔 & 리조트", "star": 4, "score": 8.8, "reviews": 6599, "krw": 91259, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/80/9a/cc33c46e99b4a8b0925d4bebd18c82552e01c490fb3228555db3da891e55", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "여수 돌산 · 케이블카 옆", "fc": true, "bf": false, "lat": 34.745762, "lng": 127.751709},
+      {"n": "Shilla Stay Yeosu", "star": 4, "score": 9.0, "reviews": 3376, "krw": 87514, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/e3/20/ab2be96bc4d80d50006b02d072066653f084943b32ae082c0ab4defdbee0", "am": "WiFi, 주차장, 에어컨, 피트니스", "dist": "여수 돌산", "fc": true, "bf": false, "lat": 34.744228, "lng": 127.748581},
+      {"n": "백패커스 인 여수 - 호스텔", "star": 2, "score": 8.9, "reviews": 1096, "krw": 40068, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/10/42/655422e81c983b28abb7c39fff41daf2ea2c27dafd3ec7c2746679e18e99", "am": "WiFi, 주차장, 에어컨", "dist": "여수 이순신광장 근처", "fc": true, "bf": true, "lat": 34.745209, "lng": 127.74292},
+      {"n": "Grim Garden Guesthouse", "star": 2, "score": 9.0, "reviews": 433, "krw": 86500, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/0b/1e/f1efcbede4f9b0218e6885d19ce97b829c78d5b32b5e2b2de8e68e521860", "am": "WiFi, 주차장, 에어컨", "dist": "여수 원도심", "fc": true, "bf": true, "lat": 34.743301, "lng": 127.740494}
+    ],
     'jp-kansai': [
       {"n": "호텔 닛코 오사카", "star": 4, "score": 8.7, "reviews": 23818, "krw": 264971, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/40/49/2745b75e4f22b99072d3b2fafd7139e1ab396ddfae54972e95a31d63e298", "am": "WiFi, 주차장, 에어컨", "dist": "Osaka City Air Terminal에서 1.0km", "fc": false, "bf": false, "lat": 34.6739, "lng": 135.49971},
       {"n": "APA HOTEL＆RESORT〈OSAKA NAMBA EKIMAE TOWER〉", "star": 3, "score": 8.5, "reviews": 18143, "krw": 166702, "img": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/hotelier-images/25/88/cbb79f11ed2ceb98fc007646542ba83ceb1b49520381ee7047f9c2960dd5", "am": "WiFi, 스파, 에어컨, 피트니스", "dist": "오사카, 도심에서 3.1km", "fc": true, "bf": false, "lat": 34.66621, "lng": 135.49606},
@@ -654,7 +807,9 @@ window.TRIP_DATA = (function () {
     'cn-beijing': [2, 0, 2, 0, 3, 1, 1], 'hk-hkmo': [3, 0, 3, 0, 2, 3, 1], 'tw-taipei': [2, 1, 0, 0, 2, 3, 2],
     'vn-danang': [3, 3, 2, 3, 2, 2, 1], 'vn-nhatrang': [2, 3, 2, 3, 0, 1, 1], 'th-bangkok': [1, 1, 0, 0, 3, 3, 0],
     'th-phuket': [3, 2, 1, 3, 0, 1, 0], 'ph-cebu': [2, 3, 0, 3, 0, 0, 1], 'my-kk': [2, 2, 0, 3, 1, 1, 1],
-    'sg-singapore': [3, 1, 3, 1, 2, 2, 0]
+    'sg-singapore': [3, 1, 3, 1, 2, 2, 0],
+    'kr-jeju': [3, 2, 0, 3, 1, 2, 3], 'kr-busan': [2, 1, 0, 3, 2, 3, 3], 'kr-gangneung': [2, 2, 0, 3, 1, 2, 3],
+    'kr-gyeongju': [3, 1, 2, 0, 3, 1, 3], 'kr-yeosu': [2, 2, 0, 2, 2, 3, 3]
   };
   const FIT_MORE = { // [조용한 쉼, 숨겨진, 온천, 사진, 쇼핑, 가성비, 엄마랑, 부모님, 친구랑]
     'jp-kansai': [1, 2, 1, 3, 3, 1, 3, 2, 3], 'jp-tokyo': [0, 1, 0, 3, 3, 0, 3, 1, 3], 'jp-fukuoka': [3, 2, 3, 2, 2, 2, 3, 3, 2],
@@ -662,7 +817,9 @@ window.TRIP_DATA = (function () {
     'cn-beijing': [0, 1, 0, 2, 1, 2, 1, 2, 1], 'hk-hkmo': [0, 1, 0, 3, 3, 0, 2, 1, 3], 'tw-taipei': [1, 2, 2, 3, 2, 3, 3, 3, 3],
     'vn-danang': [2, 1, 0, 3, 1, 3, 3, 3, 3], 'vn-nhatrang': [3, 1, 1, 2, 1, 3, 2, 2, 2], 'th-bangkok': [0, 1, 0, 2, 3, 3, 3, 2, 3],
     'th-phuket': [2, 1, 0, 3, 1, 2, 2, 2, 3], 'ph-cebu': [3, 2, 0, 2, 0, 2, 1, 2, 2], 'my-kk': [3, 3, 0, 3, 0, 3, 1, 2, 2],
-    'sg-singapore': [1, 0, 0, 3, 3, 0, 2, 2, 2]
+    'sg-singapore': [1, 0, 0, 3, 3, 0, 2, 2, 2],
+    'kr-jeju': [2, 2, 0, 3, 1, 2, 3, 3, 3], 'kr-busan': [0, 2, 1, 3, 2, 3, 3, 2, 3], 'kr-gangneung': [3, 2, 0, 3, 0, 3, 3, 3, 3],
+    'kr-gyeongju': [2, 2, 1, 3, 0, 3, 2, 3, 2], 'kr-yeosu': [2, 3, 0, 3, 0, 3, 3, 3, 3]
   };
   const BASE_IDS = ['active', 'rest', 'theme', 'sea', 'culture', 'food', 'easy'], MORE_IDS = ['quiet', 'hidden', 'onsen', 'photo', 'shop', 'budget', 'mom', 'parents', 'friends'];
   const FIT = {};
@@ -670,6 +827,11 @@ window.TRIP_DATA = (function () {
 
   /* 💎 숨겨진 찐 여행지 — 코스 근처의 덜 알려진 곳 (일정 탭에서 보여줘요). 운영·교통은 바뀔 수 있어요. */
   const HIDDEN = {
+    'kr-jeju': [{ n: '사려니숲길', q: '사려니숲길', why: '삼나무 숲 평지 산책길. 붐비는 오름 대신 조용히 걸어요.' }, { n: '종달리 해안도로', q: '종달리 해안도로', why: '성산 옆 조용한 해안 드라이브. 수국 철(6~7월)이 특히 예뻐요.' }, { n: '저지오름', q: '저지오름', why: '서쪽의 낮은 숲 오름. 아이와 30분이면 둘레를 돌아요.' }],
+    'kr-busan': [{ n: '흰여울문화마을', q: '흰여울문화마을', why: '영도 바닷가 절벽 마을. 바다를 끼고 평지 산책로가 이어져요.' }, { n: '아홉산숲', q: '아홉산숲', why: '기장의 대나무 숲. 해운대에서 차로 30분, 조용하고 시원해요.' }],
+    'kr-gangneung': [{ n: '사천진 해변', q: '사천진해변', why: '경포 북쪽의 한적한 바다. 바닷가 카페가 몇 곳 있어요.' }, { n: '선교장', q: '강릉 선교장', why: '오래된 양반 가옥. 넓은 마당과 연못을 천천히 둘러봐요.' }],
+    'kr-gyeongju': [{ n: '양동마을', q: '경주 양동마을', why: '유네스코 세계유산 전통 마을. 시내보다 훨씬 조용해요.' }, { n: '주상절리 파도소리길', q: '경주 양남 주상절리', why: '바닷가 돌기둥을 따라 걷는 데크길. 시내에서 차로 40분.' }],
+    'kr-yeosu': [{ n: '향일암', q: '여수 향일암', why: '돌산 끝 바위 절벽의 암자. 일출 명소예요. 계단이 있어요.' }, { n: '낙안읍성', q: '순천 낙안읍성', why: '사람이 실제로 사는 초가 마을 성곽. 순천에서 차로 40분.' }],
     'jp-kansai': [{ n: '우지 (뵤도인·말차 거리)', q: 'Uji Byodoin', why: '교토에서 전철 30분. 10엔 동전 속 뵤도인과 말차 디저트 골목이 조용해요.' }, { n: '미노오 폭포 산책길', q: 'Minoo Waterfall', why: '오사카 시내에서 40분. 계곡 따라 걷고 단풍잎 튀김을 맛봐요.' }, { n: '나카노시마 장미정원', q: 'Nakanoshima Rose Garden', why: '도심 속 강변 공원. 5·10월 장미철이 예뻐요.' }],
     'jp-tokyo': [{ n: '야나카 긴자 (옛 골목)', q: 'Yanaka Ginza', why: '옛 도쿄 분위기의 상점가. 고양이 마을로도 알려져 있어요.' }, { n: '기치조지 이노카시라 공원', q: 'Inokashira Park', why: '호수 오리배와 작은 동물원이 있어 아이와 쉬어 가기 좋아요.' }, { n: '가마쿠라·에노시마', q: 'Enoshima', why: '도쿄에서 1시간. 바닷가 전철(에노덴)과 대불이 있어요.' }],
     'jp-fukuoka': [{ n: '이토시마 바닷가', q: 'Itoshima Futamigaura', why: '하카타에서 차로 40분. 바다 위 부부바위와 바닷가 카페가 유명해요.' }, { n: '노코노시마 꽃섬', q: 'Nokonoshima Island Park', why: '배로 10분. 계절 꽃밭이 섬 언덕을 덮어요.' }, { n: '야나가와 뱃놀이', q: 'Yanagawa river cruise', why: '수로를 뱃사공이 노 저어 가요. 장어 찜밥이 명물이에요.' }],
@@ -691,6 +853,10 @@ window.TRIP_DATA = (function () {
   /* 🎟️ 특가 쿠폰 — 그날 갈 곳 이름(m 정규식)에 맞으면 일정 탭 그날에 보여줘요. m이 ''이면 첫날(도착일).
    * e 아이콘 · n 이름 · how 받는 법/쓰는 법 · q 쿠폰 찾을 검색어. 혜택·조건은 자주 바뀌니 받을 때 꼭 확인. */
   const COUPONS = {
+    kr: [
+      { e: '🎫', n: '지역 관광지 할인 (지자체 관광 앱)', how: '여행 지역 관광 앱·관광공사 홈페이지에 입장권·체험 할인 쿠폰이 자주 올라와요.', q: '여행 지역 관광 할인 쿠폰', m: '' },
+      { e: '🚄', n: '코레일 할인 (다자녀·가족 할인)', how: '코레일톡에서 다자녀 행복·가족 할인 상품이 있는지 예매 전에 확인하세요.', q: '코레일 가족 할인', m: '' }
+    ],
     all: [
       { e: '💳', n: '트래블카드 해외 결제 캐시백·이벤트', how: '출발 전 카드 앱 이벤트 페이지에서 "응모"를 눌러야 받는 혜택이 많아요.', q: '트래블카드 해외결제 이벤트', m: '' }
     ],
@@ -737,6 +903,22 @@ window.TRIP_DATA = (function () {
   /* 🔥 핫한 정보·꿀팁 — 코스별, 그날 갈 곳 이름(m 정규식)에 맞으면 일정 탭 그날에 보여줘요.
    * 2026년 말 기준으로 정리. 개장·운영 방식은 바뀔 수 있으니 앱의 "요즘 정보 찾기" 링크로 최신 소식을 확인. */
   const HOT = {
+    'kr-jeju': [
+      { e: '🚗', n: '렌터카 카시트', t: '만 6세 미만은 카시트가 의무예요. 렌터카 예약할 때 꼭 함께 신청하고, 성수기엔 빨리 동나요.', m: '렌터카' },
+      { e: '🌬️', n: '제주 바람', t: '겨울 바닷가는 바람이 아주 세요. 바람막이와 모자를 챙기세요. 비행기도 강풍에 결항될 수 있어요.', m: '성산|섭지|이호|용두암' }
+    ],
+    'kr-busan': [
+      { e: '🚃', n: '해변열차·스카이캡슐', t: '스카이캡슐은 주말·노을 시간이 일찍 매진돼요. 해변열차는 현장 표도 돼요.', m: '블루라인' }
+    ],
+    'kr-gangneung': [
+      { e: '🚲', n: '정동진 레일바이크', t: '4인승이 있어 가족이 함께 타요. 바닷가 바람이 차니 겉옷을 챙기세요.', m: '레일바이크' }
+    ],
+    'kr-gyeongju': [
+      { e: '🌙', n: '동궁과 월지 야경', t: '해 진 직후가 가장 예뻐요. 저녁 7~8시는 줄이 길어요.', m: '동궁' }
+    ],
+    'kr-yeosu': [
+      { e: '🚡', n: '해상케이블카 크리스탈 캐빈', t: '바닥이 투명한 칸이에요. 아이가 무서워하면 일반 캐빈을 타요. 밤바다 시간대가 붐벼요.', m: '케이블카' }
+    ],
     'jp-kansai': [
       { e: '🍄', n: '슈퍼 닌텐도 월드', t: '붐비는 날엔 닌텐도 구역 입장에 정리권(앱)이나 익스프레스 패스가 필요해요. 개장하자마자 앱부터 확인하세요.', m: '유니버설' },
       { e: '🦌', n: '나라 사슴 주의', t: '사슴 센베이를 들고 있으면 사슴이 몰려와 아이 옷·지도를 물어요. 센베이는 어른이 들고, 다 주면 빈손을 보여주세요.', m: '나라' }
