@@ -1,5 +1,6 @@
 package app.feedsaver;
 
+import android.app.Activity;
 import android.content.Context;
 import app.feedsaver.core.Cookies;
 import app.feedsaver.core.Errors;
@@ -30,9 +31,11 @@ final class Fetcher {
     }
 
     private final String ua;
+    private final Activity activity;   // 앱 안 브라우저용 (없으면 그 단계 건너뜀)
 
     Fetcher(Context c) {
         this.ua = Session.userAgent(c);
+        this.activity = c instanceof Activity a ? a : null;
     }
 
     Parsed fetch(Post post) throws FetchException {
@@ -74,7 +77,8 @@ final class Fetcher {
     }
 
     /**
-     * 로그인 없이: ① 인스타 웹사이트의 로그아웃용 요청(graphql) ② 게시물 페이지 안 데이터 ③ 퍼가기 페이지.
+     * 로그인 없이: ① 인스타 웹사이트의 로그아웃용 요청(graphql) ② 게시물 페이지 안 데이터
+     * ③ 앱 안 브라우저(진짜 크롬 엔진) ④ 퍼가기 페이지.
      * 로그인 쿠키는 쓰지 않고, 이번 요청들끼리만 쿠키를 주고받는다.
      * 모두 실패하면 어느 단계에서 막혔는지 [진단: …] 을 오류 문구 끝에 붙인다.
      */
@@ -116,6 +120,13 @@ final class Fetcher {
             steps.add("페이지 " + page.code + (page.url.contains("/accounts/login") ? " 로그인요구" : " 비어있음"));
         } catch (IOException e) {
             steps.add("페이지 " + e.getClass().getSimpleName());
+        }
+
+        if (activity != null) {
+            BrowserFetcher browser = new BrowserFetcher(activity);
+            Parsed p = browser.fetch(post);
+            if (p != null && !p.media().isEmpty()) return p;
+            steps.add(browser.step());
         }
 
         try {

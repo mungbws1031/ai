@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 /**
  * 로그인 없이 인스타 게시물(릴스 포함)을 읽는 방법. 인스타 웹사이트가 로그아웃 상태에서 쓰는 요청과 같다.
@@ -25,7 +26,7 @@ public final class Polaris {
             Pattern.compile("<script\\b[^>]*\\bid=\"__eqmc\"[^>]*>(.*?)</script>", Pattern.DOTALL);
     private static final Pattern LSD = Pattern.compile("\\[\"LSD\",\\[\\],\\{\"token\":\"([^\"]+)\"");
     private static final Pattern SJS =
-            Pattern.compile("<script\\b[^>]+\\bdata-sjs>(\\{.*?)</script>", Pattern.DOTALL);   // 스크립트 하나씩 끊어 읽기
+            Pattern.compile("<script\\b[^>]+\\bdata-sjs(?:=\"\")?>(\\{.*?)</script>", Pattern.DOTALL);   // 브라우저는 data-sjs="" 로 바꿔 씀
 
     private Polaris() {}
 
@@ -77,6 +78,40 @@ public final class Polaris {
             if (!p.media().isEmpty()) return p;
         }
         return empty();
+    }
+
+    /**
+     * 앱 안 브라우저(WebView)에서 인스타 페이지를 연 뒤 실행할 스크립트.
+     * 페이지 자신이 graphql 요청을 보내게 해서 진짜 브라우저 접속으로 보이게 한다.
+     * 응답 글자는 window.__feedsaver 에 담긴다 (끝나기 전엔 null).
+     */
+    public static String browserScript(String lsd, String mediaId, String csrf, String referer) {
+        java.util.Map<String, String> h = new java.util.LinkedHashMap<>();
+        h.put("Content-Type", "application/x-www-form-urlencoded");
+        h.put("X-IG-App-ID", "936619743392459");
+        h.put("X-ASBD-ID", "359341");
+        h.put("X-IG-WWW-Claim", "0");
+        h.put("X-FB-Friendly-Name", FRIENDLY_NAME);
+        h.put("X-FB-LSD", lsd);
+        h.put("X-Requested-With", "XMLHttpRequest");
+        if (csrf != null) h.put("X-CSRFToken", csrf);
+        return "(function(){window.__feedsaver=null;"
+                + "fetch(\"/api/graphql\",{method:\"POST\",credentials:\"include\",referrer:" + JSONObject.quote(referer)
+                + ",headers:" + new JSONObject(h) + ",body:" + JSONObject.quote(formBody(lsd, mediaId)) + "})"
+                + ".then(function(r){return r.text();})"
+                + ".then(function(t){window.__feedsaver=t;})"
+                + ".catch(function(e){window.__feedsaver=\"ERR \"+e;});return 1;})()";
+    }
+
+    /** WebView.evaluateJavascript 결과(JSON 글자)를 보통 글자로. 글자가 아니면 null. */
+    public static String jsResult(String raw) {
+        if (raw == null || !raw.startsWith("\"")) return null;
+        try {
+            Object v = new JSONTokener(raw).nextValue();
+            return v instanceof String str ? str : null;
+        } catch (JSONException e) {
+            return null;
+        }
     }
 
     // ---------- 내부 ----------

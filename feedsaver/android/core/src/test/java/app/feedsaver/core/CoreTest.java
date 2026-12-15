@@ -260,6 +260,13 @@ class CoreTest {
         assertEquals(List.of(new Media(Kind.VIDEO, "https://cdn/big.mp4")), Polaris.fromPostPage(html).media());
     }
 
+    @Test void postPageFromBrowserSerializedAttribute() {
+        JSONObject sjs = new JSONObject().put("x", new JSONObject().put("xig_polaris_media",
+                new JSONObject().put("if_not_gated_logged_out", reelItem())));
+        String html = "<script type=\"application/json\" data-sjs=\"\">" + sjs + "</script>";
+        assertEquals(List.of(new Media(Kind.VIDEO, "https://cdn/big.mp4")), Polaris.fromPostPage(html).media());
+    }
+
     @Test void setCookieHeadersToCookieString() {
         String c = Cookies.fromSetCookie(List.of(
                 "csrftoken=abc; Domain=.instagram.com; Path=/; Secure",
@@ -268,6 +275,29 @@ class CoreTest {
         assertEquals("abc", Cookies.value(c, "csrftoken"));
         assertEquals("Zm9v", Cookies.value(c, "mid"));
         assertNull(Cookies.value(c, "ig_did"));
+    }
+
+    // ---------- 앱 안 브라우저 (WebView) ----------
+
+    @Test void browserScriptPostsGraphqlFromPage() {
+        String js = Polaris.browserScript("L\"SD", "123", "csrf'x", "https://www.instagram.com/p/ABC/");
+        assertTrue(js.contains("fetch(\"/api/graphql\""));
+        assertTrue(js.contains(JSONObject.quote(Polaris.formBody("L\"SD", "123"))));
+        assertTrue(js.contains("\"X-FB-LSD\":\"L\\\"SD\""));          // 따옴표가 안전하게 감싸짐
+        assertTrue(js.contains("\"X-CSRFToken\":\"csrf'x\""));
+        assertTrue(js.contains("window.__feedsaver"));
+    }
+
+    @Test void browserScriptWithoutCsrf() {
+        assertFalse(Polaris.browserScript("t", "1", null, "r").contains("X-CSRFToken"));
+    }
+
+    @Test void decodeEvaluateJavascriptResult() {
+        assertEquals("<html a=\"1\">\n", Polaris.jsResult("\"<html a=\\\"1\\\">\\n\""));
+        assertEquals("\u003Cb>", Polaris.jsResult("\"\\u003Cb>\""));
+        assertNull(Polaris.jsResult("null"));
+        assertNull(Polaris.jsResult(null));
+        assertNull(Polaris.jsResult("12"));
     }
 
     // ---------- Naming ----------
