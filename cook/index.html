@@ -417,6 +417,9 @@
   .cook-dock:empty{display:none}
   .dock-t{min-height:44px;font-family:var(--mono);font-size:14px;font-weight:800;border-radius:12px;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);padding:0 12px;cursor:pointer}
   .dock-t.over{background:#d6392f;border-color:#d6392f;color:#fff}
+  .dock-t{display:inline-flex;align-items:center;gap:6px;padding-left:6px}
+  .dock-t .ck{width:34px;height:34px}
+  .dock-t.over .ck-face{stroke:#fff}
   .cook-prog{font-size:13px;color:var(--muted);margin:4px 0 6px}
   .cook-prog b{color:var(--accent);font-size:15px}
   .cook-bar{height:6px;background:var(--surface);border-radius:99px;overflow:hidden;margin-bottom:16px}
@@ -3576,19 +3579,27 @@ function startCookMode(styleId,dish,serv,onBack){
     }
     box.dataset.k=key; box.innerHTML=tmp.innerHTML;
   };
-  /* 위쪽 모음: 도는·넘친 타이머마다 버튼 하나, 누르면 그 단계로 */
+  /* 위쪽 모음: 도는·넘친 타이머마다 버튼 하나, 누르면 그 단계로.
+     스크롤해 카드가 화면 밖으로 나가도 위에 붙은 머리에서 아날로그 시계(부채꼴)가 줄어드는 게 보이게 작은 시계를 함께 그린다 */
   const updateDock=()=>{
     const c=_cook, d=sh.querySelector(".cook-dock"); if(!c||!d) return;
     const now=Date.now();
     const want=Object.keys(c.timers).map(Number).sort((a,b)=>a-b).map(i=>{ const T=c.timers[i];
-      if(T.endAt) return {i,over:false,txt:`🕒 ${i+1}단계 ${fmtClock(Math.max(0,Math.ceil((T.endAt-now)/1000)))}`};
-      if(T.over) return {i,over:true,txt:`⏰ ${i+1}단계 +${fmtClock(Math.floor((now-T.over)/1000))}`};
+      if(T.endAt){ const base=T.total||cookStepSec(dish,i)*1000, left=Math.max(0,Math.ceil((T.endAt-now)/1000));
+        return {i,over:false,frac:Math.max(0,Math.min(1,(T.endAt-now)/base)),txt:`${i+1}단계 ${fmtClock(left)}`,label:`${i+1}단계 ${fmtClock(left)} 남음`}; }
+      if(T.over){ const o=fmtClock(Math.floor((now-T.over)/1000));
+        return {i,over:true,frac:0,txt:`⏰ ${i+1}단계 +${o}`,label:`${i+1}단계 시간 다 됐어요 +${o}`}; }
       return null; }).filter(Boolean);
     const have=[...d.querySelectorAll(".dock-t")];
-    // 버튼 줄이 같으면 글자만 바꿔 화면 읽기·초점이 1초마다 끊기지 않게
+    // 버튼 줄이 같으면 글자·부채꼴만 바꿔 화면 읽기·초점이 1초마다 끊기지 않게
     if(have.length===want.length&&have.every((b,k)=>+b.dataset.go===want[k].i&&b.classList.contains("over")===want[k].over)){
-      have.forEach((b,k)=>{ if(b.textContent!==want[k].txt) b.textContent=want[k].txt; }); return; }
-    d.innerHTML=want.map(w=>`<button class="dock-t${w.over?" over":""}" data-go="${w.i}">${w.txt}</button>`).join("");
+      have.forEach((b,k)=>{ const w=want[k], t=b.querySelector(".dk-txt");
+        if(t&&t.textContent!==w.txt) t.textContent=w.txt;
+        if(b.getAttribute("aria-label")!==w.label) b.setAttribute("aria-label",w.label);
+        const wa=b.querySelector(".ck-wedge"), f=w.frac.toFixed(2);
+        if(wa&&!w.over&&wa.dataset.frac!==f){ const tmp=document.createElement("div"); tmp.innerHTML=clockSvg(w.frac,"run"); const wb=tmp.querySelector(".ck-wedge"); wa.setAttribute("d",wb.getAttribute("d")); wa.dataset.frac=f; } });
+      return; }
+    d.innerHTML=want.map(w=>`<button class="dock-t${w.over?" over":""}" data-go="${w.i}" aria-label="${w.label}">${clockSvg(w.frac,w.over?"over":"run")}<span class="dk-txt">${w.txt}</span></button>`).join("");
   };
   /* 1초마다: 끝난 타이머를 알리고, 도는 카드의 시계만 바꾼다. 남은 시간은 끝나는 시각(endAt) 기준이라 화면이 꺼져 있던 시간도 반영 */
   const tick=()=>{

@@ -152,6 +152,25 @@ test("도는 타이머가 위쪽 모음에 보이고 누르면 그 단계로", (
   assert.match(await page.innerText("#dishSheet .cook-prog"), /3 \//);
 }, { reducedMotion: "reduce" })); // 가짜 시계에선 부드러운 스크롤이 끝나지 않아 즉시 스크롤로 확인
 
+test("스크롤해 카드가 안 보여도 위쪽 모음의 시계 부채꼴이 줄어든다", () => withClock(async page => {
+  await openCook(page); await toStep(page, 3);
+  await startAt(page, 3);
+  await toStep(page, 1);
+  await page.clock.runFor(1000);
+  const w = page.locator("#dishSheet .cook-dock .dock-t svg.ck path.ck-wedge");
+  assert.strictEqual(await w.count(), 1);
+  const f0 = +(await w.getAttribute("data-frac"));
+  await page.clock.runFor(90000);
+  const f1 = +(await w.getAttribute("data-frac"));
+  assert.ok(f0 > 0.9 && Math.abs(f1 - 0.5) <= 0.02, `${f0} → ${f1}`);
+  const inView = await page.evaluate(() => {
+    const ck = document.querySelector("#dishSheet .cook-dock .dock-t svg.ck").getBoundingClientRect();
+    const box = document.querySelector("#dishSheet .cookmode").getBoundingClientRect();
+    return ck.top >= box.top && ck.bottom <= box.bottom && ck.height > 20;
+  });
+  assert.ok(inView);
+}));
+
 test("지금 단계 타이머가 끝나면 다음 단계로 스크롤", () => withClock(async page => {
   await openCook(page); await toStep(page, 3);
   await startAt(page, 3);
