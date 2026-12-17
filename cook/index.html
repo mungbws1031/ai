@@ -3550,7 +3550,10 @@ function startCookMode(styleId,dish,serv,onBack){
     const T=_cook.timers[i]||{}, sec=cookStepSec(dish,i), base=T.total||sec*1000;
     if(T.endAt){ const left=Math.max(0,Math.ceil((T.endAt-Date.now())/1000));
       return {state:"run",frac:Math.max(0,Math.min(1,(T.endAt-Date.now())/base)),txt:`⏸ ${fmtClock(left)} 남음`,label:`${fmtClock(left)} 남음`}; }
-    if(T.left>0) return {state:"pause",frac:Math.min(1,T.left*1000/base),txt:`▶ 이어서 (${fmtClock(T.left)})`,label:`이어서 (${fmtClock(T.left)})`};
+    if(T.leftMs>0){
+      const time=fmtClock(Math.ceil(T.leftMs/1000));
+      return {state:"pause",frac:Math.min(1,T.leftMs/base),txt:`▶ 이어서 (${time})`,label:`이어서 (${time})`};
+    }
     const m=Math.floor(sec/60), r=sec%60, name=(m?`${m}분`:"")+(m&&r?" ":"")+(r?`${r}초`:"");
     return {state:"idle",frac:0,txt:`⏱ ${est(i)?"약 ":""}${fmtClock(sec)} 타이머 시작`,label:`${est(i)?"약 ":""}${name} 타이머 시작`};
   };
@@ -3593,7 +3596,7 @@ function startCookMode(styleId,dish,serv,onBack){
     const now=Date.now(); let active=false, nowEnded=false;
     Object.keys(c.timers).forEach(k=>{
       const i=+k, T=c.timers[k];
-      if(T.endAt&&now>=T.endAt){ T.over=T.endAt; T.endAt=null; T.left=0; T.lv=0; cookBeep(); toast(`⏰ ${i+1}단계 시간 됐어요!`); if(i===c.i) nowEnded=true; }
+      if(T.endAt&&now>=T.endAt){ T.over=T.endAt; T.endAt=null; T.leftMs=0; T.lv=0; cookBeep(); toast(`⏰ ${i+1}단계 시간 됐어요!`); if(i===c.i) nowEnded=true; }
       if(T.over){ const w=overWarn(steps[i],cookStepSec(dish,i),Math.floor((now-T.over)/1000)); if(w.lv>(T.lv||0)){ T.lv=w.lv; cookBeep(); } }
       if(T.endAt||T.over) active=true;
       if(!c.done) updateTimer(i);
@@ -3604,7 +3607,7 @@ function startCookMode(styleId,dish,serv,onBack){
     if(!active) stopCookTimer();
   };
   const runTimer=(i,ms,total=ms)=>{ const c=_cook, T=c.timers[i]||(c.timers[i]={});
-    Object.assign(T,{endAt:Date.now()+ms,over:null,lv:0,left:0,total});
+    Object.assign(T,{endAt:Date.now()+ms,over:null,lv:0,leftMs:0,total});
     if(!c.tid) c.tid=setInterval(tick,1000);
     timerAlertSchedule(T.endAt,"⏰ 시간 됐어요!",`${dish.name} ${i+1}단계 — 상태를 보고 다음 단계로`,i); };
   const fireHtml=t=>{ const f=stepFire(t); return f?`<div class="cook-fire"><b>${FIRE[f].emoji} ${FIRE[f].label}</b> <span>냄비: ${esc(FIRE[f].pot)}</span></div>`:""; };
@@ -3644,7 +3647,7 @@ function startCookMode(styleId,dish,serv,onBack){
     const c=_cook, t=steps[i], id=stepMove(t), m=MOVES[id], sec=cookStepSec(dish,i), T=c.timers[i]||{};
     stopMove();
     const lim=moveLimit(t), withTimer=!m.once&&sec>0&&lim.timer&&!T.over&&!lim.n;
-    if(sec>0&&lim.timer&&!m.once&&!T.endAt&&!T.over){ runTimer(i,(T.left>0?T.left:sec)*1000); updateTimer(i); }
+    if(sec>0&&lim.timer&&!m.once&&!T.endAt&&!T.over){ runTimer(i,T.leftMs||sec*1000); updateTimer(i); }
     const now=Date.now(), endMs=lim.n?lim.n*m.period:(m.once||withTimer||!m.sec)?0:m.sec*1000;
     c.mv={i,id,t0:now,withTimer,end:endMs?now+endMs+50:null};
     c.mvTid=setInterval(moveTick,100);
@@ -3737,9 +3740,13 @@ function startCookMode(styleId,dish,serv,onBack){
     else if(k==="back"){ c.done=false; c.i=steps.length-1; drawList(); scrollToStep(steps.length-1,false); setNow(steps.length-1); }
     else if(k==="timer"){
       const T=c.timers[bi]||{};
-      if(T.endAt){ T.left=Math.max(1,Math.ceil((T.endAt-Date.now())/1000)); T.endAt=null; timerAlertCancel(bi); updateTimer(bi); updateDock(); return; }
+      if(T.endAt){
+        const leftMs=T.endAt-Date.now();
+        if(leftMs<=0){ tick(); return; }
+        T.leftMs=leftMs; T.endAt=null; timerAlertCancel(bi); updateTimer(bi); updateDock(); return;
+      }
       const full=cookStepSec(dish,bi)*1000; // 이어서면 부채꼴은 처음 건 시간 기준 그대로
-      runTimer(bi,T.left>0?T.left*1000:full,T.left>0?(T.total||full):full); updateTimer(bi); updateDock();
+      runTimer(bi,T.leftMs||full,T.leftMs>0?(T.total||full):full); updateTimer(bi); updateDock();
     }
     else if(k==="more30"){ runTimer(bi,30000); updateTimer(bi); updateDock(); }
     else if(k==="dismiss"){ delete c.timers[bi]; timerAlertCancel(bi); updateTimer(bi); updateDock(); }

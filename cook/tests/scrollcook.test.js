@@ -269,3 +269,57 @@ test("타이머가 안 돌면 묻지 않고 바로 나간다", () => withApp(asy
   assert.strictEqual(asked, false);
   assert.strictEqual(await page.locator("#dishSheet .cookmode").count(), 0);
 }));
+
+for (const justExpired of [false, true]) {
+  test(justExpired ? "만료 1ms 뒤 멈춤은 즉시 한 번만 종료" : "250ms 남기고 멈춘 단계는 재개 후 250ms에 종료", () => withClock(async page => {
+    await openCook(page);
+    await page.evaluate(() => {
+      window.timerNow = Date.now();
+      Date.now = () => window.timerNow;
+      window.setInterval = callback => { window.timerTick = callback; return 42; };
+      window.terminalEvents = [];
+      const showToast = toast;
+      toast = message => {
+        if (message.includes("단계 시간 됐어요")) window.terminalEvents.push(message);
+        showToast(message);
+      };
+    });
+    const advance = ms => page.evaluate(ms => { window.timerNow += ms; }, ms);
+    const refresh = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    const events = () => page.evaluate(() => window.terminalEvents);
+    await startAt(page, 2);
+    await advance(2000);
+    await startAt(page, 3);
+    await advance(10000);
+    await refresh();
+    assert.match(await page.innerText(card(2)), /0:48 남음/);
+    assert.match(await page.innerText(card(3)), /2:50 남음/);
+    await advance(justExpired ? 48001 : 47750);
+    await startAt(page, 2);
+    if (!justExpired) {
+      assert.match(await page.innerText(card(2)), /이어서 \(0:01\)/);
+      await advance(5000);
+      await startAt(page, 2);
+      await advance(249);
+      await refresh();
+      assert.deepStrictEqual(await events(), []);
+      await advance(1);
+      await page.evaluate(() => window.timerTick());
+    }
+    const first = ["⏰ 2단계 시간 됐어요!"];
+    assert.deepStrictEqual(await events(), first);
+    await refresh();
+    await page.evaluate(() => window.timerTick());
+    assert.deepStrictEqual(await events(), first);
+    await page.click(card(2) + ' [data-ck="more30"]');
+    await advance(29999);
+    await refresh();
+    assert.match(await page.innerText(card(2)), /0:01 남음/);
+    await advance(1);
+    await refresh();
+    await advance(justExpired ? 91999 : 87000);
+    await refresh();
+    await refresh();
+    assert.deepStrictEqual(await events(), [...first, ...first, "⏰ 3단계 시간 됐어요!"]);
+  }));
+}
