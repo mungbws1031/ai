@@ -1,5 +1,5 @@
 // atomciv service worker — offline app shell cache
-const CACHE = "atomciv-v1";
+const CACHE = "atomciv-v2";
 const ASSETS = [
   "./",
   "./index.html",
