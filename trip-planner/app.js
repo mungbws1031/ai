@@ -401,6 +401,7 @@
       <h2 id="hh-h">누구나 쉽게 떠나는 여행</h2>
       <p class="hh-lead">국내인지 해외인지만 고르세요. 코스·일정·맛집·준비물·할 일은 다 챙겨드려요.</p>
       <button type="button" class="quick-go hh-quick" data-act="go-quick"><span aria-hidden="true">⚡</span><span class="nt-t"><b>급하게 떠나요? 벼락치기 여행</b><small>2주 안에 출발 — 지금 할 일부터 순서대로 챙겨드려요</small></span></button>
+      <button type="button" class="hh-paste" data-act="go-paste">📋 이미 예약했어요? <b>예약 내용 붙여넣기</b></button>
       <div class="hh-scope" role="group" aria-label="국내 또는 해외">
         <button type="button" class="hh-go" data-act="go-scope" data-v="kr"><span aria-hidden="true">🇰🇷</span><span><b>국내 여행</b><small>KTX·국내선 · 신분증만 챙겨요</small></span></button>
         <button type="button" class="hh-go" data-act="go-scope" data-v="intl"><span aria-hidden="true">✈️</span><span><b>해외 여행</b><small>${countryIds().filter((id) => !COUNTRIES[id].domestic).length}개 나라 · 여권·환전까지</small></span></button></div>
@@ -426,6 +427,95 @@
       <ul class="gem-list">${hs.map((h) => `<li><b>${esc(h.n)}</b><span>${esc(h.why)}</span>
         <div class="t-book"><a class="book-link" href="${maps(h.q)}" target="_blank" rel="noopener">지도<span class="sr-only"> (${esc(h.n)} · 새 창)</span> ↗</a><a class="book-link" href="https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(h.n.split(' (')[0] + ' 후기')}&nso=so%3Add" target="_blank" rel="noopener">최신 후기<span class="sr-only"> (${esc(h.n)} · 새 창)</span> ↗</a></div></li>`).join('')}</ul>
       <p class="note">관광객이 덜 가는 곳을 골랐어요. 운영 시간·교통은 바뀔 수 있으니 최신 후기로 확인하고, 가고 싶은 날의 일정 하나와 바꿔 가 보세요.</p></details>`;
+  }
+
+
+  /* ── 📋 예약 내용 붙여넣기 — 기기 안에서만 읽어 코스·날짜·인원을 채워요 ── */
+  const PLACE = { 'jp-kansai': ['오사카', '간사이', '교토', 'KIX', 'OSAKA', 'KANSAI'], 'jp-tokyo': ['도쿄', '동경', '나리타', '하네다', 'NRT', 'HND', 'TOKYO'], 'jp-fukuoka': ['후쿠오카', '유후인', 'FUK', 'FUKUOKA'], 'jp-okinawa': ['오키나와', '나하', 'OKA', 'OKINAWA'], 'jp-hokkaido': ['삿포로', '홋카이도', '신치토세', 'CTS', 'SAPPORO'],
+    'cn-shanghai': ['상하이', '상해', '푸둥', 'PVG', 'SHANGHAI'], 'cn-beijing': ['베이징', '북경', 'PEK', 'PKX', 'BEIJING'], 'hk-hkmo': ['홍콩', '마카오', 'HKG', 'HONG KONG', 'MACAU'], 'tw-taipei': ['타이베이', '타이페이', '타오위안', 'TPE', 'TAIPEI'],
+    'vn-danang': ['다낭', '호이안', 'DAD', 'DA NANG', 'DANANG'], 'vn-nhatrang': ['나트랑', '나짱', '깜란', 'CXR', 'NHA TRANG'], 'th-bangkok': ['방콕', '수완나품', 'BKK', 'DMK', 'BANGKOK'], 'th-phuket': ['푸껫', '푸켓', 'HKT', 'PHUKET'], 'ph-cebu': ['세부', '막탄', 'CEB', 'CEBU'], 'my-kk': ['코타키나발루', 'BKI', 'KOTA KINABALU'], 'sg-singapore': ['싱가포르', '싱가폴', '창이', 'SINGAPORE'],
+    'kr-jeju': ['제주', 'CJU', 'JEJU'], 'kr-busan': ['부산', '해운대', '광안리', 'BUSAN'], 'kr-gangneung': ['강릉', '정동진'], 'kr-gyeongju': ['경주', '보문'], 'kr-yeosu': ['여수', '순천'] };
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function parseBooking(text) {
+    const up = text.toUpperCase(), out = { courseId: '', dates: [], adult: 0, child: 0, infant: 0, nights: 0 };
+    // 1) 어디로 — 가장 많이 나온 도시·공항
+    let best = 0;
+    Object.entries(PLACE).forEach(([id, ks]) => { if (!COURSES.some((c) => c.id === id)) return;
+      const n = ks.reduce((a, k) => a + (/^[A-Z ]+$/.test(k) ? (up.match(new RegExp(`(^|[^A-Z])${k}([^A-Z]|$)`, 'g')) || []).length : up.split(k).length - 1), 0);
+      if (n > best) { best = n; out.courseId = id; } });
+    // 2) 날짜 — 2027-01-20 · 2027.1.20 · 2027년 1월 20일 · 1월 20일 · 20 Jan 2027 · Jan 20, 2027
+    const ok = (y, m, d) => { const dt = new Date(y, m - 1, d); return m >= 1 && m <= 12 && d >= 1 && d <= 31 && dt.getMonth() === m - 1 ? E.fmt(dt) : ''; };
+    const push = (v) => { if (v && !out.dates.includes(v)) out.dates.push(v); };
+    let rest = text.replace(/(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/g, (_, y, m, d) => { push(ok(+y, +m, +d)); return ' '; });
+    rest = rest.replace(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?,?\s+(20\d{2})/g, (_, d, mo, y) => { const m = MON[mo.toLowerCase()]; if (m) push(ok(+y, m, +d)); return ' '; });
+    rest = rest.replace(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})/g, (_, mo, d, y) => { const m = MON[mo.toLowerCase()]; if (m) push(ok(+y, m, +d)); return ' '; });
+    const now = new Date(), near = (m, d) => { let v = ok(now.getFullYear(), m, d); if (v && v < E.today()) v = ok(now.getFullYear() + 1, m, d); return v; };
+    rest.replace(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, (_, m, d) => { push(near(+m, +d)); return ' '; });
+    out.dates.sort();
+    const nt = text.match(/(\d{1,2})\s*박/); if (nt) out.nights = +nt[1];
+    // 3) 몇 명 — 성인 2 · 소아 1 · 유아 1 / 2 adults
+    const cnt = (ko, en) => { const a = text.match(new RegExp(`(?:${ko})\\s*[:：]?\\s*(\\d{1,2})\\s*(?:명|인)?`)) || text.match(new RegExp(`(\\d{1,2})\\s*(?:${en})`, 'i')) || text.match(new RegExp(`(?:${en})\\s*[:：x×]?\\s*(\\d{1,2})`, 'i')); return a ? Math.min(9, +a[1]) : 0; };
+    out.adult = cnt('성인|어른|대인', 'adults?'); out.child = cnt('소아|아동|어린이|아이', 'child(?:ren)?|kids?'); out.infant = cnt('유아|영아|아기', 'infants?|bab(?:y|ies)');
+    return out;
+  }
+  function applyBooking(text) {
+    const r = parseBooking(text), got = [];
+    if (r.dates.length) { const fut = r.dates.filter((d) => d >= E.today()); W.start = (fut.length ? fut : r.dates)[0]; got.push(`${E.label(W.start)} 출발`); }
+    const last = r.dates[r.dates.length - 1], span = r.dates.length > 1 ? E.diff(W.start, last) : 0;
+    const nights = r.nights || (span >= 1 && span <= 30 ? span : 0);
+    const n = r.adult + r.child + r.infant;
+    if (n) { const c = {}; W.members = [['adult', '어른', r.adult], ['child', '아이', r.child], ['infant', '아기', r.infant]].flatMap(([type, nm, k]) => Array.from({ length: k }, () => { c[nm] = (c[nm] || 0) + 1; return { id: uid(), name: `${nm} ${c[nm]}`, type, sex: '', age: type === 'child' ? 7 : type === 'infant' ? 1 : null, passport: '', tags: [], allergy: '' }; }));
+      got.push([r.adult && `어른 ${r.adult}`, r.child && `아이 ${r.child}`, r.infant && `아기 ${r.infant}`].filter(Boolean).join(' · ')); }
+    if (r.courseId) { const c = E.course(r.courseId); W.scope = isDom(c) ? 'kr' : 'intl'; W.c = c.c; W.courseId = c.id; W.nights = nights || c.nights; W.mode = 'air'; got.unshift(c.name); if (nights) got.push(`${nights}박`); }
+    else if (nights) { W.pnights = nights; got.push(`${nights}박`); }
+    return { r, got };
+  }
+  function pasteBlock() {
+    return `<details class="quick paste"${W.popen ? ' open' : ''}><summary>📋 예약 내용 붙여넣기 <small>이미 예약했다면 — 날짜·인원을 알아서 채워요</small></summary>
+      <form data-form="paste"><label for="w-paste">항공권·숙소 예약 확인 메일이나 문자를 그대로 붙여 넣으세요</label>
+        <textarea id="w-paste" name="t" rows="5" placeholder="예) 인천(ICN) → 후쿠오카(FUK) 2027.01.20 / 귀국 2027.01.23 · 성인 2 소아 1">${esc(W.ptext || '')}</textarea>
+        <button class="btn primary" type="submit">읽어서 채우기</button></form>
+      ${W.pmsg ? `<p class="note paste-msg" role="status">${W.pmsg}</p>` : ''}
+      <p class="note">붙여 넣은 글은 이 휴대폰 안에서만 읽고, 저장하거나 어디로도 보내지 않아요. 사진·캡처는 아직 못 읽어요.</p></details>`;
+  }
+
+  /* ── 👨‍👩‍👧 가족에게 보내기 — 여행과 끝낸 일을 링크 하나에 담아요 (서버 없음) ── */
+  const b64e = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64d = (t) => { try { return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return null; } };
+  function shareLink(trip) {
+    const done = Object.entries(trip.state || {}).filter(([, v]) => v && v.done).map(([k]) => k);
+    const p = { v: 1, sid: trip.sid || trip.id, c: trip.courseId, s: trip.start, n: trip.nights, f: trip.from, m: trip.mode, mb: trip.members.map((m) => [m.name, m.type, m.sex || '', m.age == null ? '' : m.age, m.passport || '', m.tags || [], m.allergy || '']), p: trip.party || [], st: trip.styles || [], b: trip.budget || 0, d: done, cr: trip.created || 0 };
+    return `${location.origin}${location.pathname}#/join/${b64e(p)}`;
+  }
+  function tripFromShare(p) {
+    if (!p || p.v !== 1 || !COURSES.some((c) => c.id === p.c) || !/^\d{4}-\d{2}-\d{2}$/.test(p.s || '') || !Array.isArray(p.mb)) return null;
+    const types = Object.keys(TYPES);
+    return { id: uid(), sid: String(p.sid || '').slice(0, 20), courseId: p.c, start: p.s, nights: Math.max(1, Math.min(30, Number(p.n) || 1)), from: String(p.f || 'ICN').slice(0, 20), mode: ['air', 'ship', 'car', 'rent'].includes(p.m) ? p.m : 'air',
+      members: p.mb.slice(0, 12).map((a) => ({ id: uid(), name: String(a[0] || '가족').slice(0, 20), type: types.includes(a[1]) ? a[1] : 'adult', sex: a[2] === 'm' || a[2] === 'f' ? a[2] : '', age: a[3] === '' || a[3] == null ? null : Number(a[3]) || 0, passport: /^\d{4}-\d{2}(-\d{2})?$/.test(a[4] || '') ? a[4] : '', tags: (Array.isArray(a[5]) ? a[5] : []).filter((t) => TAGS[t]), allergy: String(a[6] || '').slice(0, 60) })),
+      party: (p.p || []).filter((k) => PARTY[k]), styles: (p.st || []).filter((id) => STYLES.some((x) => x.id === id)), ...(Number(p.b) > 0 ? { budget: Number(p.b) } : {}),
+      state: Object.fromEntries((Array.isArray(p.d) ? p.d : []).slice(0, 200).map((k) => [String(k).slice(0, 40), { done: true, doneAt: Date.now() }])), packed: {}, memo: {}, created: Number(p.cr) || Date.now() };
+  }
+  async function sendTrip(trip) {
+    const c = E.course(trip.courseId), left = taskList(trip).filter((x) => !x.done).sort((a, b) => a.date.localeCompare(b.date));
+    const text = `[챙겨줘 트립] ${c.name} · ${E.label(trip.start)} 출발 ${trip.nights}박\n남은 할 일 ${left.length}개${left.length ? `\n${left.slice(0, 5).map((x) => `· ${x.t}`).join('\n')}${left.length > 5 ? `\n… 외 ${left.length - 5}개` : ''}` : ''}\n\n아래 링크를 열면 같은 여행이 내 휴대폰에 담겨요.`;
+    const url = shareLink(trip);
+    if (navigator.share) { try { await navigator.share({ title: `${c.name} 여행 준비`, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('링크를 복사했어요. 카카오톡·문자에 붙여 넣어 보내세요.'); }
+    catch (e) { toast('복사가 안 됐어요. 주소창의 링크를 길게 눌러 복사해 주세요.'); location.hash = url.split('#')[1]; }
+  }
+  function viewJoin(data) {
+    const t = tripFromShare(b64d(data || ''));
+    if (!t) return `<header class="top"><a class="back" href="#/" aria-label="홈으로">‹</a><h1>여행 받기</h1></header><main class="home"><section class="empty"><h2>링크를 읽지 못했어요</h2><p>링크가 중간에 잘렸을 수 있어요. 보낸 사람에게 다시 보내 달라고 해 주세요.</p><a class="btn primary" href="#/">홈으로</a></section></main>`;
+    const c = E.course(t.courseId), mine = S.trips.find((x) => (x.sid || x.id) === t.sid), nDone = Object.keys(t.state).length;
+    const add = mine ? Object.keys(t.state).filter((k) => !(mine.state && mine.state[k] && mine.state[k].done)).length : 0;
+    return `<header class="top"><a class="back" href="#/" aria-label="홈으로">‹</a><h1>여행 받기</h1></header>
+      <main class="home join">${board(t, false)}
+        <section class="confirm"><h2>${esc(c.name)} 여행이 도착했어요</h2>
+        <ul class="summary"><li><b>${E.label(t.start)}</b> 출발 · <b>${t.nights}박</b></li><li>함께 가는 사람 <b>${t.members.length}명</b> — ${t.members.map((m) => esc(m.name)).join(', ')}</li><li>끝낸 일 <b>${nDone}개</b>가 표시돼 있어요</li></ul>
+        ${mine ? `<p class="note">이 여행은 이미 내 휴대폰에 있어요. 상대가 끝낸 일 <b>${add}개</b>를 내 목록에도 끝냄으로 합칠게요. 내가 끝낸 일은 그대로 남아요.</p>
+          <button class="btn primary wide" data-act="join-save" data-d="${esc(data)}">${add ? `끝낸 일 ${add}개 합치기` : '내 여행 열기'}</button>`
+        : `<button class="btn primary wide" data-act="join-save" data-d="${esc(data)}">내 휴대폰에 담기</button>`}
+        <p class="note">자동으로 맞춰지지는 않아요. 일을 끝낸 뒤 "가족에게 보내기"를 다시 누르면 상대가 합칠 수 있어요.</p></section></main>`;
   }
 
   /* ── 홈 ── */
@@ -611,6 +701,7 @@
       const scopeTabs = `<div class="seg-tabs scope-tabs" role="group" aria-label="국내 또는 해외">${[['kr', '🇰🇷 국내 여행'], ['intl', '✈️ 해외 여행']].map(([v, l]) => `<button type="button" data-act="w-scope" data-v="${v}" aria-pressed="${W.scope === v}">${l}</button>`).join('')}</div>`;
       body = `<p class="scope-q">먼저, 국내예요? 해외예요?</p>${scopeTabs}
         ${dom ? '' : quickBlock()}
+        ${pasteBlock()}
         <h2 class="q">${dom ? '국내 어디로 가요?' : '어느 나라로 가요?'}</h2>
         ${dom ? '<p class="note">🇰🇷 국내 여행은 여권·환전·eSIM이 필요 없어요. 할 일과 준비물도 국내에 맞게 줄여 드려요.</p>' : ''}
         <details class="top10" open><summary>${mode === 'fit' ? `우리 가족 맞춤 순위 <small>${styles.map((id) => STYLES.find((x) => x.id === id).e).join('')}${tempName ? ` · ${tempName}` : ''} · ${m + 1}월</small>` : dom ? `국내 추천 순위 <small>서울 출발 기준</small>` : `아이 동반 추천 TOP 10 <small>${tempName ? `${tempName} · ${m + 1}월` : '겨울방학 · 인천 출발 기준'}</small>`}</summary>
@@ -1100,6 +1191,8 @@
         <p class="note">입국 규정은 자주 바뀌어요. 출발 전 <a href="https://www.0404.go.kr/" target="_blank" rel="noopener">외교부 해외안전여행</a>에서 한 번 더 확인하세요.</p>
       </section>
       <section class="tools">
+        <button class="btn wide primary" data-act="send-trip" data-trip="${trip.id}">👨‍👩‍👧 가족에게 보내기</button>
+        <p class="note">여행과 남은 할 일을 링크 하나로 카카오톡·문자에 보내요. 받은 사람이 열면 같은 여행이 담기고, 서로 끝낸 일을 합칠 수 있어요. 링크에는 가족 이름·나이·여권 만료일이 들어가니 가족에게만 보내세요.</p>
         <button class="btn wide" data-act="ics" data-trip="${trip.id}">휴대폰 캘린더에 할 일 넣기</button>
         <p class="note">앱을 닫아도 캘린더가 날짜마다 알려줘요. 아이폰·갤럭시 기본 캘린더에서 열 수 있어요.</p>
       </section>`;
@@ -1392,6 +1485,7 @@
     else if (h[0] === 'trip' && h[2] === 'family') html = viewFamily(h[1]);
     else if (h[0] === 'trip') html = viewTrip(h[1], h[2] || 'tasks');
     else if (h[0] === 'settings') html = viewSettings();
+    else if (h[0] === 'join') html = viewJoin(h.slice(1).join('/'));
     else if (h[0] === 'explore') html = viewExplore(h[1]);
     else if (h[0] === 'intro' || (!S.settings.introSeen && !S.trips.length && !h[0])) html = viewIntro();
     else html = viewHome();
@@ -1426,6 +1520,13 @@
   }
 
   app.addEventListener('submit', (e) => {
+    const pf = e.target.closest('[data-form="paste"]');
+    if (pf) { e.preventDefault(); if (!W) W = newW(); const text = pf.querySelector('textarea').value.trim();
+      if (text.length < 6) { toast('예약 내용을 붙여 넣어 주세요.'); return; }
+      const { r, got } = applyBooking(text); W.popen = true;
+      if (r.courseId) { W.ptext = ''; W.pmsg = ''; W.step = 3; render(); window.scrollTo(0, 0); toast(`${got.join(' · ')}(으)로 채웠어요. 틀린 곳은 고쳐 주세요.`); return; }
+      W.ptext = text; W.pmsg = got.length ? `✅ <b>${esc(got.join(' · '))}</b>까지 읽었어요. 가는 곳은 못 찾았어요 — 아래 순위에서 코스만 골라 주세요.` : '⚠️ 날짜·인원·가는 곳을 못 찾았어요. 도시 이름과 날짜(예: 2027.01.20)가 들어 있는지 봐 주세요.';
+      render(); const m = document.querySelector('.paste-msg'); if (m) m.scrollIntoView({ block: 'center' }); return; }
     const f = e.target.closest('.kw-form'); if (!f) return; e.preventDefault();
     const inp = f.querySelector('.kw-input'), { ids, temp } = kwMatch(inp.value);
     if (!ids.length && !temp) { toast('키워드를 못 찾았어요. 예: 조용한, 숨겨진, 엄마랑, 부모님, 온천, 바다, 가성비'); inp.focus(); return; }
@@ -1436,7 +1537,7 @@
     toast(`🎯 ${names.join(' · ')} — 맞는 코스부터 보여드려요.`);
     if (home) { location.hash = '#/new'; } else { render(); const t = document.querySelector('.top10'); if (t) t.scrollIntoView(); }
   });
-  app.addEventListener('toggle', (e) => { const c = e.target.classList; if (!W || !c || !c.contains('quick')) return; if (c.contains('wish')) W.wopen = e.target.open; else if (c.contains('budget-fit')) W.bopen = e.target.open; else W.qopen = e.target.open; }, true);
+  app.addEventListener('toggle', (e) => { const c = e.target.classList; if (!W || !c || !c.contains('quick')) return; if (c.contains('paste')) W.popen = e.target.open; else if (c.contains('wish')) W.wopen = e.target.open; else if (c.contains('budget-fit')) W.bopen = e.target.open; else W.qopen = e.target.open; }, true);
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT' || b.tagName === 'FORM' || b.tagName === 'TEXTAREA') return;
     const a = b.dataset.act;
@@ -1454,6 +1555,7 @@
     if (a === 'b-pax' || a === 'b-amt') { if (a === 'b-pax') W.bpax = b.dataset.v; else W.budget = W.budget === Number(b.dataset.v) ? 0 : Number(b.dataset.v); W.bopen = true; render(); const nb = document.querySelector(`[data-act="${a}"][data-v="${b.dataset.v}"]`); if (nb) nb.focus(); return; }
     if (a === 'pick-budget') { const c = E.course(b.dataset.id); W.c = c.c; W.courseId = c.id; W.nights = Number(b.dataset.n); W.mode = b.dataset.m || 'air'; const cnt = {}; W.members = paxTypes(W.bpax || '4').map((type) => { const nm = type === 'adult' ? '어른' : '아이'; cnt[nm] = (cnt[nm] || 0) + 1; return { id: uid(), name: `${nm} ${cnt[nm]}`, type, sex: '', age: type === 'child' ? 7 : null, passport: '', tags: [], allergy: '' }; }); W.step = 3; render(); window.scrollTo(0, 0); toast(`${W.budget}만원 예산·${W.members.length}명으로 채웠어요. 가족 단계에서 이름·나이를 바꿀 수 있어요.`); return; }
     if (a === 'go-budget') { W = newW(); W.scope = b.dataset.s; if (W.scope === 'kr') W.c = 'kr'; W.budget = Number(b.dataset.v); W.bpax = b.dataset.p; location.hash = '#/new'; if (location.hash === '#/new') render(); setTimeout(() => { const q = document.querySelector('.budget-fit'); if (q) q.scrollIntoView({ block: 'start' }); }, 60); return; }
+    if (a === 'go-paste') { W = newW(); W.popen = true; location.hash = '#/new'; if (location.hash === '#/new') render(); setTimeout(() => { const q = document.querySelector('.quick.paste'); if (q) { q.scrollIntoView({ block: 'start' }); const f = q.querySelector('textarea'); if (f) f.focus(); } }, 60); return; }
     if (a === 'go-scope') { W = newW(); W.scope = b.dataset.v; if (W.scope === 'kr') W.c = 'kr'; location.hash = '#/new'; if (location.hash === '#/new') render(); window.scrollTo(0, 0); return; }
     if (a === 'start-course') { const c = E.course(b.dataset.id); W = newW(); W.scope = isDom(c) ? 'kr' : 'intl'; W.c = c.c; W.courseId = c.id; W.nights = c.nights; W.step = 3; location.hash = '#/new'; }
     if (a === 'route') {
@@ -1482,8 +1584,8 @@
     if (a === 'q-lead') { W.qlead = b.dataset.v; W.qopen = true; render(); const nb = document.querySelector(`[data-act="q-lead"][data-v="${W.qlead}"]`); if (nb) nb.focus(); return; }
     if (a === 'pick-quick') { const q = QUICK.find((x) => x.id === b.dataset.id); W.c = E.course(q.id).c; W.courseId = q.id; W.nights = q.n; W.start = E.addDays(E.today(), qLeadDays(W.qlead)); W.quick = true; W.step = 3; render(); window.scrollTo(0, 0); return; }
     if (a === 'w-temp') { W.temp = b.dataset.v; render(); const nb = document.querySelector(`[data-act="w-temp"][data-v="${W.temp}"]`); if (nb) nb.focus(); }
-    if (a === 'pick-ranked') { W.c = E.course(b.dataset.id).c; W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); window.scrollTo(0, 0); }
-    if (a === 'pick-course') { W.courseId = b.dataset.id; W.nights = E.course(W.courseId).nights; W.step = 3; render(); }
+    if (a === 'pick-ranked') { W.c = E.course(b.dataset.id).c; W.courseId = b.dataset.id; W.nights = W.pnights || E.course(W.courseId).nights; W.step = 3; render(); window.scrollTo(0, 0); }
+    if (a === 'pick-course') { W.courseId = b.dataset.id; W.nights = W.pnights || E.course(W.courseId).nights; W.step = 3; render(); }
     if (a === 'trip-from') { const t = tripOf(b.dataset.trip); if (t.from === b.dataset.v) return; t.from = b.dataset.v; save(); render(); const tc = E.course(t.courseId), ap = fromList(tc).find(([c]) => c === t.from); toast(byTrain(tc) ? `${ap[1]} 출발로 바꿨어요. 승차권 링크·출발 길안내를 다시 맞췄어요.` : `${ap[1].replace(/\(.*\)/, '')}(${ap[0]}) 출발로 바꿨어요. 항공권 검색·출발 길안내·경비를 다시 맞췄어요.`); const nb = document.querySelector(`[data-act="trip-from"][data-v="${t.from}"]`); if (nb) nb.focus(); return; }
     if (a === 'hotel-sort') { const t = tripOf(b.dataset.trip); t.hsort = b.dataset.v; save(); render(); const nb = document.querySelector(`[data-act="hotel-sort"][data-v="${t.hsort}"]`); if (nb) nb.focus(); return; }
     if (a === 'pick-hotel') { const t = tripOf(b.dataset.trip); t.hotel = t.hotel === b.dataset.v ? '' : b.dataset.v; save(); render(); const co = E.cost(t); toast(t.hotel ? `우리 숙소로 정했어요: ${t.hotel}. 숙소 ${won(co.hotel)}, 전체 약 ${wonRange(co.total)}이에요.` : '숙소 선택을 풀었어요. 가장 싼 숙소 기준으로 계산해요.'); const nb = document.querySelector(`[data-act="pick-hotel"][data-v="${CSS.escape(b.dataset.v)}"]`); if (nb) nb.focus(); return; }
@@ -1508,6 +1610,11 @@
     }
     if (a === 'notif') askNotif();
     if (a === 'ics') downloadICS(tripOf(b.dataset.trip));
+    if (a === 'send-trip') { sendTrip(tripOf(b.dataset.trip)); return; }
+    if (a === 'join-save') { const t = tripFromShare(b64d(b.dataset.d)); if (!t) return; const mine = S.trips.find((x) => (x.sid || x.id) === t.sid);
+      if (mine) { mine.state = mine.state || {}; let n = 0; Object.keys(t.state).forEach((k) => { if (!(mine.state[k] && mine.state[k].done)) { mine.state[k] = { ...(mine.state[k] || {}), done: true, doneAt: Date.now() }; n++; } }); save(); location.hash = `#/trip/${mine.id}/tasks`; toast(n ? `끝낸 일 ${n}개를 합쳤어요.` : '이미 같은 상태예요.'); }
+      else { S.trips.push(t); S.settings.introSeen = true; save(); location.hash = `#/trip/${t.id}/tasks`; toast('여행을 담았어요. 남은 할 일부터 보여드릴게요.'); }
+      return; }
     if (a === 'delete-trip') {
       const i = S.trips.findIndex((t) => t.id === b.dataset.trip); if (i < 0) return;
       const t = S.trips[i], name = E.course(t.courseId).name;
