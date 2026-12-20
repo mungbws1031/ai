@@ -345,7 +345,7 @@
       <label class="check"><input type="checkbox" data-act="toggle" data-trip="${trip.id}" data-task="${x.id}" ${x.done ? 'checked' : ''}>
         <span class="box" aria-hidden="true"></span>
         <span class="t-body"><span class="t-title">${esc(x.t)}</span>
-          <span class="t-when">${esc(when)}${owner ? ` · 담당 ${esc(owner)}` : ''}${opts.showTrip ? ` · ${esc(E.course(trip.courseId).name)}` : ''}</span>${why ? `<span class="t-late">${why}</span>` : ''}</span></label>
+          <span class="t-when">${esc(when)}${owner ? ` <b class="own">담당 ${esc(owner)}</b>` : ''}${opts.showTrip ? ` · ${esc(E.course(trip.courseId).name)}` : ''}</span>${why ? `<span class="t-late">${why}</span>` : ''}</span></label>
       ${!x.done && trip ? (() => { const bl = taskBookLinks(x, trip); return bl.length ? `<div class="t-book" role="group" aria-label="${esc(x.t)} 예약 링크">${bl.map((l) => l.u.startsWith('#') ? `<a class="book-link" href="${esc(l.u)}">${esc(l.t)} ›</a>` : `<a class="book-link" href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}<span class="sr-only"> (새 창)</span> ↗</a>`).join('')}</div>` : ''; })() : ''}
       ${opts.expand ? `<details class="t-more"><summary>자세히</summary>
         ${x.why ? `<p>${esc(x.why)}</p>` : ''}
@@ -484,16 +484,18 @@
   const b64d = (t) => { try { return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return null; } };
   function shareLink(trip) {
     const done = Object.entries(trip.state || {}).filter(([, v]) => v && v.done).map(([k]) => k);
-    const p = { v: 1, sid: trip.sid || trip.id, c: trip.courseId, s: trip.start, n: trip.nights, f: trip.from, m: trip.mode, mb: trip.members.map((m) => [m.name, m.type, m.sex || '', m.age == null ? '' : m.age, m.passport || '', m.tags || [], m.allergy || '']), p: trip.party || [], st: trip.styles || [], b: trip.budget || 0, d: done, cr: trip.created || 0 };
+    const p = { v: 1, sid: trip.sid || trip.id, c: trip.courseId, s: trip.start, n: trip.nights, f: trip.from, m: trip.mode, mb: trip.members.map((m) => [m.name, m.type, m.sex || '', m.age == null ? '' : m.age, m.passport || '', m.tags || [], m.allergy || '']), p: trip.party || [], st: trip.styles || [], b: trip.budget || 0, d: done, o: Object.fromEntries(Object.entries(trip.state || {}).filter(([, v]) => v && v.owner).map(([k, v]) => [k, trip.members.findIndex((m) => m.id === v.owner)]).filter(([, i]) => i >= 0)), cr: trip.created || 0 };
     return `${location.origin}${location.pathname}#/join/${b64e(p)}`;
   }
   function tripFromShare(p) {
     if (!p || p.v !== 1 || !COURSES.some((c) => c.id === p.c) || !/^\d{4}-\d{2}-\d{2}$/.test(p.s || '') || !Array.isArray(p.mb)) return null;
     const types = Object.keys(TYPES);
-    return { id: uid(), sid: String(p.sid || '').slice(0, 20), courseId: p.c, start: p.s, nights: Math.max(1, Math.min(30, Number(p.n) || 1)), from: String(p.f || 'ICN').slice(0, 20), mode: ['air', 'ship', 'car', 'rent'].includes(p.m) ? p.m : 'air',
+    const t = { id: uid(), sid: String(p.sid || '').slice(0, 20), courseId: p.c, start: p.s, nights: Math.max(1, Math.min(30, Number(p.n) || 1)), from: String(p.f || 'ICN').slice(0, 20), mode: ['air', 'ship', 'car', 'rent'].includes(p.m) ? p.m : 'air',
       members: p.mb.slice(0, 12).map((a) => ({ id: uid(), name: String(a[0] || '가족').slice(0, 20), type: types.includes(a[1]) ? a[1] : 'adult', sex: a[2] === 'm' || a[2] === 'f' ? a[2] : '', age: a[3] === '' || a[3] == null ? null : Number(a[3]) || 0, passport: /^\d{4}-\d{2}(-\d{2})?$/.test(a[4] || '') ? a[4] : '', tags: (Array.isArray(a[5]) ? a[5] : []).filter((t) => TAGS[t]), allergy: String(a[6] || '').slice(0, 60) })),
       party: (p.p || []).filter((k) => PARTY[k]), styles: (p.st || []).filter((id) => STYLES.some((x) => x.id === id)), ...(Number(p.b) > 0 ? { budget: Number(p.b) } : {}),
       state: Object.fromEntries((Array.isArray(p.d) ? p.d : []).slice(0, 200).map((k) => [String(k).slice(0, 40), { done: true, doneAt: Date.now() }])), packed: {}, memo: {}, created: Number(p.cr) || Date.now() };
+    if (p.o && typeof p.o === 'object') Object.entries(p.o).slice(0, 300).forEach(([k, i]) => { const m = t.members[Number(i)]; if (m && (m.type === 'adult' || m.type === 'senior')) t.state[String(k).slice(0, 40)] = { ...(t.state[String(k).slice(0, 40)] || {}), owner: m.id }; });
+    return t;
   }
   async function sendTrip(trip) {
     const c = E.course(trip.courseId), left = taskList(trip).filter((x) => !x.done).sort((a, b) => a.date.localeCompare(b.date));
@@ -506,12 +508,12 @@
   function viewJoin(data) {
     const t = tripFromShare(b64d(data || ''));
     if (!t) return `<header class="top"><a class="back" href="#/" aria-label="홈으로">‹</a><h1>여행 받기</h1></header><main class="home"><section class="empty"><h2>링크를 읽지 못했어요</h2><p>링크가 중간에 잘렸을 수 있어요. 보낸 사람에게 다시 보내 달라고 해 주세요.</p><a class="btn primary" href="#/">홈으로</a></section></main>`;
-    const c = E.course(t.courseId), mine = S.trips.find((x) => (x.sid || x.id) === t.sid), nDone = Object.keys(t.state).length;
-    const add = mine ? Object.keys(t.state).filter((k) => !(mine.state && mine.state[k] && mine.state[k].done)).length : 0;
+    const c = E.course(t.courseId), mine = S.trips.find((x) => (x.sid || x.id) === t.sid), doneK = Object.keys(t.state).filter((k) => t.state[k].done), nDone = doneK.length, nOwn = Object.keys(t.state).filter((k) => t.state[k].owner).length;
+    const add = mine ? doneK.filter((k) => !(mine.state && mine.state[k] && mine.state[k].done)).length : 0;
     return `<header class="top"><a class="back" href="#/" aria-label="홈으로">‹</a><h1>여행 받기</h1></header>
       <main class="home join">${board(t, false)}
         <section class="confirm"><h2>${esc(c.name)} 여행이 도착했어요</h2>
-        <ul class="summary"><li><b>${E.label(t.start)}</b> 출발 · <b>${t.nights}박</b></li><li>함께 가는 사람 <b>${t.members.length}명</b> — ${t.members.map((m) => esc(m.name)).join(', ')}</li><li>끝낸 일 <b>${nDone}개</b>가 표시돼 있어요</li></ul>
+        <ul class="summary"><li><b>${E.label(t.start)}</b> 출발 · <b>${t.nights}박</b></li><li>함께 가는 사람 <b>${t.members.length}명</b> — ${t.members.map((m) => esc(m.name)).join(', ')}</li><li>끝낸 일 <b>${nDone}개</b>가 표시돼 있어요</li>${nOwn ? `<li>담당이 정해진 일 <b>${nOwn}개</b></li>` : ''}</ul>
         ${mine ? `<p class="note">이 여행은 이미 내 휴대폰에 있어요. 상대가 끝낸 일 <b>${add}개</b>를 내 목록에도 끝냄으로 합칠게요. 내가 끝낸 일은 그대로 남아요.</p>
           <button class="btn primary wide" data-act="join-save" data-d="${esc(data)}">${add ? `끝낸 일 ${add}개 합치기` : '내 여행 열기'}</button>`
         : `<button class="btn primary wide" data-act="join-save" data-d="${esc(data)}">내 휴대폰에 담기</button>`}
@@ -592,7 +594,7 @@
     const c = E.course(t.courseId), ph = phase(t), tl = taskList(t), done = tl.filter((x) => x.done).length;
     return `<li><a href="#/trip/${t.id}/tasks"><span class="tl-thumb">${ART.scene(c.id, 'tl-art')}<span class="tl-d">${esc(ph.text)}</span></span>
       <span class="tl-main"><strong>${esc(c.name)}</strong><span>${esc(COUNTRIES[c.c].name)} · ${esc(E.label(t.start))} · 할 일 ${done}/${tl.length}</span>${partyOf(t).length ? `<span class="tl-party">${esc(partyLabel(t))}</span>` : ''}</span></a>
-      <button class="tl-del" data-act="delete-trip" data-trip="${t.id}" aria-label="${esc(c.name)} ${esc(E.label(t.start))} 여행 지우기">지우기</button></li>`;
+      <span class="tl-btns">${phase(t).kind === 'after' ? `<button class="tl-again" data-act="again" data-trip="${t.id}" aria-label="${esc(c.name)} 여행 그대로 다시 가기">🔁 다시 가기</button>` : ''}<button class="tl-del" data-act="delete-trip" data-trip="${t.id}" aria-label="${esc(c.name)} ${esc(E.label(t.start))} 여행 지우기">지우기</button></span></li>`;
   }
 
   /* ⚡ 벼락치기 여행 — 출발까지 며칠 남았는지 고르면, 그 안에 준비가 되는 짧은 코스부터 보여줘요 */
@@ -1161,17 +1163,43 @@
   const qPri = (x) => (/^(pp-|r-)/.test(x.id) || ['flight', 'hotel', 'safety'].includes(x.id) ? 1
     : /^(x-|en-|meds-|allergy-)/.test(x.id) || ['insurance', 'esim', 'money', 'bassinet', 'kidmeal', 'assist', 'adapter', 'coupon', 'seasick'].includes(x.id) ? 2 : 3);
   const QSTEPS = [['🔥 오늘 바로', 1, '여권 확인·항공권·숙소·입장권은 늦을수록 자리가 없어져요. 이것부터 끝내세요.'], ['⏩ 내일까지', 2, '보험·eSIM·환전·기내 요청은 출발 하루 이틀 전에도 돼요.'], ['🧳 출발 전까지', 3, '']];
+  /* ── 👥 담당자 나누기 ── */
+  let OF = {};   // 여행별 담당 필터: '' 전체 · '-' 담당 없음 · 멤버 id
+  const ownerCrew = (trip) => trip.members.filter((m) => m.type === 'adult' || m.type === 'senior');
+  function ownerBar(trip, all, who, ofv) {
+    if (who.length < 2) return '';
+    const cnt = (id) => all.filter((x) => !x.done && (id === '-' ? !x.owner : x.owner === id)).length, left = all.filter((x) => !x.done).length;
+    const chip = (id, label, n) => `<button type="button" class="of-chip" aria-pressed="${ofv === id}" data-act="of" data-trip="${trip.id}" data-v="${id}">${esc(label)} <small>${n}</small></button>`;
+    return `<section class="owners" aria-label="담당자 나누기"><div class="of-row" role="group" aria-label="담당자별로 보기">${chip('', '전체', left)}${who.map((m) => chip(m.id, m.name, cnt(m.id))).join('')}${chip('-', '담당 없음', cnt('-'))}</div>
+      <button type="button" class="btn small" data-act="split" data-trip="${trip.id}">👥 알아서 나누기</button>
+      <p class="note">담당이 없는 일을 어른끼리 고르게 나눠 제안해요. 이미 정한 담당은 그대로 두고, 각 일의 "자세히"에서 언제든 바꿀 수 있어요.</p></section>`;
+  }
+  /* 정해진 담당이 없는 할 일을 어른끼리 나눠요: 여권은 본인, 나머지는 같은 종류(cat)끼리 묶어서 일이 적은 사람에게 */
+  function splitOwners(trip) {
+    const who = ownerCrew(trip); if (who.length < 2) return [];
+    const open = taskList(trip).filter((x) => !x.done && !x.owner), load = Object.fromEntries(who.map((m) => [m.id, 0])), put = [];
+    taskList(trip).filter((x) => !x.done && x.owner && load[x.owner] != null).forEach((x) => { load[x.owner]++; });
+    const rest = [];
+    open.forEach((x) => { const pm = /^pp-/.test(x.id) ? trip.members.find((m) => `pp-${m.id}` === x.id) : null; if (pm && load[pm.id] != null) { put.push([x.id, pm.id]); load[pm.id]++; } else rest.push(x); });
+    const groups = {}; rest.forEach((x) => { (groups[x.cat || '기타'] = groups[x.cat || '기타'] || []).push(x); });
+    Object.values(groups).sort((a, b) => b.length - a.length).forEach((g) => {
+      const m = who.slice().sort((a, b) => load[a.id] - load[b.id])[0]; g.forEach((x) => put.push([x.id, m.id])); load[m.id] += g.length;
+    });
+    return put;
+  }
   function viewTasks(trip) {
     const all = taskList(trip), t = E.today();
-    const late = all.filter((x) => !x.done && x.date < t), now = all.filter((x) => !x.done && x.date === t);
+    const who = ownerCrew(trip), ofv = OF[trip.id] || '', shown = all.filter((x) => !ofv || (ofv === '-' ? !x.owner : x.owner === ofv));
+    const late = shown.filter((x) => !x.done && x.date < t), now = shown.filter((x) => !x.done && x.date === t);
     const rush = late.filter((x) => bornLate(x, trip)), over = late.filter((x) => !bornLate(x, trip));
-    const soon = all.filter((x) => !x.done && x.date > t), done = all.filter((x) => x.done);
-    const pct = Math.round((done.length / all.length) * 100);
+    const soon = shown.filter((x) => !x.done && x.date > t), done = shown.filter((x) => x.done), doneAll = all.filter((x) => x.done);
+    const pct = Math.round((doneAll.length / all.length) * 100);
     const k = COUNTRIES[E.course(trip.courseId).c];
     const sec = (title, list, note) => list.length ? `<section class="t-sec"><h2>${title}<span class="count">${list.length}</span></h2>${note ? `<p class="note">${note}</p>` : ''}<ul class="tasks">${list.map((x) => taskRow(x, { trip, expand: true })).join('')}</ul></section>` : '';
     const toGo = E.diff(t, trip.start), urgent = [...late, ...now], quick = toGo >= 0 && toGo <= 14 && late.length >= 2;
     const notifOn = 'Notification' in window && Notification.permission === 'granted';
-    return `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><span style="width:${pct}%"></span><em>${done.length}/${all.length} 끝냄</em></div>
+    return `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><span style="width:${pct}%"></span><em>${doneAll.length}/${all.length} 끝냄</em></div>
+      ${ownerBar(trip, all, who, ofv)}
       ${(() => { const dc = departCard(trip), bc = bookCard(trip); return dc || bc ? `<section class="grp-stack" aria-labelledby="g-dep"><h2 class="grp-h" id="g-dep">🧳 출발 준비</h2>${dc}${bc}</section>` : ''; })()}
       ${!notifOn ? `<div class="banner"><p>알림을 켜면 할 일을 끝낼 때까지 ${INTENSITY[S.settings.intensity][1]} 알려드려요.</p><button class="btn small primary" data-act="notif">알림 켜기</button></div>` : ''}
       ${quick ? `<section class="q-mode" aria-labelledby="q-mode-h"><h2 id="q-mode-h">⚡ 벼락치기 순서 <small>출발까지 ${toGo === 0 ? '오늘 출발' : `${toGo}일`}</small></h2>
@@ -1191,6 +1219,8 @@
         <p class="note">입국 규정은 자주 바뀌어요. 출발 전 <a href="https://www.0404.go.kr/" target="_blank" rel="noopener">외교부 해외안전여행</a>에서 한 번 더 확인하세요.</p>
       </section>
       <section class="tools">
+        <button class="btn wide" data-act="again" data-trip="${trip.id}">🔁 이 여행 그대로 다시 가기</button>
+        <p class="note">코스·가족·이동 수단을 그대로 가져와서 새 출발일만 고르면 새 여행이 만들어져요. 이 여행의 끝낸 일은 가져가지 않아요.</p>
         <button class="btn wide primary" data-act="send-trip" data-trip="${trip.id}">👨‍👩‍👧 가족에게 보내기</button>
         <p class="note">여행과 남은 할 일을 링크 하나로 카카오톡·문자에 보내요. 받은 사람이 열면 같은 여행이 담기고, 서로 끝낸 일을 합칠 수 있어요. 링크에는 가족 이름·나이·여권 만료일이 들어가니 가족에게만 보내세요.</p>
         <button class="btn wide" data-act="ics" data-trip="${trip.id}">휴대폰 캘린더에 할 일 넣기</button>
@@ -1598,7 +1628,7 @@
     if (a === 'w-add-saved') { const f = S.family.find((x) => x.id === b.dataset.id); if (f) W.members.push({ ...f }); render(); }
     if (a === 'w-remove') { W.members = W.members.filter((m) => m.id !== b.dataset.id); render(); }
     if (a === 'w-create') {
-      const trip = { id: uid(), courseId: W.courseId, start: W.start, nights: W.nights, from: W.from, mode: FERRY[W.courseId] || E.DRIVE[W.courseId] ? W.mode : 'air', members: W.members, party: W.party || [], styles: W.styles || [], ...(W.budget ? { budget: W.budget * 1e4 } : {}), state: {}, packed: {}, memo: {}, created: Date.now() };
+      const trip = { id: uid(), courseId: W.courseId, start: W.start, nights: W.nights, from: W.from, mode: FERRY[W.courseId] || E.DRIVE[W.courseId] ? W.mode : 'air', members: W.members, party: W.party || [], styles: W.styles || [], ...(W.budget ? { budget: W.budget * 1e4 } : {}), state: {}, packed: {}, memo: {}, created: Date.now(), ...(W.hotel ? { hotel: W.hotel } : {}) };
       S.trips.push(trip); save(); W = null;
       location.hash = `#/trip/${trip.id}/tasks`;
       toast('여행을 만들었어요. 오늘 할 일부터 보여드릴게요.');
@@ -1610,9 +1640,22 @@
     }
     if (a === 'notif') askNotif();
     if (a === 'ics') downloadICS(tripOf(b.dataset.trip));
+    if (a === 'of') { OF[b.dataset.trip] = b.dataset.v; render(); const c = document.querySelector(`.of-chip[data-v="${b.dataset.v}"]`); if (c) c.focus(); return; }
+    if (a === 'split') {
+      const trip = tripOf(b.dataset.trip), put = splitOwners(trip); if (!put.length) { toast('나눌 일이 없어요. 이미 모두 담당이 있어요.'); return; }
+      trip.state = trip.state || {}; put.forEach(([id, m]) => { trip.state[id] = { ...(trip.state[id] || {}), owner: m, auto: true }; }); save(); render();
+      toast(`${put.length}개를 나눠 제안했어요.`, { label: '되돌리기', fn: () => { put.forEach(([id]) => { if (trip.state[id] && trip.state[id].auto) { delete trip.state[id].owner; delete trip.state[id].auto; } }); save(); render(); } }); return; }
+    if (a === 'again') {
+      const o = tripOf(b.dataset.trip); if (!o) return; const c = E.course(o.courseId);
+      W = newW(); W.scope = isDom(c) ? 'kr' : 'intl'; W.c = c.c; W.courseId = c.id; W.nights = o.nights; W.from = o.from; W.mode = o.mode;
+      W.members = o.members.map((m) => ({ ...m, id: uid(), tags: (m.tags || []).slice() })); W.party = (o.party || []).slice(); W.styles = (o.styles || []).slice();
+      if (o.budget) W.budget = Math.round(o.budget / 1e4); if (o.hotel) W.hotel = o.hotel;
+      let d = o.start; const min = E.addDays(E.today(), 30); for (let i = 0; i < 6 && d < min; i++) d = `${Number(d.slice(0, 4)) + 1}${d.slice(4)}`; if (d < min) d = E.addDays(E.today(), 60); W.start = d;
+      W.step = 3; location.hash = '#/new'; if (location.hash === '#/new') render(); window.scrollTo(0, 0);
+      toast(`${c.name} 여행을 그대로 가져왔어요. 새 출발일을 고르세요. 아이 나이·여권 만료일은 4단계에서 확인해 주세요.`); return; }
     if (a === 'send-trip') { sendTrip(tripOf(b.dataset.trip)); return; }
     if (a === 'join-save') { const t = tripFromShare(b64d(b.dataset.d)); if (!t) return; const mine = S.trips.find((x) => (x.sid || x.id) === t.sid);
-      if (mine) { mine.state = mine.state || {}; let n = 0; Object.keys(t.state).forEach((k) => { if (!(mine.state[k] && mine.state[k].done)) { mine.state[k] = { ...(mine.state[k] || {}), done: true, doneAt: Date.now() }; n++; } }); save(); location.hash = `#/trip/${mine.id}/tasks`; toast(n ? `끝낸 일 ${n}개를 합쳤어요.` : '이미 같은 상태예요.'); }
+      if (mine) { mine.state = mine.state || {}; let n = 0; Object.keys(t.state).forEach((k) => { const sv = t.state[k], mm = sv.owner ? mine.members.find((m) => m.name === (t.members.find((x) => x.id === sv.owner) || {}).name && (m.type === 'adult' || m.type === 'senior')) : null; if (mm && !(mine.state[k] && mine.state[k].owner)) mine.state[k] = { ...(mine.state[k] || {}), owner: mm.id }; if (sv.done && !(mine.state[k] && mine.state[k].done)) { mine.state[k] = { ...(mine.state[k] || {}), done: true, doneAt: Date.now() }; n++; } }); save(); location.hash = `#/trip/${mine.id}/tasks`; toast(n ? `끝낸 일 ${n}개를 합쳤어요.` : '이미 같은 상태예요.'); }
       else { S.trips.push(t); S.settings.introSeen = true; save(); location.hash = `#/trip/${t.id}/tasks`; toast('여행을 담았어요. 남은 할 일부터 보여드릴게요.'); }
       return; }
     if (a === 'delete-trip') {

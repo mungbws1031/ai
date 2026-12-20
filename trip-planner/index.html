@@ -1108,6 +1108,18 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 .wiz .quick.paste textarea { width: 100%; min-height: 120px; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius-l); background: var(--paper); color: var(--ink); font: inherit; line-height: 1.5; resize: vertical; }
 .wiz .quick.paste .btn { justify-self: start; }
 .join .confirm { margin-top: 16px; }
+.t-when .own { font-weight: 600; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: .75rem; white-space: nowrap; }
+.owners { margin: 8px 0 16px; display: grid; gap: 8px; }
+.of-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.of-chip { font: inherit; font-size: .875rem; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--field-line, var(--line)); background: var(--paper); color: var(--ink); cursor: pointer; }
+.of-chip small { color: var(--muted); }
+.of-chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.of-chip[aria-pressed="true"] small { color: inherit; }
+.of-chip:focus-visible, .tl-again:focus-visible { outline: 3px solid var(--focus, #2563eb); outline-offset: 2px; }
+.owners .btn { justify-self: start; }
+.tl-btns { flex: none; display: flex; gap: 4px; align-items: center; margin-right: 8px; }
+.tl-btns .tl-del { margin: 0; align-self: auto; }
+.tl-again { font: inherit; font-size: .8125rem; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: var(--radius-s); cursor: pointer; }
 </style>
 </head>
 <body>
