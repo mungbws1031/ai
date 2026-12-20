@@ -7,10 +7,11 @@ export function kstDay(nowMs) {
   return new Date(nowMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-export async function takeQuota(kv, deviceId, nowMs, limits) {
+// prefix 를 주면 따로 센다(채널 목록처럼 가벼운 호출은 레시피 횟수와 분리).
+export async function takeQuota(kv, deviceId, nowMs, limits, prefix = "") {
   const day = kstDay(nowMs);
-  const dKey = `d:${day}:${deviceId}`;
-  const gKey = `g:${day}`;
+  const dKey = `${prefix}d:${day}:${deviceId}`;
+  const gKey = `${prefix}g:${day}`;
   const [d, g] = await Promise.all([kv.get(dKey), kv.get(gKey)]);
   const dn = parseInt(d, 10) || 0;
   const gn = parseInt(g, 10) || 0;

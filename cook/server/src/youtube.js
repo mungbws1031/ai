@@ -62,3 +62,48 @@ export async function fetchVideoText(id, key, fetchFn = fetch) {
   if (comments.length) text += `\n\n댓글:\n${comments.map((t) => "- " + t).join("\n")}`;
   return { title, channel, text: text.slice(0, MAX_TEXT) };
 }
+
+// ---- 채널의 최근 영상 목록 ----
+const HANDLE_RE = /^@[\p{L}\p{N}._-]{1,60}$/u;
+const CHANNEL_VIDEOS = 12;
+
+// "@핸들", "핸들", 채널 주소에서 @핸들만 뽑는다. 아니면 null.
+export function handleFrom(input) {
+  const t = String(input ?? "").trim();
+  if (!t) return null;
+  if (/^https?:\/\//i.test(t)) {
+    const u = parse(t);
+    if (!u || !YT_HOST.test(u.hostname) || /youtu\.be$/i.test(u.hostname)) return null;
+    let seg;
+    try { seg = decodeURIComponent(u.pathname.split("/")[1] || ""); } catch { return null; }
+    return HANDLE_RE.test(seg) ? seg : null;
+  }
+  const h = t.startsWith("@") ? t : "@" + t;
+  return HANDLE_RE.test(h) ? h : null;
+}
+
+export async function fetchChannelVideos(handle, key, fetchFn = fetch) {
+  const base = "https://www.googleapis.com/youtube/v3";
+  const k = encodeURIComponent(key);
+  const c = await getJson(
+    `${base}/channels?part=snippet,contentDetails&forHandle=${encodeURIComponent(handle)}&key=${k}`, fetchFn);
+  if (!c.body) throw { code: "upstream" };
+  const ch = c.body.items?.[0];
+  const uploads = ch?.contentDetails?.relatedPlaylists?.uploads;
+  if (!ch || typeof uploads !== "string" || !/^[A-Za-z0-9_-]+$/.test(uploads)) throw { code: "channel_not_found" };
+  const p = await getJson(
+    `${base}/playlistItems?part=snippet&playlistId=${uploads}&maxResults=${CHANNEL_VIDEOS}&key=${k}`, fetchFn);
+  if (!p.body) throw { code: "upstream" };
+  const videos = (p.body.items || []).map((it) => it?.snippet).filter(Boolean)
+    .filter((sn) => ID_RE.test(sn.resourceId?.videoId || "") && !/^(Private|Deleted) video$/i.test(sn.title || ""))
+    .map((sn) => {
+      const th = sn.thumbnails?.medium?.url || sn.thumbnails?.default?.url || "";
+      return {
+        id: sn.resourceId.videoId,
+        title: String(sn.title || "").slice(0, 150),
+        thumb: /^https:\/\/i\d?\.ytimg\.com\//.test(th) ? th : "",
+        published: String(sn.publishedAt || ""),
+      };
+    });
+  return { handle, title: String(ch.snippet?.title || handle).slice(0, 80), videos };
+}
