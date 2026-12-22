@@ -397,6 +397,12 @@
     <input class="kw-input" id="${id}" type="search" placeholder="${ph}" autocomplete="off" enterkeyhint="search"><button type="submit" class="btn primary small">찾기</button></form>`;
   function homeHero() {
     return `<section class="home-hero" aria-labelledby="hh-h">
+      <svg class="hh-art" viewBox="0 0 390 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false"><defs><linearGradient id="hhs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#13203B"/><stop offset=".5" stop-color="#4B4584"/><stop offset="1" stop-color="#F29A72"/></linearGradient><radialGradient id="hhg"><stop offset="0" stop-color="#FFE3A3" stop-opacity=".9"/><stop offset="1" stop-color="#FFE3A3" stop-opacity="0"/></radialGradient></defs>
+        <rect width="390" height="170" fill="url(#hhs)"/><circle cx="292" cy="112" r="74" fill="url(#hhg)"/><circle cx="292" cy="112" r="30" fill="#FFD98A"/>
+        <g fill="#fff"><ellipse cx="78" cy="58" rx="34" ry="9" opacity=".55"/><ellipse cx="100" cy="50" rx="22" ry="8" opacity=".55"/><ellipse cx="330" cy="46" rx="28" ry="7" opacity=".4"/></g>
+        <path d="M30 104 C90 96 150 88 214 70" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" fill="none"/>
+        <g transform="translate(222 64) rotate(-14)" fill="#fff"><path d="M0 6 L26 2 L30 6 L26 10 Z"/><path d="M10 6 L4 -8 L9 -8 L18 4 Z"/><path d="M10 6 L4 20 L9 20 L18 8 Z"/></g>
+        <path d="M0 150 C60 124 110 128 170 144 C230 158 300 120 390 140 L390 170 L0 170 Z" fill="#2A2C5E" opacity=".75"/><path d="M0 160 C70 140 140 150 210 158 C280 166 340 148 390 156 L390 170 L0 170 Z" style="fill:var(--board)"/></svg>
       <p class="intro-gate"><span>ICN</span> 탑승 안내</p>
       <h2 id="hh-h">누구나 쉽게 떠나는 여행</h2>
       <p class="hh-lead">국내인지 해외인지만 고르세요. 코스·일정·맛집·준비물·할 일은 다 챙겨드려요.</p>
@@ -805,7 +811,7 @@
     const foot = `<footer class="wiz-foot">
       ${W.step > 1 ? '<button class="btn ghost" data-act="w-back">이전</button>' : '<span></span>'}
       ${W.step < 5 ? `<button class="btn primary" data-act="w-next" ${can ? '' : 'disabled'}>${W.step === 4 && !W.members.length ? '가족을 1명 이상 넣어 주세요' : '다음'}</button>`
-        : '<button class="btn primary" data-act="w-create">여행 만들기</button>'}</footer>`;
+        : '<button class="btn primary" data-act="w-create">여행 만들기</button>'}${!can ? `<p class="foot-why" role="status">${W.step === 1 ? '나라를 먼저 골라 주세요' : W.step === 2 ? '코스를 하나 골라 주세요' : '함께 갈 사람을 한 명 이상 넣어 주세요'}</p>` : ''}</footer>`;
     return head + `<main class="wiz-main">${stepsBar}<div class="wiz">${body}</div></main>` + foot;
   }
   /* 🏨 가족 구성에 맞춘 숙소 순위 — 추천순(평점·후기 + 가족 적합 시설) / 가격순 */
@@ -1170,9 +1176,9 @@
     if (who.length < 2) return '';
     const cnt = (id) => all.filter((x) => !x.done && (id === '-' ? !x.owner : x.owner === id)).length, left = all.filter((x) => !x.done).length;
     const chip = (id, label, n) => `<button type="button" class="of-chip" aria-pressed="${ofv === id}" data-act="of" data-trip="${trip.id}" data-v="${id}">${esc(label)} <small>${n}</small></button>`;
-    return `<section class="owners" aria-label="담당자 나누기"><div class="of-row" role="group" aria-label="담당자별로 보기">${chip('', '전체', left)}${who.map((m) => chip(m.id, m.name, cnt(m.id))).join('')}${chip('-', '담당 없음', cnt('-'))}</div>
+    return `<details class="owners"${ofv ? ' open' : ''}><summary><span>👥 담당자별로 보기</span><small>${ofv ? (ofv === '-' ? '담당 없음' : esc((who.find((m) => m.id === ofv) || {}).name || '')) : '엄마·아빠 나눠서'}</small></summary><div class="of-row" role="group" aria-label="담당자별로 보기">${chip('', '전체', left)}${who.map((m) => chip(m.id, m.name, cnt(m.id))).join('')}${chip('-', '담당 없음', cnt('-'))}</div>
       <button type="button" class="btn small" data-act="split" data-trip="${trip.id}">👥 알아서 나누기</button>
-      <p class="note">담당이 없는 일을 어른끼리 고르게 나눠 제안해요. 이미 정한 담당은 그대로 두고, 각 일의 "자세히"에서 언제든 바꿀 수 있어요.</p></section>`;
+      <p class="note">담당이 없는 일을 어른끼리 고르게 나눠 제안해요. 이미 정한 담당은 그대로 두고, 각 일의 "자세히"에서 언제든 바꿀 수 있어요.</p></details>`;
   }
   /* 정해진 담당이 없는 할 일을 어른끼리 나눠요: 여권은 본인, 나머지는 같은 종류(cat)끼리 묶어서 일이 적은 사람에게 */
   function splitOwners(trip) {
@@ -1199,8 +1205,13 @@
     const toGo = E.diff(t, trip.start), urgent = [...late, ...now], quick = toGo >= 0 && toGo <= 14 && late.length >= 2;
     const notifOn = 'Notification' in window && Notification.permission === 'granted';
     return `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><span style="width:${pct}%"></span><em>${doneAll.length}/${all.length} 끝냄</em></div>
+      ${(() => { const cand = [...late, ...now].sort((a, b) => (b.red - a.red) || a.date.localeCompare(b.date)), x = cand[0] || soon.slice().sort((a, b) => a.date.localeCompare(b.date))[0]; if (!x) return '';
+        const lt = E.diff(x.date, t), ow = x.owner ? (trip.members.find((m) => m.id === x.owner) || {}).name : '';
+        const wh = bornLate(x, trip) ? '⚡ 지금 바로' : lt > 0 ? `${lt}일 지났어요` : lt === 0 ? '오늘까지' : `${E.label(x.date)}까지`;
+        return `<section class="nextup" aria-labelledby="nu-h"><p class="nu-k" id="nu-h">지금 하나만 한다면</p><h2 class="nu-t">${esc(x.t)}</h2><p class="nu-w">${esc(wh)}${ow ? ` · 담당 ${esc(ow)}` : ''}${x.red ? ' · 놓치면 되돌릴 수 없어요' : ''}</p>${x.why ? `<p class="nu-why">${esc(x.why)}</p>` : ''}
+          <div class="nu-a"><button class="btn primary" data-act="nu-done" data-trip="${trip.id}" data-task="${x.id}">✔ 끝냈어요</button>${x.link ? `<a class="btn" href="${esc(x.link)}" target="_blank" rel="noopener">바로 하러 가기<span class="sr-only"> (새 창)</span></a>` : ''}</div></section>`; })()}
+      ${(() => { const dc = departCard(trip), bc = bookCard(trip), ph = phase(trip); return dc || bc ? `<details class="grp-d"${ph.kind === 'day' || (ph.kind === 'before' && ph.d <= 3) ? ' open' : ''}><summary><span>🧳 출발 준비</span><small>공항·항공권·숙소 확인</small></summary><section class="grp-stack" aria-label="출발 준비">${dc}${bc}</section></details>` : ''; })()}
       ${ownerBar(trip, all, who, ofv)}
-      ${(() => { const dc = departCard(trip), bc = bookCard(trip); return dc || bc ? `<section class="grp-stack" aria-labelledby="g-dep"><h2 class="grp-h" id="g-dep">🧳 출발 준비</h2>${dc}${bc}</section>` : ''; })()}
       ${!notifOn ? `<div class="banner"><p>알림을 켜면 할 일을 끝낼 때까지 ${INTENSITY[S.settings.intensity][1]} 알려드려요.</p><button class="btn small primary" data-act="notif">알림 켜기</button></div>` : ''}
       ${quick ? `<section class="q-mode" aria-labelledby="q-mode-h"><h2 id="q-mode-h">⚡ 벼락치기 순서 <small>출발까지 ${toGo === 0 ? '오늘 출발' : `${toGo}일`}</small></h2>
         <p class="note">지금 바로 할 일과 오늘 할 일을 급한 순서로 모았어요. 위에서부터 하나씩 끝내면 돼요. "빠듯해요"는 시간이 모자랄 수 있는 일이라 대안도 적었어요.</p>
@@ -1640,6 +1651,7 @@
     }
     if (a === 'notif') askNotif();
     if (a === 'ics') downloadICS(tripOf(b.dataset.trip));
+    if (a === 'nu-done') { const id = b.dataset.task; setTask(b.dataset.trip, id, { done: true, doneAt: Date.now() }); render(); toast('하나 끝냈어요. 다음 일을 보여드릴게요.', { label: '되돌리기', fn: () => { setTask(b.dataset.trip, id, { done: false }); render(); } }); return; }
     if (a === 'of') { OF[b.dataset.trip] = b.dataset.v; render(); const c = document.querySelector(`.of-chip[data-v="${b.dataset.v}"]`); if (c) c.focus(); return; }
     if (a === 'split') {
       const trip = tripOf(b.dataset.trip), put = splitOwners(trip); if (!put.length) { toast('나눌 일이 없어요. 이미 모두 담당이 있어요.'); return; }
