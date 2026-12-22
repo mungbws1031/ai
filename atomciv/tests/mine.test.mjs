@@ -335,3 +335,59 @@ test('file save includes the mine and loading it back keeps the warehouse', asyn
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+/* ---------- 코드 리뷰 수정 ---------- */
+test('switching a busy loop miner to target mode starts the count from 0 instead of stopping at once', async () => {
+  const r = await run((A, f) => {
+    const m = A.defaultMine(0); m.village = 2; A.hireMiner(m); A.assignMiner(m, 0, 'wood', f);
+    A.settleMine(m, 10 * 60000);              // 계속 캐기로 한참 캠 (창고 200칸이라 아직 안 참)
+    const before = m.miners[0].got;
+    A.setMinerMode(m, 0, 'target');           // 기본 목표 20
+    const w = m.miners[0];
+    const after = { running: w.running, got: w.got };
+    A.settleMine(m, 11 * 60000);
+    return { before, after, gotLater: w.got };
+  }, STONE);
+  assert.ok(r.before >= 20, JSON.stringify(r));
+  assert.deepEqual(r.after, { running: true, got: 0 });
+  assert.ok(r.gotLater > 0);
+});
+
+// 같은 저장을 나눠 쓰는 두 탭. 저장은 한 번만 넣는다 (새로고침 때 옛 저장을 다시 넣지 않게)
+async function twoTabs(save) {
+  const ctx = await browser.newContext({ viewport: PHONE });
+  const a = await ctx.newPage(); await a.goto(PAGE);
+  await a.evaluate(s => localStorage.setItem('atomciv.v1', s), JSON.stringify(save));
+  await a.reload();
+  const b = await ctx.newPage(); await b.goto(PAGE);
+  return { ctx, a, b };
+}
+
+test('two tabs: a resource unlocked in one tab keeps its miner assignment in the other tab', async () => {
+  const { ctx, a, b } = await twoTabs({ found: STONE, mode: 'normal', mine: { lastTick: Date.now(), village: 2, store: {}, miners: [] } });
+  // 탭 A에서 구리를 발명하고 광부에게 구리광석을 맡긴다
+  await a.evaluate(() => {
+    state.found.push('copper');
+    AtomCiv.hireMiner(state.mine); AtomCiv.assignMiner(state.mine, 0, 'copper_ore', state.found);
+    state.mine.lastTick = Date.now() + 5000; saveState(state);
+  });
+  await b.waitForFunction(() => state.mine.miners.length === 1);
+  const inB = await b.evaluate(() => ({ res: state.mine.miners[0].res, running: state.mine.miners[0].running, hasCopper: state.found.includes('copper') }));
+  assert.deepEqual(inB, { res: 'copper_ore', running: true, hasCopper: true });
+  await b.evaluate(() => saveState(state));   // B가 다시 저장해도 배정이 남는다
+  assert.equal((await stored(a)).mine.miners[0].res, 'copper_ore');
+  await ctx.close();
+});
+
+test('two tabs: starting over in one tab is not undone by the other tab saving its old progress', async () => {
+  const { ctx, a, b } = await twoTabs({ found: STONE, mode: 'normal', mine: { lastTick: Date.now(), village: 1, store: { wood: 30 },
+    miners: [{ res: 'wood', mode: 'loop', running: true, xp: 0 }] } });
+  await a.evaluate(() => resetGame());
+  await b.waitForLoadState('load');
+  await b.waitForTimeout(2500);               // B의 1초 정산과 닫힐 때 저장이 돌 시간
+  await b.close();
+  await a.waitForTimeout(300);
+  const s = await stored(a);
+  assert.ok(!s || (s.found.length === 0 && !(s.mine && s.mine.miners.length)), JSON.stringify(s));
+  await ctx.close();
+});

@@ -1187,7 +1187,9 @@ function assignMiner(mine, i, res, found) {
 function setMinerMode(mine, i, mode, target) {
   const w = mine.miners[i];
   if (!w) return false;
-  w.mode = mode === 'target' ? 'target' : 'loop';
+  const next = mode === 'target' ? 'target' : 'loop';
+  if (next !== w.mode) w.got = 0; // 모드를 바꾸면 이번 판 개수는 0부터 (계속 캐기에서 캔 개수로 목표가 바로 끝나지 않게)
+  w.mode = next;
   if (Number.isFinite(target)) w.target = Math.max(1, Math.min(Math.floor(target), 999));
   if (w.mode === 'target' && w.got >= w.target) { w.got = Math.min(w.got, w.target); w.running = false; }
   return true;
@@ -2139,10 +2141,21 @@ function gainsText(g) { return Object.entries(g).map(([k, n]) => `${ITEMS[k].emo
 function hasWork() { return state.mine.miners.some(w => w.running && w.res); }
 // 다른 탭·이전 페이지가 더 늦게 정산해 저장했으면 그것을 따른다 (같은 시간을 두 번 받지 않게)
 function syncMineFromStorage() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && s.mine && Number.isFinite(s.mine.lastTick) && s.mine.lastTick > state.mine.lastTick) state.mine = cleanMine(s.mine, state.found);
-  } catch (e) { /* 저장 막힘 */ }
+  let s;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return; /* 저장 막힘 */ }
+  if (!s) {
+    // 다른 탭에서 '처음부터 다시하기'를 했다: 이 탭의 옛 진행을 다시 저장하지 않도록 비우고 새로 연다
+    if (state.found.length || state.mine.miners.length) { state = defaultState(); location.reload(); }
+    return;
+  }
+  if (!(s.mine && Number.isFinite(s.mine.lastTick) && s.mine.lastTick > state.mine.lastTick)) return;
+  // 더 새로운 저장을 통째로 따르되, 발견 목록은 합친다 (다른 탭에서 해금한 재료의 광부 배정이 지워지지 않게)
+  const saved = loadState();
+  const found = [...state.found];
+  for (const k of saved.found) if (!found.includes(k)) found.push(k);
+  const newFound = found.length !== state.found.length;
+  state = { ...saved, found, mine: cleanMine(s.mine, found) };
+  if (newFound) { renderDrawer(); checkEra(); }
 }
 // 정산하고, 달라진 것이 있으면 바로 저장한다 (창고와 기준 시각은 언제나 함께 저장된다)
 function settleNow({ report = false } = {}) {
