@@ -1028,6 +1028,7 @@
       <div class="trip-hero${tab === 'tasks' ? '' : ' sm'}">${ART.scene(c.id, 'hero-art')}</div>
       ${board(trip, false)}
       <details class="trip-set"${dateOpen === trip.id ? ' open' : ''}><summary><span>⚙️ 여행 설정</span><small>${esc(E.label(trip.start))} · ${trip.nights}박 · ${trip.members.length}명</small></summary>
+      <div class="ts-body" role="region" aria-label="여행 설정 내용">
       <details class="date-edit"${dateOpen === trip.id ? ' open' : ''}><summary>📅 출발일·귀국일 바꾸기 <small>${esc(E.label(trip.start))} · ${trip.nights}박</small></summary>
         <div class="row">
           <label>출발일<input type="date" data-act="trip-start" data-trip="${trip.id}" value="${trip.start}" min="${E.today()}"></label>
@@ -1037,7 +1038,7 @@
         ${E.byShip(trip) || E.byCar(trip) ? '' : `<div class="from-set"><p class="fs-t" id="fs-${trip.id}">${fromTitle(trip)} <small>누르면 바로 바뀌어요</small></p>${fromChips(trip, `fs-${trip.id}`)}</div>`}
         <a class="fam-link" href="#/trip/${trip.id}/family"><span class="fl-t">👨‍👩‍👧 가족 다시 설정</span> <small>${trip.members.length}명${esc(sexCount(trip.members))}</small><span aria-hidden="true">›</span></a>
         <button class="trip-del" data-act="delete-trip" data-trip="${trip.id}">🗑 여행 지우기</button>
-      </details>
+      </div></details>
       <nav class="tabs" aria-label="여행 메뉴">${TABS.map(([k, v]) => `<a href="#/trip/${id}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
       <main class="trip-body">${body}</main>`;
   }
@@ -1330,14 +1331,16 @@
         <span>🍽️ 맛집 고르기</span>
         ${[['k', '아이 동반'], ['v', '채식'], ['nh', '안 매운 것']].map(([key, n]) => `<label class="tag"><input type="checkbox" data-act="filter" data-trip="${trip.id}" data-key="${key}" ${f[key] ? 'checked' : ''}><span>${n}</span></label>`).join('')}
       </div></section>
+      ${(() => { const rs = tl.filter((x) => x.id.startsWith('r-') && !x.done).sort((x, y) => x.date.localeCompare(y.date)); return rs.length ? `<p class="note plan-due">📅 미리 예약할 곳 ${rs.length}곳 — 가장 빠른 마감은 <b>${esc(E.label(rs[0].date))}</b> (${esc(rs[0].t.replace(/ 예약$/, ''))})예요. 각 장소에 마감일을 적었어요.</p>` : ''; })()}
+      <details class="plan-tips"><summary>💡 일정 보는 법 <small>역·출구 · 핫한 정보 · 특가 쿠폰</small></summary><div class="pt-body">
       ${cr.mobility ? '<p class="note">어르신·걷기 힘든 가족이 있어 계단·오르막 많은 곳에 쉬운 길을 함께 적었어요.</p>' : ''}
       ${days.some((d) => d.s.some((sp) => sp.x)) ? '<p class="note">🚇 지하철·전철로 가는 곳엔 가까운 역과 나갈 출구를 적었어요. 출구 번호는 공사로 바뀔 수 있으니 역 안내판도 함께 보세요.</p>' : ''}
-      ${(() => { const rs = tl.filter((x) => x.id.startsWith('r-') && !x.done).sort((x, y) => x.date.localeCompare(y.date)); return rs.length ? `<p class="note plan-due">📅 미리 예약할 곳 ${rs.length}곳 — 가장 빠른 마감은 <b>${esc(E.label(rs[0].date))}</b> (${esc(rs[0].t.replace(/ 예약$/, ''))})예요. 각 장소에 마감일을 적었어요.</p>` : ''; })()}
       ${(() => { const got = (trip.cpn || {}).got || {}, all = days.flatMap((d) => dayCoupons(trip, d)), mine = (trip.cpn || {}).mine || [];
         const exp = mine.filter((x) => !x.used && x.until && E.diff((days.find((d) => d.no === x.day) || {}).date || trip.start, x.until) < 0).length;
         const city = c.name.split(/[·+ ]/)[0], mo = Number(trip.start.slice(5, 7)), hotN = days.reduce((n, d) => n + hotOf(trip, d).length, 0);
         const fest = `<p class="note plan-hot">🔥 날짜마다 "이 날 핫한 정보"에 꼭 알아둘 것${hotN ? ` ${hotN}개` : ''}와 최신 후기 찾기 링크를 넣었어요. <a href="https://www.google.com/search?q=${encodeURIComponent(`${city} ${mo}월 축제 행사 ${trip.start.slice(0, 4)}`)}" target="_blank" rel="noopener">여행 기간(${mo}월) ${esc(city)} 축제·행사 찾기<span class="sr-only"> (새 창)</span> ↗</a></p>`;
         return fest + (all.length || mine.length ? `<p class="note plan-cpn">🎟️ 날짜마다 아래 "이 날 챙길 특가 쿠폰"에 모았어요 — 추천 ${all.length}개 중 ${all.filter((x) => got[x.key]).length}개 챙김${mine.length ? ` · 내 쿠폰 ${mine.filter((x) => !x.used).length}개 아직 안 씀` : ''}${exp ? ` · <b class="cpn-exp">⚠️ 쓰기 전에 만료되는 쿠폰 ${exp}개</b>` : ''}</p>` : ''); })()}
+      </div></details>
       ${themeBox(trip)}${gemBox(trip)}
       ${shopBlock(c.c, trip)}
       <ol class="days">${days.map((d) => {

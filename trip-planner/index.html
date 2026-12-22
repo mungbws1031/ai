@@ -1176,6 +1176,32 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 /* 노란색은 주요 행동에만 — 일차 배지는 남색 */
 .d-no { background: var(--board); color: #fff; }
 .trip-body > section > h2, .trip-body h2 { letter-spacing: -.03em; font-weight: 800; }
+/* v36 — 일정 탭 카드 */
+.plan-tips, .theme-box, .gem, .shop { border: 1px solid var(--line); border-radius: 16px; background: var(--paper); padding: 0 16px; margin: 12px 0; }
+.plan-tips[open], .theme-box[open], .gem[open], .shop[open] { padding-bottom: 12px; }
+.plan-tips > summary, .theme-box > summary, .gem > summary, .shop > summary { cursor: pointer; min-height: 52px; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; font-weight: 700; }
+.plan-tips > summary small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
+.plan-tips .pt-body > .note:first-child { margin-top: 0; }
+.plan-due { margin: 12px 0; padding: 12px 16px; border-radius: 16px; background: var(--board); color: #E8ECF3; font-size: .9375rem; line-height: 1.5; }
+.plan-due b { color: #FFCB2E; }
+.days { gap: 24px; }
+.day { padding: 0 0 8px; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.day header { margin: 0 0 16px; padding: 16px; gap: 4px; background: color-mix(in srgb, var(--board) 7%, var(--paper)); border-bottom: 1px solid var(--line); }
+.day header h2 { font-size: 1.25rem; line-height: 1.25; letter-spacing: -.03em; font-weight: 800; }
+.day > :not(header) { margin-left: 16px; margin-right: 16px; }
+.day > .route-btn { margin-bottom: 8px; }
+.spots { counter-reset: sp; border-left: 2px solid var(--line); margin-left: 11px; }
+.spot { counter-increment: sp; padding-left: 22px; }
+.spot::before { content: counter(sp); display: grid; place-items: center; left: -13px; top: 34px; width: 24px; height: 24px; border: 0; background: var(--board); color: #fff; font: 700 .75rem/1 var(--mono); }
+.spot.meal::before { content: '🍴'; background: var(--paper); box-shadow: 0 0 0 2px var(--board); font-size: .6875rem; }
+.sp-card { border-radius: 16px; background: var(--paper); box-shadow: 0 1px 2px color-mix(in srgb, var(--board) 10%, transparent), 0 0 0 1px var(--line); }
+.sp-card .sp-name { font-size: 1.0625rem; font-weight: 700; letter-spacing: -.02em; }
+.spot.meal .sp-card { background: color-mix(in srgb, var(--board) 4%, var(--paper)); }
+.leg { font-size: .8125rem; padding: 4px 0 8px; }
+.eat-rank, .eat-rank.top { box-sizing: border-box; width: 28px; height: 28px; min-height: 0; padding: 0; margin: 0; justify-self: center; position: static; border: 0; }
+.eat-list > li.in-plan, .shop-list > li.want { background: color-mix(in srgb, var(--board) 6%, var(--paper)); }
+.trip-set .ts-body > * + * { border-top: 1px solid var(--line); }
+.trip-set .ts-body > .date-edit, .trip-set .ts-body > .fam-link, .trip-set .ts-body > .trip-del { margin: 0; }
 </style>
 </head>
 <body>
