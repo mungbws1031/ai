@@ -1117,13 +1117,17 @@ pad.addEventListener("pointerup", endStroke);
 pad.addEventListener("pointercancel", endStroke);
 
 function pushHistory(ch) {
-  (history[ch] = history[ch] || []).push(JSON.stringify({ s: state.glyphs[ch] || [], o: state.outlines[ch] || [] }));
+  (history[ch] = history[ch] || []).push(JSON.stringify({ s: state.glyphs[ch] || [], o: state.outlines[ch] || [], auto: !!state.autoVars?.[ch] }));
   if (history[ch].length > 60) history[ch].shift();
 }
 function undo() {
   const ch = state.chars[cur], h = history[ch];
-  if (h && h.length) { const snap = JSON.parse(h.pop()); state.glyphs[ch] = snap.s; state.outlines[ch] = snap.o; }
-  else if ((state.glyphs[ch] || []).length) state.glyphs[ch].pop();
+  if (h && h.length) {
+    const snap = JSON.parse(h.pop());
+    state.glyphs[ch] = snap.s; state.outlines[ch] = snap.o;
+    if (snap.auto) (state.autoVars ||= {})[ch] = true;
+    else if (state.autoVars) delete state.autoVars[ch];
+  } else if ((state.glyphs[ch] || []).length) state.glyphs[ch].pop();
   else return;
   changed();
 }
@@ -1898,6 +1902,7 @@ function applyScan(sc) {
     if (!c.checked || !c.contours.length) continue;
     if (!state.chars.includes(c.ch)) state.chars.push(c.ch);
     pushHistory(c.ch);
+    if (state.autoVars) delete state.autoVars[c.ch];
     state.outlines[c.ch] = c.contours; state.glyphs[c.ch] = []; n++;
   }
   buildGrid(); renderPad(); save(); scheduleBuild();
