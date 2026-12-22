@@ -1025,9 +1025,9 @@
     if (tab === 'pack') body = viewPack(trip);
     if (tab === 'memo') body = viewMemo(trip);
     return `<header class="top sub"><a class="icon-link" href="#/" aria-label="홈으로">←</a><h1>${esc(c.name)}</h1><a class="home-btn" href="#/" aria-label="맨 처음 화면으로">🏠<span class="hb-t"> 처음으로</span></a></header>
-      ${tab === 'tasks' ? `<div class="trip-hero">${ART.scene(c.id, 'hero-art')}</div>` : ''}
+      <div class="trip-hero${tab === 'tasks' ? '' : ' sm'}">${ART.scene(c.id, 'hero-art')}</div>
       ${board(trip, false)}
-      <section class="trip-set" aria-label="여행 설정">
+      <details class="trip-set"${dateOpen === trip.id ? ' open' : ''}><summary><span>⚙️ 여행 설정</span><small>${esc(E.label(trip.start))} · ${trip.nights}박 · ${trip.members.length}명</small></summary>
       <details class="date-edit"${dateOpen === trip.id ? ' open' : ''}><summary>📅 출발일·귀국일 바꾸기 <small>${esc(E.label(trip.start))} · ${trip.nights}박</small></summary>
         <div class="row">
           <label>출발일<input type="date" data-act="trip-start" data-trip="${trip.id}" value="${trip.start}" min="${E.today()}"></label>
@@ -1037,7 +1037,7 @@
         ${E.byShip(trip) || E.byCar(trip) ? '' : `<div class="from-set"><p class="fs-t" id="fs-${trip.id}">${fromTitle(trip)} <small>누르면 바로 바뀌어요</small></p>${fromChips(trip, `fs-${trip.id}`)}</div>`}
         <a class="fam-link" href="#/trip/${trip.id}/family"><span class="fl-t">👨‍👩‍👧 가족 다시 설정</span> <small>${trip.members.length}명${esc(sexCount(trip.members))}</small><span aria-hidden="true">›</span></a>
         <button class="trip-del" data-act="delete-trip" data-trip="${trip.id}">🗑 여행 지우기</button>
-      </section>
+      </details>
       <nav class="tabs" aria-label="여행 메뉴">${TABS.map(([k, v]) => `<a href="#/trip/${id}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
       <main class="trip-body">${body}</main>`;
   }

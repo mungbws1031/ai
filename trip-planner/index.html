@@ -1156,6 +1156,26 @@ label .stepper { flex-wrap: wrap; row-gap: 4px; }
 .grp-d > summary:focus-visible, .owners > summary:focus-visible { outline: 3px solid var(--focus, #2563eb); outline-offset: 2px; border-radius: 16px; }
 @media (prefers-reduced-motion: reduce) { .grp-d > summary::after, .owners > summary::after { transition: none; } }
 .foot-why { position: absolute; left: 16px; right: 16px; top: -28px; margin: 0; font-size: .8125rem; color: var(--ink); text-align: center; }
+/* v35 — 여행 화면 공통 톤 */
+.trip-hero.sm .hero-art { height: 72px; }
+.trip-hero.sm { margin-bottom: -20px; }
+.trip-hero + .board { padding: 12px 16px; gap: 12px; }
+.trip-hero + .board .flap { font-size: 1.75rem; }
+.trip-hero + .board .board-meta strong { font-size: 1.0625rem; letter-spacing: -.02em; }
+.trip-set { margin: 12px 0 16px; }
+.trip-set > summary { list-style: none; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 52px; padding: 14px 16px; cursor: pointer; font-weight: 700; }
+.trip-set > summary::-webkit-details-marker { display: none; }
+.trip-set > summary::after { content: '›'; margin-left: auto; color: var(--muted); font-size: 1.25rem; transition: transform .2s; }
+.trip-set[open] > summary::after { transform: rotate(90deg); }
+.trip-set > summary small { font-weight: 400; color: var(--muted); font-size: .8125rem; }
+.trip-set > summary:focus-visible { outline: 3px solid var(--focus, #2563eb); outline-offset: -3px; border-radius: 16px; }
+.trip-set[open] > summary { border-bottom: 1px solid var(--line); }
+.trip-set > * + * { border-top: 1px solid var(--line); }
+.trip-set > summary + * { border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .trip-set > summary::after { transition: none; } }
+/* 노란색은 주요 행동에만 — 일차 배지는 남색 */
+.d-no { background: var(--board); color: #fff; }
+.trip-body > section > h2, .trip-body h2 { letter-spacing: -.03em; font-weight: 800; }
 </style>
 </head>
 <body>
