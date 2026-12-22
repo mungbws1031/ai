@@ -13,4 +13,4 @@ GLOBAL_DAILY = "300"
 # 하루 사용 횟수만 세는 저장소. id 는 앱 주인이 Cloudflare 에서 만든 KV 의 ID(비밀 아님).
 [[kv_namespaces]]
 binding = "QUOTA"
-id = "{{KV_ID}}"
+id = "80361ff7b59c4d08bf89fca0aba0c3ce"
