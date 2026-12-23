@@ -223,7 +223,7 @@ test("되도록 점심 주재료를 피한다", () => withApp(async page => {
 
 test("되도록 규칙이 다 막아도 하나는 고른다", () => withApp(async page => {
   const r = await page.evaluate(() => {
-    const kids = HOME.filter(h => h.kid && !h.mine).map(h => h.name);
+    const kids = dinnerPool().map(h => h.name);
     const last = kids[kids.length - 1];
     const a = pickDinner({ iso: "2026-12-09", day: null, usedNames: kids.slice(0, -1), prevProtein: null, exclude: [] });
     const b = pickDinner({ iso: "2026-12-09", day: null, usedNames: kids, prevProtein: null, exclude: [] });

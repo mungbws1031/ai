@@ -2734,9 +2734,9 @@ document.addEventListener("click",e=>{
 },true);
 /* 👶 아이 알레르기·목에 걸림: 재료 이름을 고정 목록과 맞춘다(AI 값은 더하기만) */
 const KID_ALLERGENS=[
-  ["계란",["계란","달걀","메추리알","마요네즈"]],["우유",["우유","치즈","버터","요거트","요구르트","생크림","연유"]],
-  ["밀",["밀가루","부침가루","튀김가루","빵","국수","소면","라면","우동","파스타","스파게티","만두피","간장","된장","고추장","카레"]],
-  ["메밀",["메밀"]],["대두",["두부","콩","대두","간장","된장","고추장","유부","두유"]],["땅콩",["땅콩"]],
+  ["계란",["계란","달걀","메추리알","마요네즈"]],["우유",["우유","치즈","버터","요거트","요구르트","생크림","연유","핫케이크"]],
+  ["밀",["밀가루","부침가루","튀김가루","빵","국수","소면","라면","우동","파스타","스파게티","만두피","간장","된장","고추장","카레","마카로니","또띠아","핫케이크","어묵","굴소스","돈가스소스","짜장 가루","하이라이스"]],
+  ["메밀",["메밀"]],["대두",["두부","콩","대두","간장","된장","고추장","유부","두유","굴소스","돈가스소스","짜장 가루"]],["땅콩",["땅콩"]],
   ["호두",["호두"]],["잣",["잣"]],["새우",["새우"]],["게",["게살","꽃게","게맛살"]],["오징어",["오징어"]],
   ["고등어",["고등어"]],["조개류",["조개","바지락","홍합","굴","전복","가리비"]],["복숭아",["복숭아"]],
   ["토마토",["토마토","케첩"]],["돼지고기",["돼지","베이컨","햄","소시지"]],["쇠고기",["소고기","쇠고기"]],["닭고기",["닭"]]
@@ -3173,7 +3173,7 @@ function dishHits(h,menuNames){
   const ns=[h.name,...(h.alias||[])];
   return (menuNames||[]).some(m=>ns.some(n=>sameDish(n,m)));
 }
-function dinnerPool(){ return HOME.filter(h=>h.kid&&!h.mine); }
+function dinnerPool(){ return HOME.filter(h=>h.kid&&!h.mine&&!h.treat); } // treat: 간식 전용(저녁으로 권하지 않는다)
 function pickDinner({iso,day,usedNames=[],prevProtein=null,exclude=[]}={}){
   const pool=dinnerPool(); if(!pool.length) return {dish:null,relaxed:false};
   const menu=day?[...(day.lunch||[]),...(day.snack||[])]:[];
@@ -3328,7 +3328,7 @@ function isSpicyHome(h){ return (h.ing||[]).some(i=>SPICY_WORDS.some(w=>String(i
 function pickToday(a,exclude){
   const no=loadKidLog(), ex=exclude||[];
   const fits=(h,useTime,useSpicy)=>(a.who!=="kid"||h.kid)&&(!useSpicy||a.spicy||!isSpicyHome(h))&&(!useTime||!a.time||dishMinutes(h.time)<=a.time);
-  const base=HOME.filter(h=>!h.mine); // 내 레시피는 오늘 추천에서 뺀다(검증 안 된 레시피)
+  const base=HOME.filter(h=>!h.mine&&!h.treat); // 내 레시피(검증 안 됨)와 간식 전용(treat)은 오늘 추천에서 뺀다
   let relaxed=false, pool=base.filter(h=>fits(h,true,true));
   if(!pool.length){ pool=base.filter(h=>fits(h,false,true)); relaxed=pool.length>0; }
   if(!pool.length) return {dish:null,relaxed:false,lunch:null};
