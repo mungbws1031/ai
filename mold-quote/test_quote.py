@@ -75,11 +75,42 @@ class QuoteTest(TestCase):
                 self.assertIn(f"교체 {sets-1}회", self.text("#moldSub"))
         # At the first replacement the curve jumps by the cost of one tool.
         points = self.page.locator("#cmp path").last.get_attribute("d")[1:].split("L")
-        x0, y0 = map(float, points[1].split(","))
-        x1, y1 = map(float, points[2].split(","))
+        x0, y0 = map(float, points[3].split(","))
+        x1, y1 = map(float, points[4].split(","))
         self.assertAlmostEqual(x0, x1, delta=0.01)
         self.assertGreater(y0, y1)
         self.assertAlmostEqual(x1, float(self.page.locator("#cmp circle").last.get_attribute("cx")), delta=0.01)
+
+    def test_reference_range(self):
+        self.choose("slides", 0)
+        self.choose("cav", 1)
+        for name, value in [("L", 200), ("W", 150), ("H", 50)]:
+            self.fill(name, value)
+        self.assertIn("20.2%", self.text("#marketRange"))
+        self.choose("cav", 2)
+        self.assertFalse(self.page.locator("#marketRange").is_visible())
+
+    def test_setup_and_supplier_inputs(self):
+        self.choose("slides", 0)
+        self.fill("wOverride", 50)
+        self.fill("qty", 1000)
+        self.assertAlmostEqual(self.page.evaluate("last.r.unitItems[2][1]"), 214)
+        self.fill("runnerInput", 18)
+        self.fill("cycleInput", 20)
+        self.page.locator("[name=setupMode]").select_option("monthly")
+        for qty, fee in [(1000,200000),(10000,200000),(20000,120000),(35000,0),(60000,0)]:
+            self.fill("qty", qty)
+            self.assertAlmostEqual(self.page.evaluate("last.r.unitItems[2][1]*last.p.qty"), fee)
+            self.assertEqual(self.page.evaluate("[last.r.shotG,last.r.cycle]"), [118,20])
+            self.assertTrue(self.page.evaluate("totalCost(last.r,last.p.qty)===last.r.total"))
+        self.page.locator("[name=stdLife]").select_option("100000")
+        self.fill("qty", 194001)
+        self.assertIn("2벌", self.text("#moldSub"))
+        self.page.locator("[name=runner]").select_option("hot")
+        self.fill("hotInput", 6000000)
+        self.assertIn("6,000,000원", self.page.locator("#moldTable").text_content())
+        self.page.reload()
+        self.assertEqual(self.page.evaluate("last.p.hotInput"), 6000000)
 
     def test_all_tool_lives(self):
         for key, life in [("qdm", 50000), ("std", 500000), ("pre", 1000000)]:
