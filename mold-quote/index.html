@@ -348,8 +348,8 @@ details.basis a{color:var(--water)}
         <option value="hot">핫 러너</option>
       </select></label>
       <label class="f">일반 금형 예산 기준<select name="budgetMode">
-        <option value="cost">항목별 산출액</option>
-        <option value="reserve">중·대형 예비비 포함</option>
+        <option value="reserve">중·대형 예비비 포함 (기본)</option>
+        <option value="cost">항목별 산출액 (예비비 제외)</option>
       </select></label>
       <label class="f">일반 금형 수명<select name="stdLife">
         <option value="500000">50만 쇼트 (기존 가정)</option>
@@ -470,7 +470,7 @@ details.basis a{color:var(--water)}
       <li>기본 준비비는 사출기 2시간 비용과 15만 원의 합입니다. 로트당 양품 수와 주문 수 중 작은 값으로 나누며 마지막 부분 로트는 비례 배분합니다. 수지비에는 러너 외에 3%를 가산합니다.</li>
       <li><a href="https://www.dongmyungindustry.co.kr/estimate" target="_blank" rel="noopener">동명산업 간이견적</a>의 준비비만 선택 적용할 수 있습니다. 월 1만 개까지 20만 원, 이후 선형으로 줄여 3만 5천 개부터 0원입니다. 이 계산기에서는 다른 직접비와 함께 관리비 15%를 가산합니다. 1천 개 미만은 별도 문의 대상입니다.</li>
       <li><a href="https://k-rnd.com/injection-mold-quote/" target="_blank" rel="noopener">한국전자기술의 금형 견적 안내</a>에는 일반 강재 수명 10만~30만 회가 제시됩니다. 강재와 보증 조건을 확인해 일반 금형 수명을 선택하세요. 핫러너 견적을 입력하면 기존 시스템 추정액을 대체합니다.</li>
-      <li>중·대형 예비비는 한국전자기술의 공개 구간을 활용한 예산 시나리오입니다. 일반 1캐비티에서 최장변 100mm 초과~300mm 미만·150~350톤이면 1,500만 원, 300mm 이상·450톤 이상이면 4,000만 원과 한 벌 산출액의 차이 중 양수만 반영합니다. 설비표 초과는 제외합니다. 구간 경계에서 예산이 달라질 수 있으며 실제 최저 거래가를 뜻하지 않습니다.</li>
+      <li>중·대형 예비비는 한국전자기술의 공개 구간을 기준으로 기본 반영합니다. 전문가 설정에서 제외할 수 있습니다. 일반 1캐비티에서 최장변 100mm 초과~300mm 미만·150~350톤이면 1,500만 원, 300mm 이상·450톤 이상이면 4,000만 원과 한 벌 산출액의 차이 중 양수만 반영합니다. 설비표 초과는 제외합니다. 구간 경계에서 예산이 달라질 수 있으며 실제 최저 거래가를 뜻하지 않습니다.</li>
       <li>금형비 = 몰드베이스 + 코어·캐비티 가공 + 슬라이드·리프터 + 핫러너 + 표면 처리 + 설계·유동해석 + 시사출, 여기에 관리비·이윤 12%를 더합니다. 코어·슬라이드·리프터의 반복 가공비는 두 번째 캐비티부터 60%로 셉니다.</li>
       <li>몰드베이스 크기는 캐비티 배열, 슬라이드가 차지하는 폭, 사방 90mm 여유로 잡습니다. 강재 무게(판재 75%)에 kg당 8,550원(S50C 강재 1,650원 + 가공·가이드핀·부싱·볼트 6,900원)을 곱하고, 최소 120만 원으로 봅니다. 간이 금형(QDM)은 표준 베이스를 공용으로 쓰므로 그 35%만 반영합니다.</li>
       <li>몰드베이스 단가 근거 (2026년 12월 확인): 국내 S50C 몰드베이스 강재 참고가 kg당 약 1,500~1,800원(<a href="https://www.sgmold.co.kr/about-sg-mold/news-list/article/460.html" target="_blank" rel="noopener">SG MOLD</a>), 중형 LKM 표준 베이스 완제품 약 800~1,800달러(<a href="https://moldminds.com/blog/injection-mold-base-selection-dme-hasco/" target="_blank" rel="noopener">MoldMinds</a>). 200kg 전후 베이스가 170만 원 안팎이 되도록 맞췄습니다.</li>
@@ -526,7 +526,7 @@ const PRESETS = [
   {n:'큰 덮개·패널', L:300,W:200,H:30,t:2.5,cx:3,mat:'PCABS',slides:2},
 ];
 const QTYS = [1000,5000,10000,50000,100000,500000];
-const DEFAULTS = {budgetMode:'cost',setupMode:'lot',stdLife:500000,hotInput:'',runnerInput:'',cycleInput:'',type:'std',L:120,W:80,H:40,t:2,wOverride:'',cx:3,mat:'ABS',price:2900,cav:2,slides:1,lifters:0,finish:'std',runner:'cold',qty:20000,lot:5000,post:15,defect:3};
+const DEFAULTS = {budgetMode:'reserve',setupMode:'lot',stdLife:500000,hotInput:'',runnerInput:'',cycleInput:'',type:'std',L:120,W:80,H:40,t:2,wOverride:'',cx:3,mat:'ABS',price:2900,cav:2,slides:1,lifters:0,finish:'std',runner:'cold',qty:20000,lot:5000,post:15,defect:3};
 const STORE = 'moldQuote.v2';
 
 const f = document.getElementById('f');
@@ -1331,7 +1331,7 @@ function render(){
   $('drawCap').textContent = view==='sec'
     ? `금형 크기 ${r.lay.Wm}×${r.lay.Lm}mm, 높이 약 ${r.lay.Hm}mm. 첫 줄 단면 예시로, 경사핀은 제품당 최대 2개만 표시합니다.`
     : `가동측을 열었을 때 모습. 파란 점선은 냉각수 길, 노란 부분은 움직이는 부품${p.runner==='hot'?', 붉은 점은 핫러너 입구':''}입니다.`;
-  try { localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(new FormData(f)))); } catch(e){}
+  try { localStorage.setItem(STORE, JSON.stringify({...Object.fromEntries(new FormData(f)), reserveDefault:true})); } catch(e){}
 }
 
 function load(obj){
@@ -1436,7 +1436,11 @@ $('copyBtn').onclick = async ()=>{
 load(DEFAULTS);
 try {
   const saved = JSON.parse(localStorage.getItem(STORE));
-  if (saved && typeof saved==='object') load(saved);
+  if (saved && typeof saved==='object'){
+    // 이전 버전은 자동 저장된 cost와 직접 선택한 cost를 구분하지 못합니다.
+    if (!saved.reserveDefault) delete saved.budgetMode;
+    load(saved);
+  }
 } catch {}
 render();
 </script>
