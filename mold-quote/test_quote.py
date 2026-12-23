@@ -257,3 +257,54 @@ class QuoteTest(TestCase):
         for width in [320, 360, 390, 768, 915, 1280]:
             self.page.set_viewport_size({"width": width, "height": 850})
             self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), width)
+
+    def test_size_budget(self):
+        self.choose("slides", 0)
+        self.choose("cav", 1)
+        mode = self.page.locator("[name=budgetMode]")
+        for dims, price, extra in [((80,60,20),624,0), ((200,150,50),1197,303), ((400,300,60),2747,1253)]:
+            mode.select_option("cost")
+            for key, value in zip("LWH", dims):
+                self.fill(key,value)
+            before = self.page.evaluate("last.r")
+            self.assertEqual(before["mold"], price*10000)
+            self.assertEqual(self.page.locator("#budgetNotice").is_visible(), bool(extra))
+            mode.select_option("reserve")
+            after = self.page.evaluate("last.r")
+            self.assertEqual(after["total"]-before["total"], extra*10000)
+            self.assertEqual(after["unit"], before["unit"])
+            self.assertEqual(after["mold"], (price+extra)*10000)
+        self.fill("qty",485001)
+        self.assertEqual(self.page.evaluate("last.r.tooling"),80000000)
+        self.assertIn("예비비",self.text("#compareTitle"))
+        self.assertIn("예비비 12,530,000원", self.page.evaluate("quoteText(last.p,last.r)"))
+        self.page.emulate_media(media="print")
+        self.page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+        self.assertFalse(self.page.locator("#actualCheck").is_visible())
+        self.assertIn("예비비",self.text("#conditions"))
+        self.page.emulate_media(media="screen")
+        self.page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+        self.choose("cav",2)
+        self.assertEqual(self.page.evaluate("last.r.reserve"),0)
+
+    def test_actual_quote(self):
+        self.choose("slides",0)
+        self.choose("cav",1)
+        for key, value in zip("LWH",(200,150,50)):
+            self.fill(key,value)
+        self.page.locator("#actualCheck summary").click()
+        actual = self.page.locator("#actualPrice")
+        for amount, msg in [(0,"정수"),(11970000,"같습니다"),(10000000,"높습니다"),(15000000,"20.2%")]:
+            actual.fill(str(amount))
+            self.assertIn(msg,self.text("#actualDelta"))
+        self.page.locator("[name=budgetMode]").select_option("reserve")
+        self.assertIn("20.2%",self.text("#actualDelta"))
+        self.assertNotIn("actualPrice",self.page.evaluate("JSON.stringify(localStorage)"))
+        self.fill("H",51)
+        self.assertEqual(actual.input_value(),"")
+
+    def test_size_limits(self):
+        self.assertEqual(self.page.evaluate("""() => [[100,150],[101,100],[101,150],[299,350],
+            [300,350],[300,450],[400,550,true]].map(([L,ton,over]) =>
+            moldReference({L,W:50,H:20,cav:1},{ton,over})?.eligible ?? false)"""),
+            [False,False,True,True,False,True,False])
