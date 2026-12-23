@@ -5,6 +5,7 @@ import android.content.Context;
 import app.feedsaver.core.BrowserProbe;
 import app.feedsaver.core.Cookies;
 import app.feedsaver.core.Errors;
+import app.feedsaver.core.Links;
 import app.feedsaver.core.MediaParser;
 import app.feedsaver.core.Parsed;
 import app.feedsaver.core.Platform;
@@ -39,6 +40,25 @@ final class Fetcher {
         this.reel = reel;
         this.ua = Session.userAgent(c);
         this.activity = c instanceof Activity a ? a : null;
+    }
+
+    /** 공유용 주소(/share/…)를 열어 옮겨 간 게시물 주소를 돌려준다. */
+    static String resolveShare(Context c, String share) throws FetchException {
+        Fetcher f = new Fetcher(c, false);
+        try {
+            HttpURLConnection con = f.open(share, Session.cookies(Platform.INSTAGRAM));
+            try {
+                for (Map.Entry<String, String> e : htmlHeaders().entrySet()) con.setRequestProperty(e.getKey(), e.getValue());
+                int code = con.getResponseCode();
+                String link = Links.fromRedirect(con.getURL().toString());
+                if (link == null) throw new FetchException(Errors.SHARE_LINK + "\n[진단: 공유링크 HTTP " + code + "]");
+                return link;
+            } finally {
+                con.disconnect();
+            }
+        } catch (IOException e) {
+            throw new FetchException("인터넷 연결을 확인해 주세요.\n[진단: 공유링크 " + e.getClass().getSimpleName() + "]");
+        }
     }
 
     Parsed fetch(Post post) throws FetchException {

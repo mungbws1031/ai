@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
 
     private void saveLink() {
         String text = link.getText().toString();
-        if (Links.parse(text) == null) {
+        if (Links.parse(text) == null && Links.shareUrl(text) == null) {
             Toast.makeText(this, Errors.UNSUPPORTED, Toast.LENGTH_LONG).show();
             return;
         }

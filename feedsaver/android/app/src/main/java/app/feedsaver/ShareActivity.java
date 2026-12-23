@@ -35,17 +35,21 @@ public class ShareActivity extends Activity {
 
         String text = getIntent().getStringExtra(Intent.EXTRA_TEXT);
         Post post = Links.parse(text);
-        if (post == null) {
+        String share = post == null ? Links.shareUrl(text) : null;
+        if (post == null && share == null) {
             fail(Errors.UNSUPPORTED);
             return;
         }
-        title.setText(post.platform() == Platform.INSTAGRAM ? "인스타그램에서 받는 중" : "스레드에서 받는 중");
-        new Thread(() -> run(post, Links.isReel(text)), "feedsaver-download").start();
+        title.setText(post == null || post.platform() == Platform.INSTAGRAM ? "인스타그램에서 받는 중" : "스레드에서 받는 중");
+        new Thread(() -> run(share == null ? text : null, share), "feedsaver-download").start();
     }
 
-    private void run(Post post, boolean reel) {
+    /** share 가 있으면 먼저 진짜 게시물 주소로 바꾼다. */
+    private void run(String text, String share) {
         try {
-            Parsed parsed = new Fetcher(this, reel).fetch(post);
+            String link = share == null ? text : Fetcher.resolveShare(this, share);
+            Post post = Links.parse(link);
+            Parsed parsed = new Fetcher(this, Links.isReel(link)).fetch(post);
             if (parsed.media().isEmpty()) {
                 post(() -> fail(Errors.NO_MEDIA));
                 return;

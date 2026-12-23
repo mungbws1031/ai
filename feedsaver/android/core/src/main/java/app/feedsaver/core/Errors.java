@@ -13,6 +13,9 @@ public final class Errors {
     public static final String UNSUPPORTED =
             "인스타그램 게시물·릴스, 스레드 게시물 링크만 받을 수 있어요.";
 
+    public static final String SHARE_LINK =
+            "공유 링크에서 게시물을 찾지 못했어요. 인스타에서 '링크 복사'로 받은 주소를 앱에 붙여넣어 주세요.";
+
     public static String forHttp(int code) {
         if (code == 401 || code == 403) return "로그인이 만료됐어요. 피드세이버 앱에서 다시 로그인해 주세요.";
         if (code == 404) return "게시물을 찾을 수 없어요. 삭제됐거나 비공개일 수 있어요.";

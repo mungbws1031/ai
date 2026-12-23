@@ -47,6 +47,37 @@ class CoreTest {
         assertNull(Links.parse(null));
     }
 
+    @Test void shareLinkIsNotAPostCode() {
+        // /share/ 뒤의 글자는 게시물 코드가 아니라 공유용 임시 ID
+        assertNull(Links.parse("https://www.instagram.com/share/reel/BAJ9xYzQ1_"));
+        assertNull(Links.parse("https://www.instagram.com/share/p/BAJ9xYzQ1_"));
+        assertEquals(new Post(Platform.INSTAGRAM, "share.me", "XYZ123"),
+                Links.parse("https://www.instagram.com/share.me/p/XYZ123/"));
+    }
+
+    @Test void findsShareLinkInText() {
+        assertEquals("https://www.instagram.com/share/reel/BAJ9xYzQ1_",
+                Links.shareUrl("이거 봐 https://www.instagram.com/share/reel/BAJ9xYzQ1_/?igsh=a 대박"));
+        assertEquals("https://www.instagram.com/share/p/BAJ9", Links.shareUrl("http://instagram.com/share/p/BAJ9"));
+        assertEquals("https://www.instagram.com/share/BAJ9", Links.shareUrl("https://www.instagram.com/share/BAJ9"));
+        assertNull(Links.shareUrl("https://www.instagram.com/reel/DAbc_-123/"));
+        assertNull(Links.shareUrl("https://www.instagram.com/share.me/p/XYZ123/"));
+        assertNull(Links.shareUrl(null));
+    }
+
+    @Test void postLinkFromShareRedirect() {
+        assertEquals("https://www.instagram.com/reel/DAbc_-123",
+                Links.fromRedirect("https://www.instagram.com/reel/DAbc_-123/?igsh=x"));
+        assertEquals("https://www.instagram.com/reel/DAbc_-123", Links.fromRedirect(
+                "https://www.instagram.com/accounts/login/?next=https%3A%2F%2Fwww.instagram.com%2Freel%2FDAbc_-123%2F%3Figsh%3Dx"));
+        assertEquals("https://www.instagram.com/reel/DAbc_-123", Links.fromRedirect(
+                "https://www.instagram.com/accounts/login/?next=%2Freel%2FDAbc_-123%2F&source=x"));
+        assertNull(Links.fromRedirect("https://www.instagram.com/share/reel/BAJ9xYzQ1_"));
+        assertNull(Links.fromRedirect("https://www.instagram.com/accounts/login/?next=%2Fshare%2Freel%2FBAJ9%2F"));
+        assertNull(Links.fromRedirect("https://www.instagram.com/accounts/login/?next=%"));
+        assertNull(Links.fromRedirect("https://www.threads.com/@u/post/ABC"));
+    }
+
     // ---------- Shortcode (gallery-dl id_from_shortcode 와 같은 값) ----------
 
     @Test void shortcodeKnownValues() {
