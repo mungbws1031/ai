@@ -470,7 +470,11 @@ function judge(group) {
 
 /* ================= SAVE ================= */
 const SAVE_KEY = 'atomciv.v1';
-function defaultState() { return { found: [], missionIdx: 0, muted: false, placed: {}, mine: defaultMine() }; }
+// gameNo: 몇 번째 게임인지. '처음부터 다시하기'와 파일 불러오기 때만 커진다 (첫 게임과 예전 저장은 0).
+// 탭이 여러 개일 때 번호가 큰 저장이 언제나 이긴다: 예전 게임을 들고 있던 탭이 새 게임을 덮어쓰지 못한다.
+const gameNoOf = s => (s && Number.isSafeInteger(s.gameNo) && s.gameNo > 0 ? s.gameNo : 0);
+const nextGameNo = s => Math.max(Date.now(), gameNoOf(s) + 1);
+function defaultState() { return { gameNo: 0, found: [], missionIdx: 0, muted: false, placed: {}, mine: defaultMine() }; }
 function loadState() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -478,7 +482,7 @@ function loadState() {
     const s = JSON.parse(raw);
     const found = Array.isArray(s.found) ? s.found : [];
     // 광산이 없던 예전 저장도 그대로 읽는다 (광산은 빈 상태로 시작)
-    return { ...defaultState(), ...s, found, placed: cleanPlaced(s.placed), mine: cleanMine(s.mine, found) };
+    return { ...defaultState(), ...s, gameNo: gameNoOf(s), found, placed: cleanPlaced(s.placed), mine: cleanMine(s.mine, found) };
   } catch (e) { return defaultState(); }
 }
 // 파일로 저장/불러오기: 다른 기기로 옮기거나 따로 보관할 때
@@ -508,7 +512,10 @@ function cleanPlaced(p) {
     if (ITEMS[id] && ITEMS[id].build && Array.isArray(p[id]) && p[id].length === 2 && p[id].every(Number.isInteger)) out[id] = p[id];
   return out;
 }
+let onNewerGame = null; // 화면이 준비되면 채운다: 다른 탭에서 새 게임이 시작된 것을 알았을 때
+function storedGameNo() { try { return gameNoOf(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch (e) { return 0; } }
 function saveState(s) {
+  if (storedGameNo() > gameNoOf(s)) { if (onNewerGame) onNewerGame(); return; } // 예전 게임으로 새 게임을 덮어쓰지 않는다
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* 저장 불가: 계속 진행 */ }
 }
 
@@ -2062,8 +2069,10 @@ function renderSave(body) {
 // 이 게임의 저장만 지우고 첫 화면으로 (같은 주소의 다른 앱 저장은 건드리지 않는다)
 function resetGame() {
   placing = null;
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 저장 막힘 */ }
-  state = defaultState();
+  // 저장을 지우는 대신 새 번호의 빈 게임을 저장한다: 멈춰 있던 탭도 나중에 저장을 보고 초기화를 알 수 있다
+  state = { ...defaultState(), gameNo: Math.max(nextGameNo(state), storedGameNo() + 1), needMode: true };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+  catch (e) { try { localStorage.removeItem(SAVE_KEY); } catch (e2) { /* 저장 막힘 */ } }
   mineSig = '';
   tray = []; shownEra = null;
   removeAtoms(bench.atoms.map(a => a.id));
@@ -2085,7 +2094,7 @@ function loadSaveFile(file) {
   file.text().then(text => {
     const loaded = importSave(text);
     if (!loaded) { toast('이 파일은 불러올 수 없어 😢'); beep(220, 0.12); return; }
-    state = loaded; saveState(state);
+    state = { ...loaded, gameNo: Math.max(nextGameNo(state), storedGameNo() + 1) }; saveState(state);
     renderMineBadge();
     tray = []; shownEra = null; placing = null;
     removeAtoms(bench.atoms.map(a => a.id));
@@ -2111,7 +2120,7 @@ function modeButtons(box, onPick) {
   }
 }
 function setMode(id) {
-  state.mode = id; saveState(state);
+  state.mode = id; delete state.needMode; saveState(state);
   renderDrawer(); renderMission(); renderBench();
 }
 function showModePick() {
@@ -2146,8 +2155,9 @@ function syncMineFromStorage() {
   let s;
   try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return; /* 저장 막힘 */ }
   // 저장이 없으면 아무것도 하지 않는다: 저장이 안 되는 브라우저(비공개 모드 등)에서 진행을 지우지 않게.
-  // 다른 탭의 '처음부터 다시하기'는 storage 이벤트(newValue === null)로만 알아챈다.
   if (!s || typeof s !== 'object') return;
+  if (gameNoOf(s) > gameNoOf(state)) { onNewerGame(); return; }        // 다른 탭의 새 게임: 합치지 않고 통째로 따른다
+  if (gameNoOf(s) < gameNoOf(state)) { saveState(state); return; }     // 예전 게임이 잠깐 덮어썼다: 되돌린다
   const saved = loadState();
   const found = [...state.found];
   for (const k of saved.found) if (!found.includes(k)) found.push(k);
@@ -2160,13 +2170,21 @@ function syncMineFromStorage() {
     trayIntro: !!(state.trayIntro || saved.trayIntro),
     mine: newerMine ? cleanMine(saved.mine, found) : state.mine };
   const newFound = found.length !== state.found.length;
+  // 이 탭에만 있는 진행이 있을 때만 다시 저장한다 (순서만 다른 것은 같은 것이다: 두 탭이 끝없이 주고받지 않게)
+  const onlyHere = state.found.some(k => !saved.found.includes(k))
+    || Object.keys(state.placed || {}).some(k => !saved.placed[k])
+    || Object.entries(state.hintUsed || {}).some(([k, n]) => n > ((saved.hintUsed || {})[k] || 0))
+    || (state.endingEras || 0) > (saved.endingEras || 0) || (state.trayIntro && !saved.trayIntro)
+    || state.mine.lastTick > saved.mine.lastTick;
   state = merged;
+  if (saved.mode) delete state.needMode;
   if (newFound) { renderDrawer(); checkEra(); }
-  // 이 탭에만 있던 진행이 있으면 바로 저장해서 다른 탭도 받게 한다 (서로 같아지면 더 저장하지 않는다)
-  const keyOf = o => JSON.stringify([o.found, o.placed, o.hintUsed || {}, o.endingEras || 0, !!o.trayIntro, o.mine.lastTick]);
-  if (keyOf(merged) !== keyOf(saved)) saveState(state);
+  if (onlyHere) saveState(state);
 }
-// 다른 탭에서 '처음부터 다시하기'를 했다: 이 탭의 옛 진행을 다시 저장하지 않도록 비우고 새로 연다
+// 다른 탭에서 새 게임(초기화·파일 불러오기)이 시작됐다: 새로 열어 그 저장으로 이어 간다.
+// 닫히면서 저장하려 해도 saveState가 번호를 보고 막는다.
+onNewerGame = () => location.reload();
+// 저장이 통째로 지워졌다 (브라우저 기록 삭제 등): 이 탭의 옛 진행을 다시 저장하지 않도록 비우고 새로 연다
 function onOtherTabReset() {
   if (state.found.length || state.mine.miners.length) { state = defaultState(); location.reload(); }
 }
@@ -2354,7 +2372,7 @@ window.addEventListener('storage', e => {
   syncMineFromStorage(); renderMineBadge();
 });
 /*INIT_MORE*/
-const FIRST_RUN = (() => { try { return !localStorage.getItem(SAVE_KEY); } catch (e) { return false; } })();
+const FIRST_RUN = (() => { try { return !localStorage.getItem(SAVE_KEY) || !!state.needMode; } catch (e) { return false; } })();
 renderDrawer();
 renderTray();
 checkEra();

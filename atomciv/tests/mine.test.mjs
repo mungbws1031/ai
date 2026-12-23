@@ -356,6 +356,8 @@ test('switching a busy loop miner to target mode starts the count from 0 instead
 // 같은 저장을 나눠 쓰는 두 탭. 저장은 한 번만 넣는다 (새로고침 때 옛 저장을 다시 넣지 않게)
 async function twoTabs(save) {
   const ctx = await browser.newContext({ viewport: PHONE });
+  // window.deaf를 켜면 그 탭은 storage 이벤트를 못 받는다 (게임보다 먼저 등록해야 막을 수 있다)
+  await ctx.addInitScript(() => window.addEventListener('storage', e => { if (window.deaf) e.stopImmediatePropagation(); }));
   const a = await ctx.newPage(); await a.goto(PAGE);
   await a.evaluate(s => localStorage.setItem('atomciv.v1', s), JSON.stringify(save));
   await a.reload();
@@ -424,5 +426,72 @@ test('two tabs: a building placed and a hint used in one tab survive the other t
   await a.waitForFunction(() => state.placed.hut && state.hintUsed && state.hintUsed.fire === 2);
   const s = await stored(a);
   assert.deepEqual(s.placed.hut, [1, 0]); assert.equal(s.hintUsed.fire, 2);
+  await ctx.close();
+});
+
+/* ---------- 몇 번째 게임인지(gameNo) ---------- */
+const saveFile = found => ({ name: 'save.json', mimeType: 'application/json',
+  buffer: Buffer.from(JSON.stringify({ app: 'atomciv', version: 1, state: { found, mode: 'normal' } })) });
+async function loadFile(p, found) { await p.click('#save-menu'); await p.setInputFiles('#load-file', saveFile(found)); await p.waitForSelector('#card:not([hidden])'); }
+const foundOf = p => p.evaluate(() => state.found);
+const WORKING = { lastTick: 0, village: 1, store: {}, miners: [{ res: 'wood', mode: 'loop', running: true, xp: 0 }] };
+// 멈춰 있어서 storage 이벤트를 못 받는 탭을 흉내 낸다
+const deafen = p => p.evaluate(() => { window.deaf = true; });
+
+test('two tabs: the same discoveries in a different order do not make the tabs save forever', async () => {
+  const { ctx, a, b } = await twoTabs({ found: ['H2', 'H2O', 'O2'], mode: 'normal', placed: { hut: [1, 0], farm: [2, 0] } });
+  for (const p of [a, b]) await p.evaluate(() => { window.saves = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (...x) { window.saves++; return o.apply(this, x); }; });
+  await a.evaluate(() => { state.found = ['O2', 'H2', 'H2O']; state.placed = { farm: [2, 0], hut: [1, 0] }; saveState(state); });
+  await a.waitForTimeout(1000);
+  const n = await a.evaluate(() => window.saves) + await b.evaluate(() => window.saves);
+  assert.ok(n < 10, `저장 ${n}번`);
+  await ctx.close();
+});
+
+test('two tabs: loading a save file replaces the progress in both tabs', async () => {
+  const { ctx, a, b } = await twoTabs({ found: STONE, mode: 'normal', mine: { ...WORKING, lastTick: Date.now() } });
+  await loadFile(a, ['H2']);
+  await b.waitForTimeout(2500);
+  assert.deepEqual(await foundOf(a), ['H2']);
+  assert.deepEqual(await foundOf(b), ['H2']);
+  assert.deepEqual((await stored(a)).found, ['H2']);
+  await ctx.close();
+});
+
+for (const [name, back] of [['returning to it', () => comeBack()], ['its own timer saving first', () => { state.mine.lastTick -= 60000; settleNow(); }], ['closing it', () => leavePage()]]) {
+  test(`a tab that slept through a reset does not bring the old progress back: ${name}`, async () => {
+    const { ctx, a, b } = await twoTabs({ found: STONE, mode: 'normal', mine: { ...WORKING, lastTick: Date.now() } });
+    await deafen(b); await deafen(a);
+    await a.evaluate(() => resetGame());
+    await b.evaluate(back);
+    await b.waitForTimeout(1500);
+    assert.deepEqual((await stored(a)).found, []);
+    assert.deepEqual(await foundOf(b), []);
+    await ctx.close();
+  });
+}
+
+test('reloading right after starting over still asks for the difficulty; after choosing it does not', async () => {
+  const { ctx, a } = await twoTabs({ found: STONE, mode: 'normal' });
+  await a.evaluate(() => resetGame());
+  await a.reload();
+  assert.equal(await a.locator('#mode-pick').isVisible(), true);
+  await a.click('#mode-pick .mode-btn');
+  await a.reload();
+  assert.equal(await a.locator('#mode-pick').isVisible(), false);
+  await ctx.close();
+});
+
+test('an idle first-run tab does not wipe the game started in another tab', async () => {
+  const ctx = await browser.newContext({ viewport: PHONE });
+  const a = await ctx.newPage(); await a.goto(PAGE);
+  const b = await ctx.newPage(); await b.goto(PAGE);
+  await a.click('#mode-pick .mode-btn');
+  await a.evaluate(() => discover('H2'));
+  await b.waitForTimeout(500);
+  await b.click('#mode-pick .mode-btn');
+  await a.waitForTimeout(500);
+  assert.deepEqual((await stored(a)).found, ['H2']);
+  assert.deepEqual(await foundOf(b), ['H2']);
   await ctx.close();
 });
