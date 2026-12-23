@@ -382,7 +382,12 @@
   .rc-cook{margin:12px 0 0}
   .cookmode{min-height:55dvh}
   .dishsheet.cookmode{max-height:94dvh;padding-top:0}
-  .cook-head{position:sticky;top:0;z-index:3;background:var(--bg-frame);padding:12px 0 2px;margin-bottom:6px}
+  .cook-head{position:sticky;top:0;z-index:3;background:var(--bg-frame);padding:4px 0 2px;margin-bottom:6px}
+  .cookmode .dish-back{display:flex;align-items:center;min-height:44px;padding:0 16px 0 0}
+  .cook-overs{position:sticky;top:0;z-index:3;background:var(--bg-frame)}
+  .cook-overs .cook-warn{display:flex;align-items:center;gap:10px}
+  .cook-overs .cook-warn span{flex:1}
+  .cook-overs button{flex:none;min-height:44px;padding:0 12px;border:1px solid currentColor;border-radius:12px;background:transparent;color:inherit;font-family:var(--body);font-size:14px;font-weight:800;cursor:pointer}
   .cook-head .cook-bar{margin-bottom:6px}
   .cook-prepcard{border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:14px;background:var(--surface)}
   .cook-card{border:1.5px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:14px;background:var(--bg-frame);transition:opacity .2s}
@@ -461,6 +466,7 @@
   .cook-fire{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:6px 0 2px;font-size:15px}
   .cook-fire b{font-size:20px;font-weight:800}
   .cook-fire span{color:var(--muted)}
+  .cook-fire i{flex-basis:100%;height:0}
   .cook-why{margin:4px 0 10px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--surface)}
   .cook-why summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
   .cook-why p{margin:6px 0 2px;font-size:15px;line-height:1.55;word-break:keep-all}
@@ -3480,6 +3486,15 @@ function stepFire(t){
   for(const k in FIRE_RE){ const p=t.search(FIRE_RE[k]); if(p>=0&&p<bp){ bp=p; best=k; } }
   return best;
 }
+/* 한 단계 안에서 불이 바뀌면("센 불에서 끓으면 중불로") 바뀌는 순서대로. 첫 불은 stepFire 와 같고, '센 불은 피하세요' 같은 말은 뺀다 */
+function stepFires(t){
+  t=String(t||""); const first=stepFire(t), hits=[]; if(!first) return [];
+  for(const k in FIRE_RE) for(const m of t.matchAll(new RegExp(FIRE_RE[k].source,"g"))){
+    if(k==="low"&&t[m.index-1]==="중") continue; // '중약불' 속의 '약불'
+    if(/^[은는을]?\s*(?:피하|피해|말고)/.test(t.slice(m.index+m[0].length))) continue;
+    hits.push([m.index,k]); }
+  return hits.sort((a,b)=>a[0]-b[0]).reduce((o,[,k])=>{ if(o[o.length-1]!==k) o.push(k); return o; },[first]);
+}
 /* 단계의 '왜': 요리 사전에 직접 쓴 글이 먼저, 없으면 불 세기 공통 설명 */
 function stepWhy(dish,i){
   const w=dish&&dish.home&&dish.home.why&&dish.home.why[i];
@@ -3599,13 +3614,13 @@ function startCookMode(styleId,dish,serv,onBack){
   const clockView=i=>{
     const T=_cook.timers[i]||{}, sec=cookStepSec(dish,i), base=T.total||sec*1000;
     if(T.endAt){ const left=Math.max(0,Math.ceil((T.endAt-Date.now())/1000));
-      return {state:"run",frac:Math.max(0,Math.min(1,(T.endAt-Date.now())/base)),txt:`⏸ ${fmtClock(left)} 남음`,label:`${fmtClock(left)} 남음`}; }
+      return {state:"run",frac:Math.max(0,Math.min(1,(T.endAt-Date.now())/base)),txt:`⏸ ${fmtClock(left)} 남음`,label:`${i+1}단계 ${fmtClock(left)} 남음, 누르면 멈춤`}; }
     if(T.leftMs>0){
       const time=fmtClock(Math.ceil(T.leftMs/1000));
-      return {state:"pause",frac:Math.min(1,T.leftMs/base),txt:`▶ 이어서 (${time})`,label:`이어서 (${time})`};
+      return {state:"pause",frac:Math.min(1,T.leftMs/base),txt:`▶ 이어서 (${time})`,label:`${i+1}단계 ${time} 남기고 멈춤, 누르면 이어서`};
     }
     const m=Math.floor(sec/60), r=sec%60, name=(m?`${m}분`:"")+(m&&r?" ":"")+(r?`${r}초`:"");
-    return {state:"idle",frac:0,txt:`⏱ ${est(i)?"약 ":""}${fmtClock(sec)} 타이머 시작`,label:`${est(i)?"약 ":""}${name} 타이머 시작`};
+    return {state:"idle",frac:0,txt:`⏱ ${est(i)?"약 ":""}${fmtClock(sec)} 타이머 시작`,label:`${i+1}단계 ${est(i)?"약 ":""}${name} 타이머 시작`};
   };
   const cardEl=i=>sh.querySelector(`.cook-card[data-step="${i+1}"]`);
   /* 타이머 칸만 바꾼다. 모양(도는지·넘쳤는지·경고 단계)이 같으면 글자만 바꿔 열어 둔 '왜'·스크롤·경고 알림을 건드리지 않게 */
@@ -3648,27 +3663,38 @@ function startCookMode(styleId,dish,serv,onBack){
       return; }
     d.innerHTML=want.map(w=>`<button class="dock-t${w.over?" over":""}" data-go="${w.i}" aria-label="${w.label}">${clockSvg(w.frac,w.over?"over":"run")}<span class="dk-txt">${w.txt}</span></button>`).join("");
   };
+  /* 맛보기 화면: 넘친 단계의 경고를 단계 번호와 함께 위에 붙여 둔다. 줄이 바뀔 때만 다시 그려 화면 읽기가 1초마다 되풀이하지 않게 */
+  const updateOvers=()=>{
+    const c=_cook, d=sh.querySelector(".cook-overs"); if(!c||!d) return;
+    const list=Object.keys(c.timers).map(Number).sort((a,b)=>a-b).filter(i=>c.timers[i].over&&c.timers[i].lv);
+    const key=list.map(i=>i+":"+c.timers[i].lv).join("|"); if((d.dataset.k||"")===key) return;
+    d.dataset.k=key;
+    d.innerHTML=list.map(i=>{ const T=c.timers[i], w=overWarn(steps[i],cookStepSec(dish,i),Math.floor((Date.now()-T.over)/1000));
+      return `<div class="cook-warn lv${w.lv}"><span>${w.lv===2?"‼️":"⚠️"} ${i+1}단계 · ${esc(w.msg)}</span><button data-ck="dismiss" data-i="${i}" aria-label="${i+1}단계 됐어요">✓ 됐어요</button></div>`; }).join("");
+  };
   /* 1초마다: 끝난 타이머를 알리고, 도는 카드의 시계만 바꾼다. 남은 시간은 끝나는 시각(endAt) 기준이라 화면이 꺼져 있던 시간도 반영 */
   const tick=()=>{
     const c=_cook; if(!c) return;
-    const now=Date.now(); let active=false, nowEnded=false;
+    const now=Date.now(); let active=false, nowEnded=false; const ended=[];
     Object.keys(c.timers).forEach(k=>{
       const i=+k, T=c.timers[k];
-      if(T.endAt&&now>=T.endAt){ T.over=T.endAt; T.endAt=null; T.leftMs=0; T.lv=0; cookBeep(); toast(`⏰ ${i+1}단계 시간 됐어요!`); if(i===c.i) nowEnded=true; }
+      if(T.endAt&&now>=T.endAt){ T.over=T.endAt; T.endAt=null; T.leftMs=0; T.lv=0; cookBeep(); ended.push(i+1); if(i===c.i) nowEnded=true; }
       if(T.over){ const w=overWarn(steps[i],cookStepSec(dish,i),Math.floor((now-T.over)/1000)); if(w.lv>(T.lv||0)){ T.lv=w.lv; cookBeep(); } }
       if(T.endAt||T.over) active=true;
       if(!c.done) updateTimer(i);
     });
-    if(!c.done) updateDock();
+    // 같은 순간 여러 개 끝나면 문구 하나에 모두 (따로 띄우면 뒤의 것만 보인다)
+    if(ended.length) toast(`⏰ ${ended.map(n=>n+"단계").join("·")} 시간 됐어요!`);
+    if(c.done) updateOvers(); else updateDock();
     // 지금 보고 있는 단계의 타이머가 끝났을 때만, 같은 순간 여러 개 끝나도 한 번만 다음 단계로
-    if(nowEnded&&!c.done&&c.i<steps.length-1){ const nx=c.i+1; scrollToStep(nx,true); setNow(nx); }
+    if(nowEnded&&!c.done){ if(c.i<steps.length-1){ const nx=c.i+1; scrollToStep(nx,true); setNow(nx); } else scrollToTaste(); }
     if(!active) stopCookTimer();
   };
   const runTimer=(i,ms,total=ms)=>{ const c=_cook, T=c.timers[i]||(c.timers[i]={});
     Object.assign(T,{endAt:Date.now()+ms,over:null,lv:0,leftMs:0,total});
     if(!c.tid) c.tid=setInterval(tick,1000);
     timerAlertSchedule(T.endAt,"⏰ 시간 됐어요!",`${dish.name} ${i+1}단계 — 상태를 보고 다음 단계로`,i); };
-  const fireHtml=t=>{ const f=stepFire(t); return f?`<div class="cook-fire"><b>${FIRE[f].emoji} ${FIRE[f].label}</b> <span>냄비: ${esc(FIRE[f].pot)}</span></div>`:""; };
+  const fireHtml=t=>{ const fs=stepFires(t); return fs.length?`<div class="cook-fire">${fs.map((f,k)=>`${k?"<i></i>→ ":""}<b>${FIRE[f].emoji} ${FIRE[f].label}</b> <span>냄비: ${esc(FIRE[f].pot)}</span>`).join("")}</div>`:""; };
   const whyHtml=i=>{ const w=stepWhy(dish,i); if(!w) return "";
     const op=_cook.whyOpen&&i in _cook.whyOpen?_cook.whyOpen[i]:i===firstWhy;
     return `<details class="cook-why" data-why="${i}"${op?" open":""}><summary>💡 왜 이렇게 하나요?</summary><p>${esc(w.w)}</p>${w.sig?`<p class="cook-sig">👀 ${esc(w.sig)}</p>`:""}</details>`; };
@@ -3739,6 +3765,12 @@ function startCookMode(styleId,dish,serv,onBack){
     const want=hh+(er.height<=avail?(avail-er.height)/2:8);
     box.scrollBy({top:(er.top-br.top)-want,behavior:smooth&&!reduceMotion()?"smooth":"auto"});
   };
+  /* 마지막 단계가 끝나면 맛보기 버튼이 보일 만큼만 내린다 */
+  const scrollToTaste=()=>{
+    const el=sh.querySelector('[data-ck="taste"]'), box=sh.querySelector(".cookmode"); if(!el||!box) return;
+    const d=el.getBoundingClientRect().bottom+16-box.getBoundingClientRect().bottom;
+    if(d>0) box.scrollBy({top:d,behavior:reduceMotion()?"auto":"smooth"});
+  };
   const drawList=()=>{
     const c=_cook; if(!c) return;
     sh.innerHTML=`<div class="dishsheet cookmode" role="dialog" aria-label="요리 모드">`+
@@ -3753,13 +3785,14 @@ function startCookMode(styleId,dish,serv,onBack){
   };
   const drawDone=()=>{
     const c=_cook;
-    sh.innerHTML=`<div class="dishsheet cookmode" role="dialog" aria-label="맛보기"><button class="dish-back" data-ck="back">← 마지막 단계</button>`+
+    sh.innerHTML=`<div class="dishsheet cookmode" role="dialog" aria-label="맛보기"><button class="dish-back" data-ck="back">← 마지막 단계</button><div class="cook-overs" role="alert"></div>`+
       `<p class="cook-praise">끝까지 해냈어요! 오늘 한 끼, 정말 멋졌어요.</p>`+
       `<h3>🥄 이제 맛을 보세요</h3><p class="cook-ask">한 숟가락 떠서 식혀 맛봐요. 어때요?</p>`+
       `<div class="cook-taste"><button class="chip" data-ck="good">😋 딱 좋아요</button>${FIX.map(f=>`<button class="chip" data-fix="${f.id}">${esc(f.name)}</button>`).join("")}</div>`+
       `<div id="cookFix"></div>`+
       `<div class="cook-kid"><p class="cook-ask">아이(가족)는 어땠나요?</p>${c.kid?"":`<div class="cook-kid-btns"><button data-kid="good">😋 잘 먹었어요</button><button data-kid="meh">🙂 조금 먹었어요</button><button data-kid="no">😢 안 먹었어요</button></div>`}<div id="cookKid">${c.kid==="no"?kidNoHtml():""}</div></div>`+
       `<button class="dish-close" data-ck="close">닫기</button></div>`;
+    updateOvers();
   };
   const kidNoHtml=()=>{
     const h=dish.home, others=kidAltDishes(dish.name);
@@ -3807,7 +3840,7 @@ function startCookMode(styleId,dish,serv,onBack){
       runTimer(bi,T.leftMs||full,T.leftMs>0?(T.total||full):full); updateTimer(bi); updateDock();
     }
     else if(k==="more30"){ runTimer(bi,30000); updateTimer(bi); updateDock(); }
-    else if(k==="dismiss"){ delete c.timers[bi]; timerAlertCancel(bi); updateTimer(bi); updateDock(); }
+    else if(k==="dismiss"){ delete c.timers[bi]; timerAlertCancel(bi); updateTimer(bi); updateDock(); updateOvers(); }
     else if(k==="move"){ const st=c.mv&&c.mv.i===bi&&moveState(); if(st&&!st.fin) stopMove(); else startMove(bi); refreshMove(bi); }
     else if(k==="good"){ endCookMode(); closeDishSheet(); toast("잘 만들었어요! 😋"); }
     else if(k==="close"){ if(cookLeaveOk()){ endCookMode(); closeDishSheet(); } }

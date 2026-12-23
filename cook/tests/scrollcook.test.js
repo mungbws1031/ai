@@ -118,13 +118,13 @@ test("1초 갱신이 목록을 다시 그리지 않는다", () => withClock(asyn
 }));
 
 /* ── Task 2: 시계 아이콘 · 위쪽 모음 · 끝나면 다음 단계로 ── */
-test("타이머는 시계 아이콘 버튼: 64px 이상, 이름 '3분 타이머 시작'", () => withApp(async page => {
+test("타이머는 시계 아이콘 버튼: 64px 이상, 이름 '3단계 3분 타이머 시작'", () => withApp(async page => {
   await openCook(page); await toStep(page, 3);
   const b = page.locator(`${NOW} .cook-timer`);
   assert.strictEqual(await b.locator("svg").count(), 1);
   const sz = await b.evaluate(el => [el.offsetWidth, el.offsetHeight]);
   assert.ok(sz[0] >= 64 && sz[1] >= 64, sz.join());
-  assert.strictEqual(await b.getAttribute("aria-label"), "3분 타이머 시작");
+  assert.strictEqual(await b.getAttribute("aria-label"), "3단계 3분 타이머 시작");
   assert.ok((await b.innerText()).includes("3:00"));
 }));
 
