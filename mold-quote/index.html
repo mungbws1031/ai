@@ -345,10 +345,25 @@ details.basis a{color:var(--water)}
         <option value="cold">콜드 러너 (일반)</option>
         <option value="hot">핫 러너</option>
       </select></label>
+      <label class="f">일반 금형 수명<select name="stdLife">
+        <option value="500000">50만 쇼트 (기존 가정)</option>
+        <option value="100000">10만 쇼트</option>
+        <option value="200000">20만 쇼트</option>
+        <option value="300000">30만 쇼트</option>
+      </select></label>
+      <label class="f">핫러너 시스템 견적 (1벌)<span class="unitwrap"><input type="number" name="hotInput" min="0" step="1" placeholder="자동 추정"><em>원</em></span></label>
+      <label class="f">러너 총중량 (1쇼트)<span class="unitwrap"><input type="number" name="runnerInput" min="0" step="any" placeholder="자동 추정"><em>g</em></span></label>
+      <label class="f">실측 사이클<span class="unitwrap"><input type="number" name="cycleInput" min="0" step="any" placeholder="자동 추정"><em>초</em></span></label>
+      <label class="f">생산 준비비<select name="setupMode">
+        <option value="lot">로트별 배분</option>
+        <option value="monthly">동명산업 월간 예시</option>
+      </select></label>
       <label class="f">1회 생산 로트<span class="unitwrap"><input type="number" name="lot" value="5000" min="1" step="1" inputmode="numeric"><em>개</em></span></label>
       <label class="f">후가공·포장<span class="unitwrap"><input type="number" name="post" value="15" min="0" step="1" inputmode="numeric"><em>원/개</em></span></label>
       <label class="f">불량률<span class="unitwrap"><input type="number" name="defect" value="3" min="0" max="30" step="any" inputmode="decimal"><em>%</em></span></label>
     </div>
+    <p class="hint" id="setupHint"></p>
+    <p class="hint">핫러너 견적은 핫러너 선택 시 설계비·관리비 가산 전 금액입니다. 실측 사이클 0은 자동 추정, 러너 중량 0은 손실 없음으로 계산합니다. 제품 예시를 바꾸면 실측값과 핫러너 견적이 초기화됩니다.</p>
     <p class="hint" id="matHint"></p>
     <p class="hint">무게가 비어 있거나 0이면 자동 추정합니다. 소재를 바꾸면 해당 소재의 기본 단가를 적용합니다.</p>
   </details>
@@ -397,6 +412,7 @@ details.basis a{color:var(--water)}
       <tbody id="compareRows"></tbody>
     </table>
     <p id="cmpText"></p>
+    <p class="hint" id="marketRange" hidden></p>
     <div class="legend"><span>간이 금형</span><span>일반 금형</span></div>
     <svg id="cmp" viewBox="0 0 600 230" role="img" aria-labelledby="cmpTitle"><title id="cmpTitle">수량에 따른 간이 금형과 일반 금형의 총비용 비교</title></svg>
     <p class="hint" id="cmpLimit"></p>
@@ -418,7 +434,7 @@ details.basis a{color:var(--water)}
         <table id="specTable"></table>
       </div>
     </div>
-    <p class="hint">표시 금액은 반올림했습니다. 실제 견적은 도면·업체·시기에 따라 ±30% 이상 달라질 수 있습니다.</p>
+    <p class="hint">표시 금액은 반올림했습니다. 실제 견적은 도면·업체·시기에 따라 달라집니다. 동일 도면의 실견적으로 오차율을 검증하지 않았습니다.</p>
   </details>
 
   <div class="actions">
@@ -433,10 +449,12 @@ details.basis a{color:var(--water)}
   <details class="basis">
     <summary>계산 기준과 단가 출처</summary>
     <ul>
-      <li>사출 한 번을 1쇼트로 셉니다. 필요 쇼트 수 = 양품 수량 ÷ (캐비티 수 × 양품률)을 올림한 값입니다. 금형 수명은 간이 5만, 일반 50만, 정밀 100만 쇼트로 가정합니다. 시험 사출은 수명에서 차감하지 않습니다.</li>
+      <li>사출 한 번을 1쇼트로 셉니다. 필요 쇼트 수 = 양품 수량 ÷ (캐비티 수 × 양품률)을 올림한 값입니다. 금형 수명은 간이 5만, 일반 기본 50만, 정밀 100만 쇼트로 가정합니다. 시험 사출은 수명에서 차감하지 않습니다.</li>
       <li>필요한 금형 수 = 필요 쇼트 수 ÷ 한 벌의 수명을 올림한 값입니다. 각 벌은 첫 금형과 같은 비용으로 계산합니다. 교체 시 재사용 할인이나 부분 수리는 반영하지 않습니다.</li>
       <li>총비용 = 만 원 단위로 반올림한 금형 1벌 비용 × 필요 벌수 + 반올림 전 개당 사출비 × 양품 수량입니다. 부가세는 별도입니다. 내역 표시는 반올림해 합계와 조금 다를 수 있습니다.</li>
-      <li>준비비는 (사출기 2시간 비용 + 15만 원) ÷ 입력 로트로 배분합니다. 마지막 로트의 잔량이나 최소 주문 요금은 따로 정산하지 않습니다. 수지비에는 러너 외에 3%를 가산합니다.</li>
+      <li>기본 준비비는 사출기 2시간 비용과 15만 원의 합입니다. 로트당 양품 수와 주문 수 중 작은 값으로 나누며 마지막 부분 로트는 비례 배분합니다. 수지비에는 러너 외에 3%를 가산합니다.</li>
+      <li><a href="https://www.dongmyungindustry.co.kr/estimate" target="_blank" rel="noopener">동명산업 간이견적</a>의 준비비만 선택 적용할 수 있습니다. 월 1만 개까지 20만 원, 이후 선형으로 줄여 3만 5천 개부터 0원입니다. 이 계산기에서는 다른 직접비와 함께 관리비 15%를 가산합니다. 1천 개 미만은 별도 문의 대상입니다.</li>
+      <li><a href="https://k-rnd.com/injection-mold-quote/" target="_blank" rel="noopener">한국전자기술의 금형 견적 안내</a>에는 일반 강재 수명 10만~30만 회가 제시됩니다. 강재와 보증 조건을 확인해 일반 금형 수명을 선택하세요. 핫러너 견적을 입력하면 기존 시스템 추정액을 대체합니다.</li>
       <li>금형비 = 몰드베이스 + 코어·캐비티 가공 + 슬라이드·리프터 + 핫러너 + 표면 처리 + 설계·유동해석 + 시사출, 여기에 관리비·이윤 12%를 더합니다. 코어·슬라이드·리프터의 반복 가공비는 두 번째 캐비티부터 60%로 셉니다.</li>
       <li>몰드베이스 크기는 캐비티 배열, 슬라이드가 차지하는 폭, 사방 90mm 여유로 잡습니다. 강재 무게(판재 75%)에 kg당 8,550원(S50C 강재 1,650원 + 가공·가이드핀·부싱·볼트 6,900원)을 곱하고, 최소 120만 원으로 봅니다. 간이 금형(QDM)은 표준 베이스를 공용으로 쓰므로 그 35%만 반영합니다.</li>
       <li>몰드베이스 단가 근거 (2026년 12월 확인): 국내 S50C 몰드베이스 강재 참고가 kg당 약 1,500~1,800원(<a href="https://www.sgmold.co.kr/about-sg-mold/news-list/article/460.html" target="_blank" rel="noopener">SG MOLD</a>), 중형 LKM 표준 베이스 완제품 약 800~1,800달러(<a href="https://moldminds.com/blog/injection-mold-base-selection-dme-hasco/" target="_blank" rel="noopener">MoldMinds</a>). 200kg 전후 베이스가 170만 원 안팎이 되도록 맞췄습니다.</li>
@@ -445,7 +463,7 @@ details.basis a{color:var(--water)}
       <li>사이클 = 냉각(소재 계수 × 살두께²) + 사출·보압 + 형개폐·취출(슬라이드·리프터마다 가산). 핫러너는 냉각 10% 단축, 러너 손실 2%로 봅니다.</li>
       <li>개당 사출비 = (수지비 + 사출기 임률 + 로트 셋업비 분담) ÷ 양품률 + 후가공, 여기에 관리비·이윤 15%를 더합니다.</li>
       <li>수지 단가 (2026년 11~12월 아시아 시황 × 환율 1,330원/달러 × 소량 유통 마진 약 25%): ABS 동남아 CFR 약 1,740달러/톤, 동북아 2.07달러/kg(<a href="https://www.echemi.com/productsInformation/pid_Rock37635-absresins.html" target="_blank" rel="noopener">echemi</a>, <a href="https://businessanalytiq.com/procurementanalytics/index/abs-price-index/" target="_blank" rel="noopener">businessanalytiq</a>), 중국 PP 11,650~12,000위안/톤·PC 약 14,970위안/톤(<a href="https://www.replasinfo.com/2026/11/market-intelligence/%E4%BB%8A%E6%97%A5%E4%B8%AD%E5%9B%BD%E6%96%B0%E5%A1%91%E6%96%99%E8%A1%8C%E6%83%85%EF%BC%9A2026%E5%B9%B411%E6%9C%8802%E6%97%A5%E4%B8%BB%E8%A6%81%E5%8C%BA%E5%9F%9F%E6%8A%A5%E4%BB%B7%E5%B9%B3%E7%A8%B3/" target="_blank" rel="noopener">replasinfo</a>), POM 동북아 약 2,100달러/톤(<a href="https://www.resinplastics.com/news/pom-price-trends-2026/" target="_blank" rel="noopener">ZiJun</a>), PMMA 동북아 2.22달러/kg(<a href="https://www.imarcgroup.com/polymethyl-methacrylate-pricing-report" target="_blank" rel="noopener">IMARC</a>), 유리섬유 강화 등급 아시아 약 2,500달러/톤(<a href="https://yifuhuiplastic.com/blog/plastic-resin-pellets-price/" target="_blank" rel="noopener">Yifuhui</a>). TPE/TPU는 최신 시황을 찾지 못해 추정값입니다.</li>
-      <li>그 밖의 단가는 2026년 국내 중소 금형·사출 업체 시세를 어림한 값입니다. 실제 견적은 도면, 업체, 시기에 따라 ±30% 이상 달라질 수 있습니다.</li>
+      <li>그 밖의 단가는 2026년 국내 중소 금형·사출 업체 시세를 어림한 값입니다. 실제 견적은 도면, 업체, 시기에 따라 달라집니다. 동일 도면의 실견적으로 오차율을 검증하지 않았습니다.</li>
     </ul>
   </details>
 </section>
@@ -492,7 +510,7 @@ const PRESETS = [
   {n:'큰 덮개·패널', L:300,W:200,H:30,t:2.5,cx:3,mat:'PCABS',slides:2},
 ];
 const QTYS = [1000,5000,10000,50000,100000,500000];
-const DEFAULTS = {type:'std',L:120,W:80,H:40,t:2,wOverride:'',cx:3,mat:'ABS',price:2900,cav:2,slides:1,lifters:0,finish:'std',runner:'cold',qty:20000,lot:5000,post:15,defect:3};
+const DEFAULTS = {setupMode:'lot',stdLife:500000,hotInput:'',runnerInput:'',cycleInput:'',type:'std',L:120,W:80,H:40,t:2,wOverride:'',cx:3,mat:'ABS',price:2900,cav:2,slides:1,lifters:0,finish:'std',runner:'cold',qty:20000,lot:5000,post:15,defect:3};
 const STORE = 'moldQuote.v2';
 
 const f = document.getElementById('f');
@@ -514,7 +532,7 @@ $('qtyChips').innerHTML = QTYS.map(q=>`<button type="button" data-qty="${q}">${q
 
 const numbers = [...f.querySelectorAll('input[type=number]')];
 for (const field of numbers){
-  field.required = field.name !== 'wOverride';
+  field.required = DEFAULTS[field.name] !== '';
   const error = document.createElement('span');
   error.id = field.name + 'Error';
   error.className = 'field-error';
@@ -525,12 +543,13 @@ for (const field of numbers){
 function validateInputs(){
   let first = null;
   for (const field of numbers){
+    if (field.readOnly) continue;
     const v = field.validity;
     let error = '';
     if (v.badInput || v.valueMissing) error = '숫자를 입력하세요.';
     else if (v.rangeUnderflow || v.rangeOverflow) {
       error = field.max ? `${field.min}~${field.max} 사이로 입력하세요.` : `${field.min} 이상으로 입력하세요.`;
-    } else if (v.stepMismatch || (field.step === '1' && !Number.isSafeInteger(field.valueAsNumber))){
+    } else if (v.stepMismatch || (field.value !== '' && field.step === '1' && !Number.isSafeInteger(field.valueAsNumber))){
       error = '표시할 수 있는 범위의 정수로 입력하세요.';
     }
     $(field.name + 'Error').textContent = error;
@@ -547,6 +566,9 @@ function read(){
     p[key] = typeof fallback === 'number' ? Number(data.get(key)) : data.get(key);
   }
   p.wOverride = Number(data.get('wOverride'));
+  for (const key of ['hotInput','cycleInput','runnerInput']){
+    p[key] = data.get(key) === '' ? null : Number(data.get(key));
+  }
   return p;
 }
 
@@ -597,8 +619,19 @@ function moldSets(shots, life){
   return Math.max(1, Math.ceil(shots / life));
 }
 
+// 기본 로트는 성형 수량 기준. 한 번의 준비비는 소량 주문에도 전액 배분합니다.
+function setupTotal(p, rate, qty){
+  if (qty <= 0) return 0;
+  if (p.setupMode === 'monthly'){
+    return 200000 * clamp((35000 - qty) / 25000, 0, 1);
+  }
+  const goodPerLot = p.lot * (1 - p.defect / 100);
+  return (2 * rate + 150000) * Math.max(1, qty / goodPerLot);
+}
+
 function compute(p, typeKey){
-  const T = TYPES[typeKey], M = MATS[p.mat], lay = layout(p), n = p.cav;
+  const T = typeKey === 'std' ? {...TYPES.std, life:p.stdLife} : TYPES[typeKey];
+  const M = MATS[p.mat], lay = layout(p), n = p.cav;
   const A1 = p.L*p.W/100;
   const cf = 0.7 + 0.2*(p.cx-1);
   const rep = 1 + 0.6*(n-1);
@@ -611,7 +644,8 @@ function compute(p, typeKey){
   const slidePer = 1600000 + p.H*12000 + (p.L+p.W)/2*3000;
   const slide = p.slides * slidePer * rep * T.work;
   const lifter = p.lifters * (900000 + p.H*6000) * rep * T.work;
-  const hot = p.runner==='hot' ? (n>1 ? 5000000 : 0) + n*3200000 : 0;
+  const hotEstimate = (n>1 ? 5000000 : 0) + n*3200000;
+  const hot = p.runner==='hot' ? (p.hotInput ?? hotEstimate) : 0;
   const texture = p.finish==='texture' ? n*(600000 + A1*800) : 0;
   const press = pickPress(p, M);
   const trial = T.trials * (4*press.rate + 100000);
@@ -624,16 +658,17 @@ function compute(p, typeKey){
   const shellMm3 = (p.L*p.W + 2*p.H*(p.L+p.W)) * p.t * (0.85 + 0.08*p.cx);
   const w = p.wOverride || shellMm3/1000*M.rho;
   const runnerRatio = p.runner==='hot' ? 0.02 : 0.12 + 0.03*n;
-  const shotG = w*n*(1+runnerRatio);
+  const shotG = w*n + (p.runnerInput ?? w*n*runnerRatio);
   const cool = M.cool * p.t*p.t * (p.runner==='hot' ? 0.9 : 1);
   const inject = 1.5 + shotG/60;
   const open = 5 + 1.2*p.slides + 0.8*p.lifters + (p.H>80 ? 1.5 : 0);
-  const cycle = cool + inject + open;
+  const cycle = p.cycleInput || (cool + inject + open);
   const yieldR = 1 - p.defect/100;
   const resin = shotG/n/1000 * p.price * 1.03;
   const machine = press.rate/3600 * cycle / n;
-  const setup = (2*press.rate + 150000) / p.lot;
-  const direct = (resin + machine + setup)/yieldR + p.post;
+  const setup = setupTotal(p,press.rate,p.qty)/p.qty;
+  const variable = (resin + machine)/yieldR + p.post;
+  const direct = variable + setup;
   const unit = direct*1.15;
 
   const shots = requiredShots(p.qty, p);
@@ -649,6 +684,7 @@ function compute(p, typeKey){
     if (p.finish==='gloss') designWarnings.push('거울 같은 고광택은 간이 금형 강재로 유지하기 어렵습니다.');
   }
   const warns = [...designWarnings];
+  if (p.setupMode==='monthly' && p.qty<1000) warns.push('동명산업은 월 1,000개 미만을 별도 견적으로 안내합니다. 여기서는 20만 원 준비비를 가정한 외삽값입니다.');
   if (press.over) warns.push(`필요한 누르는 힘이 ${num(press.need)}톤으로 준비된 가장 큰 사출기(1,300톤)를 넘습니다. 1,300톤 임률을 임시 적용한 값입니다. 설비와 비용을 업체에 확인하세요.`);
   if ((p.mat==='PA66GF'||p.mat==='PBTGF') && typeKey!=='pre') warns.push('유리섬유 소재는 금형을 빨리 닳게 해서 정밀 금형(열처리 강재)을 권합니다.');
   if (p.t > 4) warns.push('살두께가 4mm를 넘으면 표면이 움푹 꺼지거나 기포가 생기기 쉽고 식는 데 오래 걸립니다.');
@@ -660,7 +696,7 @@ function compute(p, typeKey){
   const tooling = mold * sets;
   const production = unit * p.qty;
   return {p,T,M,lay,press,w,shotG,cycle,cool,unit,mold,shots,sets,lead,warns,designWarnings,
-    tooling, production, total:tooling + production,
+    tooling, production, variable, total:tooling + production,
     moldItems:[
       ['몰드베이스 (금형 틀)', base, `${lay.Wm}×${lay.Lm}×${lay.Hm}mm, 약 ${num(steelKg)}kg${typeKey==='qdm'?' (공용 틀 분담)':''}`],
       ['코어·캐비티 가공', core, `${T.steel}, ${n}캐비티`],
@@ -675,7 +711,7 @@ function compute(p, typeKey){
     unitItems:[
       ['플라스틱 원료', resin/yieldR, `${num(shotG/n,1)}g (러너 포함) × ${num(p.price)}원/kg`],
       ['사출기 사용료', machine/yieldR, `${press.ton}톤 ${num(press.rate)}원/시간`],
-      ['작업 준비비 분담', setup/yieldR, `로트 ${num(p.lot)}개`],
+      ['작업 준비비 분담', setup, p.setupMode==='monthly'?'월 주문량 기준':`로트 ${num(p.lot)}개 · 최소 1회`],
       ['후가공·포장', p.post, ''],
       ['관리비·이윤', direct*0.15, '15%'],
     ]};
@@ -687,7 +723,12 @@ function pickPress(p, M){
   const [ton,rate] = hit || PRESSES[PRESSES.length-1];
   return {need, ton, rate, over:!hit};
 }
-const totalCost = (r,Q) => r.mold*moldSets(requiredShots(Q, r.p), r.T.life) + r.unit*Q;
+function totalCost(r,Q){
+  const sets = moldSets(requiredShots(Q,r.p),r.T.life);
+  if (!Q) return r.mold;
+  const setup = setupTotal(r.p,r.press.rate,Q)/Q;
+  return r.mold*sets + (r.variable + setup)*1.15*Q;
+}
 
 // ---------- SVG 도우미
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -1008,7 +1049,7 @@ function table(id, rows, sumLabel, sumVal, fmt){
     + (sumLabel ? `<tr class="sum"><td>${sumLabel}</td><td>${fmt(sumVal)}</td></tr>` : '');
 }
 
-// 사출 단가가 같고 일반 금형의 수명은 간이의 10배입니다.
+// 사출 단가가 같고 일반 금형의 수명 선택지는 간이 수명의 정수배입니다.
 // 일반 금형 한 벌 가격으로 살 수 있는 간이 금형을 모두 쓴 다음 첫 양품에서 역전됩니다.
 function firstStandardWin(q, s){
   const shots = Math.floor(s.mold / q.mold) * q.T.life;
@@ -1047,10 +1088,13 @@ function drawCompare(p, quotes){
         d += 'L' + point(qty, totalCost(r,qty));
       }
     } else {
+      const breaks = p.setupMode==='monthly' ? [1,10000,35000] : [1,Math.round(p.lot*(1-p.defect/100))];
       for (let i=1; i<sets; i++){
         const at = acceptedCapacity(i*r.T.life,p) + 1;
-        d += 'L' + point(at-1, totalCost(r,at-1));
-        d += 'L' + point(at, totalCost(r,at));
+        breaks.push(at-1,at);
+      }
+      for (const qty of breaks.sort((a,b)=>a-b)){
+        if (qty>0 && qty<maxQ) d += 'L' + point(qty, totalCost(r,qty));
       }
     }
     d += 'L' + point(maxQ, totalCost(r,maxQ));
@@ -1067,6 +1111,18 @@ function drawCompare(p, quotes){
   $('cmpText').textContent = cross
     ? `양품 ${num(cross)}개에서 일반 금형의 총비용이 처음으로 간이 금형보다 낮아집니다.`
     : '일반 금형의 총비용이 간이 금형보다 낮아지는 구간이 없습니다.';
+  const reference = $('marketRange');
+  reference.hidden = p.cav !== 1 || s.press.over;
+  if (!reference.hidden){
+    const size = Math.max(p.L,p.W,p.H);
+    const [low,high] = size<=100 ? [500,1500] : size<300 ? [1500,4000] : [4000,null];
+    const range = high ? `${num(low)}~${num(high)}만 원` : `${num(low)}만 원 이상`;
+    const price = s.mold/10000;
+    let position = '범위 안';
+    if (price<low) position = `하한보다 ${num(100*(1-price/low),1)}% 낮음`;
+    if (high && price>high) position = `상한보다 ${num(100*(price/high-1),1)}% 높음`;
+    reference.textContent = `일반 금형 1벌 ${man(s.mold)} · 한국전자기술 공개 범위 ${range} (${position}). 최장변 ${size}mm로 분류한 참고치로 형상·강재 차이가 있습니다.`;
+  }
   $('cmpLimit').textContent = q.designWarnings.join(' ');
   $('cmpLimit').hidden = !q.designWarnings.length;
 
@@ -1144,6 +1200,14 @@ function showError(message, field){
 
 function render(){
   last = null;
+  const monthly = f.elements.setupMode.value === 'monthly';
+  f.elements.hotInput.readOnly = f.elements.runner.value !== 'hot';
+  f.elements.lot.readOnly = monthly;
+  f.elements.hotInput.closest('label').style.display = f.elements.hotInput.readOnly ? 'none' : '';
+  f.elements.lot.closest('label').style.display = monthly ? 'none' : '';
+  $('setupHint').textContent = monthly
+    ? '양품 수량을 월 주문량으로 봅니다. 로트 대신 월 준비비만 적용합니다. 업체의 할인과 검사·포장 조건은 별도입니다.'
+    : '성형 수량 기준 로트로 준비비를 배분합니다. 한 로트 미만이라도 준비비 1회분을 반영합니다.';
   const field = validateInputs();
   if (field){
     const label = field.closest('label').firstChild.textContent;
@@ -1154,7 +1218,7 @@ function render(){
   const p = read();
   const quotes = {qdm:compute(p,'qdm'), std:compute(p,'std'), pre:compute(p,'pre')};
   const r = quotes[p.type];
-  if (Object.values(quotes).some(item=>!Number.isSafeInteger(Math.round(item.total)))){
+  if (Object.values(quotes).some(item=>!Number.isSafeInteger(Math.round(item.total)) || !Number.isFinite(item.shotG))){
     showError('계산 가능한 금액을 초과했습니다. 수량, 무게와 단가를 확인하세요.');
     return;
   }
@@ -1167,6 +1231,10 @@ function render(){
   $('moldTotal').innerHTML = man(r.tooling).replace(/ 원$/,'<small>원</small>');
   $('moldSub').textContent = `${num(r.sets)}벌 (교체 ${num(r.sets-1)}회) · 첫 금형 약 ${Math.round(r.lead)}~${Math.round(r.lead+2)}주`;
   $('conditions').textContent = `살두께 ${p.t}mm · 복잡도 ${p.cx}/5 · 슬라이드 ${p.slides}개 · 경사핀 ${p.lifters}개 · ${FINISH[p.finish].name} · ${p.runner==='hot'?'핫러너':'콜드러너'}`;
+  $('conditions').textContent += ` · 일반 수명 ${num(p.stdLife)}회 · ${monthly?'월 주문량별 준비비':'로트별 준비비'}`;
+  if (p.runner==='hot' && p.hotInput!=null) $('conditions').textContent += ` · 핫러너 직접 입력 ${won(p.hotInput)}`;
+  if (p.runnerInput!=null) $('conditions').textContent += ` · 러너 ${p.runnerInput}g/쇼트`;
+  if (p.cycleInput) $('conditions').textContent += ` · 실측 ${p.cycleInput}초`;
   $('unitTotal').innerHTML = num(r.unit,1).replace(/\.0$/,'') + '<small>원</small>';
   $('unitSub').textContent = `금형비 제외 · 제품 무게 ${num(r.w,1)}g`;
   $('allTotal').innerHTML = `금형비 포함 총 <b>약 ${man(r.total)}</b> · 양품 1개당 <b>${won(r.total/p.qty)}</b> (부가세 별도)`;
@@ -1187,7 +1255,7 @@ function render(){
     ['제품 무게', num(r.w,1)+'g', p.wOverride?'직접 입력':'모양으로 추정'],
     ['한 번 찍는 양', num(r.shotG,1)+'g', `${p.cav}개 + 러너`],
     ['필요한 누르는 힘', num(r.press.need,1)+'톤', r.press.over?'설비 범위 초과':`${r.press.ton}톤 사출기 사용`],
-    ['한 번 찍는 시간', num(r.cycle,1)+'초', `식히는 시간 ${num(r.cool,1)}초 포함`],
+    ['한 번 찍는 시간', num(r.cycle,1)+'초', p.cycleInput?'실측값':`식히는 시간 ${num(r.cool,1)}초 포함`],
     ['시간당 생산', num(3600/r.cycle*p.cav*(1-p.defect/100))+'개', '불량 제외'],
   ].map(([k,v,d])=>`<tr><td>${k}<span class="d">${d}</span></td><td>${v}</td></tr>`).join('');
 
@@ -1225,7 +1293,7 @@ f.addEventListener('click', e=>{
   const pb = e.target.closest('[data-preset]');
   if (pb){
     const pr = PRESETS[Number(pb.dataset.preset)];
-    load({...pr, wOverride:'', price:MATS[pr.mat].price});
+    load({...pr, runnerInput:'',cycleInput:'',hotInput:'', wOverride:'', price:MATS[pr.mat].price});
     render();
     return;
   }
@@ -1269,13 +1337,13 @@ function quoteText(p,r){
     $('conditions').textContent,
     `양품 ${num(p.qty)}개 · ${p.cav}캐비티 · 불량률 ${p.defect}% · 필요 사출 ${num(r.shots)}회`,
     `금형 제작비 ${won(r.tooling)} (${won(r.mold)} × ${num(r.sets)}벌, 교체 ${num(r.sets-1)}회) · 수명 ${num(r.T.life)}회/벌`,
-    `사출비 ${won(r.production)} (개당 약 ${num(r.unit,1)}원) · 로트 ${num(p.lot)}개 · 후가공 ${won(p.post)}/개`,
+    `사출비 ${won(r.production)} (개당 약 ${num(r.unit,1)}원) · ${p.setupMode==='monthly'?'월 주문 기준':`로트 ${num(p.lot)}개`} · 후가공 ${won(p.post)}/개`,
     `수지 ${won(p.price)}/kg · 제품 ${num(r.w,1)}g (${p.wOverride?'직접 입력':'자동 추정'}) · ${r.press.ton}톤 · ${num(r.cycle,1)}초/쇼트`,
     `예상 총비용 ${won(r.total)} · 개당 ${won(r.total/p.qty)} (금형 포함, 부가세 별도)`,
     `첫 금형 약 ${Math.round(r.lead)}~${Math.round(r.lead+2)}주 · ${$('schedBig').textContent}`,
     document.querySelector('.sched .hint').textContent,
     ...r.warns.map(message=>'※ '+message),
-    '가상 견적으로 실제 업체 견적과 ±30% 이상 차이가 날 수 있습니다.'
+    '예산용 추정액이며 실제 업체 견적은 도면과 계약 조건에 따라 달라집니다.'
   ].join('\n');
 }
 
