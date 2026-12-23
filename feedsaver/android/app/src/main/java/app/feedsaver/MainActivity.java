@@ -15,8 +15,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import app.feedsaver.core.Errors;
-import app.feedsaver.core.Links;
 import app.feedsaver.core.Platform;
 
 /** 첫 화면: 사용법, 로그인 상태, 링크 붙여넣어 받기. */
@@ -159,10 +157,11 @@ public class MainActivity extends Activity {
 
     private void saveLink() {
         String text = link.getText().toString();
-        if (Links.parse(text) == null && Links.shareUrl(text) == null) {
-            Toast.makeText(this, Errors.UNSUPPORTED, Toast.LENGTH_LONG).show();
+        if (text.trim().isEmpty()) {
+            Toast.makeText(this, "게시물 링크를 붙여넣어 주세요.", Toast.LENGTH_SHORT).show();
             return;
         }
+        // 지원하지 않는 링크도 저장 창에서 알려야 [오류 복사]를 쓸 수 있다.
         startActivity(new Intent(this, ShareActivity.class).putExtra(Intent.EXTRA_TEXT, text));
         link.setText("");
     }

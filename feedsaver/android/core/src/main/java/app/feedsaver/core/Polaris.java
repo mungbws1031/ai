@@ -202,6 +202,7 @@ public final class Polaris {
                 }
             }
         }
+        if (!reel && MediaParser.coverOnly(item)) return null;
         Parsed p = MediaParser.fromPost(item);
         if (reel && !usable(p, true)) {
             String url = item.optString("video_url", "");

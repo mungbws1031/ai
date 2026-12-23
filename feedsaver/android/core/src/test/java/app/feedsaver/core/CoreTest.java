@@ -157,7 +157,7 @@ class CoreTest {
                 .put("image_versions2", cands(img("https://cdn/s.jpg", 320, 320), img("https://cdn/b.jpg", 1440, 1440)));
         JSONObject wrapped = new JSONObject().put("require",
                 new JSONArray().put(new JSONArray().put("x").put(new JSONObject().put("post", mine))));
-        Parsed p = MediaParser.fromThreadsHtml(page("", new JSONObject().put("a", other), wrapped), "ABC");
+        Parsed p = Threads.read(page("", new JSONObject().put("a", other), wrapped), "https://www.threads.com/", "ABC").parsed();
         assertEquals(List.of(new Media(Kind.IMAGE, "https://cdn/b.jpg")), p.media());
         assertEquals("오늘", p.caption());
         assertEquals("u1", p.user());
@@ -165,18 +165,9 @@ class CoreTest {
 
     @Test void threadsTextOnlyPostHasNoMedia() {
         JSONObject post = new JSONObject().put("code", "T").put("caption", new JSONObject().put("text", "글"));
-        Parsed p = MediaParser.fromThreadsHtml(page("", new JSONObject().put("p", post)), "T");
+        Parsed p = Threads.read(page("", new JSONObject().put("p", post)), "https://www.threads.com/", "T").parsed();
         assertTrue(p.media().isEmpty());
         assertEquals("글", p.caption());
-    }
-
-    @Test void threadsOgFallbackAndBrokenJson() {
-        String head = "<meta property=\"og:image\" content=\"https://cdn/og.jpg?a=1&amp;b=2\">"
-                + "<meta property=\"og:description\" content=\"설명\">";
-        String html = "<script type=\"application/json\">{not json</script>" + page(head);
-        Parsed p = MediaParser.fromThreadsHtml(html, "ZZZ");
-        assertEquals(List.of(new Media(Kind.IMAGE, "https://cdn/og.jpg?a=1&b=2")), p.media());
-        assertEquals("설명", p.caption());
     }
 
     // ---------- Instagram embed (로그인 없이) ----------

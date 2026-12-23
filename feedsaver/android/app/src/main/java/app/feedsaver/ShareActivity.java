@@ -43,7 +43,7 @@ public class ShareActivity extends Activity {
             fail(Errors.UNSUPPORTED);
             return;
         }
-        title.setText(post == null || post.platform() == Platform.INSTAGRAM ? "인스타그램에서 받는 중" : "스레드에서 받는 중");
+        title.setText((post == null ? share.startsWith(Session.IG) : post.platform() == Platform.INSTAGRAM) ? "인스타그램에서 받는 중" : "스레드에서 받는 중");
         new Thread(() -> run(share == null ? text : null, share), "feedsaver-download").start();
     }
 

@@ -9,8 +9,10 @@ public final class Report {
 
     private Report() {}
 
-    public static String text(String version, String android, boolean loggedIn, String shared, String message) {
-        return "피드세이버 " + version + " · 안드로이드 " + android + " · 인스타 로그인" + (loggedIn ? "함" : " 안 함")
+    public static String text(String version, String android, boolean loggedIn, boolean threadsLoggedIn, String shared, String message) {
+        boolean threads = shared != null && shared.contains("threads.");
+        return "피드세이버 " + version + " · 안드로이드 " + android + (threads ? " · 스레드 로그인" : " · 인스타 로그인")
+                + ((threads ? threadsLoggedIn : loggedIn) ? "함" : " 안 함")
                 + "\n" + link(shared) + "\n" + message;
     }
 

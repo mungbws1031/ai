@@ -16,7 +16,8 @@ final class LastError {
     private LastError() {}
 
     static void save(Context c, String shared, String message) {
-        String report = Report.text(version(c), Build.VERSION.RELEASE, Session.loggedIn(Platform.INSTAGRAM), shared, message);
+        String report = Report.text(version(c), Build.VERSION.RELEASE, Session.loggedIn(Platform.INSTAGRAM),
+                Session.loggedIn(Platform.THREADS), shared, message);
         prefs(c).edit().putString(KEY, report).apply();
     }
 

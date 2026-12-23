@@ -15,7 +15,13 @@ public final class Links {
     private static final Pattern LOGIN_NEXT = Pattern.compile(
             "https://www\\.instagram\\.com/accounts/login/?\\?(?:[^#]*&)?next=([^&#]+)");
     private static final Pattern THREADS = Pattern.compile(
-            "https?://(?:www\\.)?threads\\.(?:net|com)/@([\\w.]+)/post/([\\w-]+)");
+            "https?://(?:www\\.)?threads\\.(?:net|com)/(?:@?([\\w.]+)/post|t)/([\\w-]+)");
+    /** 스레드 앱의 '링크 복사'가 주는 주소. 뒤의 글자는 게시물 코드가 아니다. */
+    private static final Pattern THREADS_SHARE = Pattern.compile(
+            "https?://(?:www\\.)?threads\\.(?:net|com)/(share/[\\w-]+)");
+    /** 페이지가 스스로 밝힌 주소만. 본문에는 다른 게시물 주소도 많다. */
+    private static final Pattern PAGE_ADDRESS = Pattern.compile(
+            "<(?:meta[^>]+property=\"og:url\"[^>]+content|link[^>]+rel=\"canonical\"[^>]+href)=\"([^\"]+)\"");
 
     private Links() {}
 
@@ -23,7 +29,9 @@ public final class Links {
     public static String shareUrl(String text) {
         if (text == null) return null;
         Matcher m = SHARE.matcher(text);
-        return m.find() ? "https://www.instagram.com/" + m.group(1) : null;
+        if (m.find()) return "https://www.instagram.com/" + m.group(1);
+        m = THREADS_SHARE.matcher(text);
+        return m.find() ? "https://www.threads.com/" + m.group(1) : null;
     }
 
     /** 공유용 주소를 열었을 때 도착한 주소 → 게시물 주소. 로그인 화면으로 갔으면 next 값에서 찾는다. */
@@ -42,6 +50,20 @@ public final class Links {
         return m.find() ? m.group(0) : null;
     }
 
+    /** 스레드 공유 주소를 열었을 때 도착한 주소나 그 페이지가 밝힌 주소 → 게시물 주소. 없으면 null. */
+    public static String threadsPost(String url, String html) {
+        if (url != null) {
+            Matcher m = THREADS.matcher(url);
+            if (m.find()) return m.group();
+        }
+        Matcher page = PAGE_ADDRESS.matcher(html == null ? "" : html);
+        while (page.find()) {
+            Matcher m = THREADS.matcher(page.group(1).replace("&#064;", "@").replace("&#x40;", "@"));
+            if (m.find()) return m.group();
+        }
+        return null;
+    }
+
     public static Post parse(String text) {
         if (text == null) return null;
         Matcher m = INSTAGRAM.matcher(text);
@@ -49,7 +71,7 @@ public final class Links {
             return new Post(Platform.INSTAGRAM, m.group(1) != null ? m.group(1) : "_", m.group(3));
         }
         m = THREADS.matcher(text);
-        if (m.find()) return new Post(Platform.THREADS, m.group(1), m.group(2));
+        if (m.find()) return new Post(Platform.THREADS, m.group(1) != null ? m.group(1) : "_", m.group(2));
         return null;
     }
 
