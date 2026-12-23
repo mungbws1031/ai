@@ -258,6 +258,28 @@ class QuoteTest(TestCase):
             self.page.set_viewport_size({"width": width, "height": 850})
             self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), width)
 
+    def test_default_budget_and_migration(self):
+        self.page.reload()
+        self.assertFalse(self.page.locator(".adv").evaluate("el=>el.open"))
+        self.choose("slides", 0)
+        self.choose("cav", 1)
+        for dims, price in [((200,150,50),15000000), ((400,300,60),40000000)]:
+            for key, value in zip("LWH", dims):
+                self.fill(key,value)
+            self.assertEqual(self.page.evaluate("last.r.mold"),price)
+            self.assertIn("예비비 포함",self.text("#moldSub"))
+        self.page.evaluate("""localStorage.setItem(STORE, JSON.stringify({
+            budgetMode:'cost', cav:'1', slides:'0', L:'200', W:'150', H:'50', qty:'12345'
+        }))""")
+        self.page.reload()
+        self.assertEqual(self.page.evaluate("[last.p.qty,last.r.mold]"),[12345,15000000])
+        self.page.locator(".adv summary").click()
+        self.page.locator("[name=budgetMode]").select_option("cost")
+        self.page.reload()
+        self.assertEqual(self.page.evaluate("last.r.mold"),11970000)
+        self.page.locator("#resetBtn").click()
+        self.assertEqual(self.page.locator("[name=budgetMode]").input_value(),"reserve")
+
     def test_size_budget(self):
         self.choose("slides", 0)
         self.choose("cav", 1)
@@ -297,7 +319,7 @@ class QuoteTest(TestCase):
         for amount, msg in [(0,"정수"),(11970000,"같습니다"),(10000000,"높습니다"),(15000000,"20.2%")]:
             actual.fill(str(amount))
             self.assertIn(msg,self.text("#actualDelta"))
-        self.page.locator("[name=budgetMode]").select_option("reserve")
+        self.page.locator("[name=budgetMode]").select_option("cost")
         self.assertIn("20.2%",self.text("#actualDelta"))
         self.assertNotIn("actualPrice",self.page.evaluate("JSON.stringify(localStorage)"))
         self.fill("H",51)
