@@ -23,13 +23,13 @@
 ## 문서
 | ID | 문서 | 상태 |
 |---|---|---|
-| EV-001 | 근거 조사 `../docs/superpowers/specs/2026-12-01-paeng-dtx-sad-evidence.md` | 1·2차 완료, 수치는 초록 기준 |
+| EV-001 | 근거 조사 `../docs/superpowers/specs/2026-12-01-paeng-dtx-sad-evidence.md` | 1~3차 완료, 확인 상태는 표에 표시 |
 | IU-001 | [사용 목적(Intended Use)](docs/01-intended-use.md) | 초안 v0.1 |
 | DC-001 | [치료 설계 개념 (CBT ↔ 게임 매핑, SW 안전등급 가정)](docs/02-design-concept.md) | 초안 v0.1 |
 | RM-001 | [위험관리 1차 (ISO 14971)](docs/03-risk-management.md) | 초안 v0.1 |
 | CL-001 | [평가지표·탐색 임상 개략](docs/04-clinical-endpoints.md) | 초안 v0.1 |
 | RA-001 | [식약처 사전 상담 질문 목록](docs/05-mfds-presub-questions.md) | 초안 v0.1 |
-| PA-001 | [선행기술(특허) 사전 조사](docs/06-prior-art-survey.md) | v0.1, 특허 원문 미확인 |
+| PA-001 | [선행기술(특허) 사전 조사](docs/06-prior-art-survey.md) | v0.2, 미국 특허 3건 청구항 확인 |
 
 ## 공개 저장소 주의
 이 저장소는 **공개(public)** 다. 특허를 노릴 만한 기술적 처리 방식(노출 단계 자동 조절, 반응 기반 장면 선택, 아바타 거리 전환 규칙 등)은 출원 전에는 여기에 상세히 쓰지 않고 **'특허 검토 대상 — 상세 비공개'** 로만 표시한다.
