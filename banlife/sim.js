@@ -50,7 +50,9 @@
     BREAKUP_LIKE: 15,              // 돕는 친구 0명 + 평균 마음 이것 미만 → 모둠 해체
     STARS: { 5: [40, 70, 88], 15: [70, 125, 150] }, // 별 1·2·3 기준
     V_LIKE: 0.5, V_BUDDY: 20, V_VIS: 60, V_MIS: 0.3, V_RIVAL_BASE: 25, V_RIVAL_VIS: 40, V_RAND: 20, V_WIN: 6,
-    END_FRIENDS: 40, END_LEADER_STARS: 5, END_RIVAL_FRIEND: 50,
+    // '모두의 친구': 평균 마음이 END_FRIENDS 이상이거나, 단짝이 END_BUDDIES명 이상이면서 평균 END_FRIENDS_CARE 이상.
+    // 한 주에 놀기 1칸만 넣어도 평균이 50 안팎이 되므로, 40 하나로 자르면 '나답게'가 나올 자리가 없다.
+    END_FRIENDS: 60, END_FRIENDS_CARE: 40, END_BUDDIES: 4, END_LEADER_STARS: 5, END_RIVAL_FRIEND: 50,
   };
   const ENDING_ORDER = ['president', 'leader', 'friends', 'myself', 'breakup', 'alone'];
   const CRISES = ['breakup', 'alone'];
@@ -332,11 +334,15 @@
   }
 
   function totalStars(s) { return Object.values(s.stars).reduce((a, b) => a + b, 0); }
+  function isEveryonesFriend(s) {
+    const avg = avgLike(s);
+    return avg >= E.END_FRIENDS || (avg >= E.END_FRIENDS_CARE && buddies(s).length >= E.END_BUDDIES);
+  }
   function badgesOf(s) {
     const b = [];
     if (s.president) b.push('president');
     if (totalStars(s) >= E.END_LEADER_STARS) b.push('leader');
-    if (avgLike(s) >= E.END_FRIENDS) b.push('friends');
+    if (isEveryonesFriend(s)) b.push('friends');
     if (s.kids[RIVAL].like >= E.END_RIVAL_FRIEND) b.push('rivalFriend');
     if (buddies(s).length) b.push('buddy');
     return b;
@@ -344,7 +350,7 @@
   function finalEnding(s) {
     if (s.president) return 'president';
     if (totalStars(s) >= E.END_LEADER_STARS) return 'leader';
-    if (avgLike(s) >= E.END_FRIENDS) return 'friends';
+    if (isEveryonesFriend(s)) return 'friends';
     return 'myself';
   }
 

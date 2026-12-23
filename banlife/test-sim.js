@@ -246,6 +246,17 @@ t('손들기도 하는 균형형만 반장·모둠장이 자주 나온다', () =
   const a = run('balancedRaise', 0).c, b = run('balanced', 0).c;
   assert.ok((a.leader || 0) + (a.president || 0) > (b.leader || 0) + (b.president || 0));
 });
+t("무난한 한 해면 '나답게'가 나온다(위기 없이 easygoing ≥80%, quiet ≥30%)", () => {
+  const a = run('easygoing', 0), b = run('quiet', 0);
+  assert.ok((a.c.myself || 0) >= 80 && a.crisis === 0, JSON.stringify(a));
+  assert.ok((b.c.myself || 0) >= 30 && b.crisis === 0, JSON.stringify(b));
+});
+t("친구를 챙기거나 잘 어울리면 '나답게'가 아니라 더 좋은 엔딩(≥90%)", () => {
+  for (const name of ['balanced', 'balancedRaise', 'carer', 'playOnly']) {
+    const c = run(name, 0).c;
+    assert.ok((c.president || 0) + (c.leader || 0) + (c.friends || 0) >= 90, name + ' ' + JSON.stringify(c));
+  }
+});
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

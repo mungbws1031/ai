@@ -39,6 +39,7 @@ async function run(width, height, tag, mode) {
         while (await p.locator(`[data-act=dec][data-k=${k}]:not([disabled])`).count()) await p.click(`[data-act=dec][data-k=${k}]`);
       const w = save.week;
       const plan = mode === 'study' ? { study: 5 }
+        : mode === 'easygoing' ? { study: 2, play: 1, rest: 2 }
         : save.energy < 25 ? { study: 2, play: 1, rest: 2 }
         : w % 4 === 2 ? { study: 2, play: 1, look: 1, rest: 1 } : { study: 2, raise: 1, play: 1, care: 1 };
       for (const [k, n] of Object.entries(plan)) for (let i = 0; i < n; i++) await p.click(`[data-act=inc][data-k=${k}]`);
@@ -63,7 +64,7 @@ async function run(width, height, tag, mode) {
         if (txt.startsWith(ev.replace(/\{.*$/, '').slice(0, 6))) st.previewMatch++; else errors.push('preview mismatch ' + preview);
       }
       const n = await p.locator('[data-act=choose]').count();
-      await p.click(`[data-act=choose] >> nth=${mode === 'study' ? 0 : Math.min(1, n - 1)}`);
+      await p.click(`[data-act=choose] >> nth=${mode !== 'balanced' ? 0 : Math.min(1, n - 1)}`);
       st.weeks++;
       continue;
     }
@@ -81,7 +82,12 @@ async function run(width, height, tag, mode) {
       await p.click('[data-act=retry]');
       continue;
     }
-    if (await has('[data-act=home]')) { await shot('end'); break; }
+    if (await has('[data-act=home]')) {
+      await shot('end');
+      st.ending = await p.evaluate(() => JSON.parse(localStorage.getItem('banlife.save.v1') || '{}').game?.ending || null);
+      st.stamp = await p.locator('.stamp').innerText();
+      break;
+    }
     errors.push('stuck: ' + (await p.locator('body').innerText()).slice(0, 80));
     break;
   }
@@ -99,12 +105,15 @@ async function run(width, height, tag, mode) {
 }
 
 (async () => {
-  const runs = [await run(390, 844, 'phone', 'balanced'), await run(1280, 800, 'pc', 'balanced'), await run(390, 844, 'phone-study', 'study')];
+  const runs = [await run(390, 844, 'phone', 'balanced'), await run(1280, 800, 'pc', 'balanced'),
+    await run(390, 844, 'phone-easy', 'easygoing'), await run(1280, 800, 'pc-easy', 'easygoing'),
+    await run(390, 844, 'phone-study', 'study')];
   let bad = 0;
   for (const r of runs) {
     console.log(JSON.stringify({ ...r, errors: r.errors.slice(0, 5) }));
     if (r.errors.length || r.external.length || r.maxOverflow > 0) bad++;
     if (r.mode === 'balanced' && (r.weeks < 20 || r.crises)) { console.log('  expected a full year without crisis'); bad++; }
+    if (r.mode === 'easygoing' && r.stamp !== '나답게') { console.log("  expected the '나답게' ending"); bad++; }
     if (r.mode === 'study' && !r.crises) { console.log('  expected a crisis for study-only'); bad++; }
     if (r.mode === 'balanced' && r.previews !== r.previewMatch) bad++;
   }
