@@ -52,7 +52,8 @@ public final class Threads {
         if (!posts.isEmpty()) return best(posts);
         if (url.contains("error=invalid_post")) return fail(GONE);
         if (url.contains("threads.com/login") || html.contains("BarcelonaLoginRoute")) return fail(LOGIN);
-        if (html.contains("BarcelonaGeoBlockedErrorRoot")) return fail(RESTRICTED);
+        String restricted = restricted(html, code);
+        if (restricted != null) return fail(restricted);
         if (html.contains("Barcelona404ErrorRoot") && !html.contains("initialRouteInfo")) return fail("빈화면");
         return fail(NO_DATA);
     }
@@ -61,12 +62,15 @@ public final class Threads {
     public static Page fromGraphql(String json, String code) {
         if (json.startsWith("for (;;);")) json = json.substring(9);
         List<JSONObject> posts = new ArrayList<>();
+        boolean refused;
         try {
-            collect(new JSONObject(json), code, posts);
+            JSONObject reply = new JSONObject(json);
+            refused = reply.isNull("data");
+            collect(reply, code, posts);
         } catch (JSONException e) {
             return fail("읽을수없는응답");
         }
-        return posts.isEmpty() ? fail(NO_DATA) : best(posts);
+        return posts.isEmpty() ? fail(refused ? "조회거절" : NO_DATA) : best(posts);
     }
 
     public static String graphqlBody(String lsd, String code) {
@@ -96,6 +100,49 @@ public final class Threads {
 
     private static Page fail(String why) {
         return new Page(new Parsed(List.of(), "", null), why);
+    }
+
+    /** 화면에 실제로 띄운 것이 "일부 사용자는 볼 수 없는 콘텐츠" 안내인지. 이름만 들어 있는 페이지는 아니다. */
+    private static String restricted(String html, String code) {
+        Matcher m = JSON_SCRIPT.matcher(html);
+        while (m.find()) {
+            String text = m.group(1);
+            if (!text.contains("BarcelonaGeoBlockedErrorRoot") || !text.contains("initialRouteInfo")) continue;
+            try {
+                JSONObject view = shownView(new JSONObject(text));
+                if (view == null) continue;
+                JSONObject props = view.optJSONObject("props");
+                String pk = props == null ? "" : props.optString("mediaPk", "");
+                return pk.isEmpty() || pk.equals(Shortcode.toMediaId(code).toString()) ? RESTRICTED : RESTRICTED + "(다른글)";
+            } catch (JSONException ignored) {
+                // 다음 조각에서 찾는다.
+            }
+        }
+        return null;
+    }
+
+    private static JSONObject shownView(Object node) {
+        if (node instanceof JSONObject obj) {
+            JSONObject info = obj.optJSONObject("initialRouteInfo");
+            JSONObject route = info == null ? null : info.optJSONObject("route");
+            JSONObject view = route == null ? null : route.optJSONObject("rootView");
+            if (view != null) {
+                for (String key : new String[] {"resource", "entryPoint"}) {
+                    JSONObject part = view.optJSONObject(key);
+                    if (part != null && part.optString("__dr", "").startsWith("BarcelonaGeoBlockedErrorRoot.")) return view;
+                }
+            }
+            for (Iterator<String> it = obj.keys(); it.hasNext(); ) {
+                JSONObject found = shownView(obj.opt(it.next()));
+                if (found != null) return found;
+            }
+        } else if (node instanceof JSONArray arr) {
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject found = shownView(arr.opt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static void collect(Object node, String code, List<JSONObject> out) {

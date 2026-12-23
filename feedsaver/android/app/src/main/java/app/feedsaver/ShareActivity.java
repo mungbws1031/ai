@@ -28,6 +28,7 @@ public class ShareActivity extends Activity {
     private ProgressBar bar;
     private Button openApp, copy;
     private String shared;
+    private volatile String resolved;   // 공유 주소를 풀어서 찾은 게시물 주소
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -51,6 +52,7 @@ public class ShareActivity extends Activity {
     private void run(String text, String share) {
         try {
             String link = share == null ? text : Fetcher.resolveShare(this, share);
+            if (share != null) resolved = link;
             Post post = Links.parse(link);
             Parsed parsed = new Fetcher(this, Links.isReel(link)).fetch(post);
             if (parsed.media().isEmpty()) {
@@ -91,7 +93,7 @@ public class ShareActivity extends Activity {
         title.setText("저장하지 못했어요");
         title.setTextColor(ui.warn);
         status.setText(message);
-        LastError.save(this, shared, message);
+        LastError.save(this, shared, resolved == null ? message : message + "\n[찾은 게시물: " + resolved + "]");
         copy.setVisibility(android.view.View.VISIBLE);
         openApp.setVisibility(message != null && message.contains("로그인")
                 ? android.view.View.VISIBLE : android.view.View.GONE);

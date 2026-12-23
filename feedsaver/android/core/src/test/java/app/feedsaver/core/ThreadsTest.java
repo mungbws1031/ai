@@ -121,10 +121,26 @@ class ThreadsTest {
         assertEquals("로그인요구", Threads.read(shell, "https://www.threads.com/login?next=x", "ABC").why());
         assertEquals("로그인요구", Threads.read("..BarcelonaLoginRoute..", URL, "ABC").why());
         assertEquals("없는게시물", Threads.read(shell, "https://www.threads.com/?error=invalid_post", "ABC").why());
-        assertEquals("공개제한", Threads.read("BarcelonaGeoBlockedErrorRoot.react", URL, "ABC").why());
         assertEquals("빈화면", Threads.read("Barcelona404ErrorRoot.react", URL, "ABC").why());
         assertEquals("미디어없음", Threads.read(page(text(new JSONObject())), URL, "ABC").why());
         assertNull(Threads.read(page(photo(post("ABC"))), URL, "ABC").why());
+    }
+
+    private static String route(String root, String kind, String pk) {
+        JSONObject view = new JSONObject().put(kind, new JSONObject().put("__dr", root))
+                .put("props", new JSONObject().put("mediaPk", pk));
+        return "<script type=\"application/json\" data-sjs>" + new JSONObject().put("initialRouteInfo",
+                new JSONObject().put("route", new JSONObject().put("rootView", view))) + "</script>";
+    }
+
+    @Test void restrictedOnlyWhenThatScreenIsShownForThisPost() {
+        String id = Shortcode.toMediaId("ABC").toString();
+        assertEquals("공개제한", Threads.read(route("BarcelonaGeoBlockedErrorRoot.react", "resource", id), URL, "ABC").why());
+        assertEquals("공개제한", Threads.read(route("BarcelonaGeoBlockedErrorRoot.entrypoint", "entryPoint", id), URL, "ABC").why());
+        assertEquals("공개제한(다른글)", Threads.read(route("BarcelonaGeoBlockedErrorRoot.react", "resource", "9"), URL, "ABC").why());
+        // 쓰이지 않는 부품 목록에 이름만 있는 경우
+        assertEquals("게시물데이터없음", Threads.read("[\"BarcelonaGeoBlockedErrorRoot.react\"]"
+                + route("BarcelonaPermalink.react", "resource", id), URL, "ABC").why());
     }
 
     @Test void brokenScriptDoesNotStopTheSearch() {
@@ -139,7 +155,7 @@ class ThreadsTest {
         String json = new JSONObject().put("data", new JSONObject().put("data", new JSONObject().put("edges", new JSONArray()
                 .put(new JSONObject().put("node", new JSONObject().put("thread_items", new JSONArray().put(item))))))).toString();
         assertEquals(List.of(PHOTO), Threads.fromGraphql("for (;;);" + json, "ABC").parsed().media());
-        assertEquals("게시물데이터없음", Threads.fromGraphql("{\"data\":null,\"errors\":[]}", "ABC").why());
+        assertEquals("조회거절", Threads.fromGraphql("{\"data\":null,\"errors\":[]}", "ABC").why());
         assertEquals("읽을수없는응답", Threads.fromGraphql("<!DOCTYPE html>", "ABC").why());
     }
 
