@@ -1,7 +1,22 @@
 const path = require("path");
 const { pathToFileURL } = require("url");
 
+/* 첫 화면은 3D 골목이다. 골목을 보는 테스트가 아니면 '오늘' 화면에서 시작해 3D 를 띄우지 않는다
+   (앱이 새로고침 때 쓰는 화면 복원을 그대로 쓴다). 골목 테스트는 rawPlaywright 를 쓴다. */
+const START_TODAY = () => { try { if (window.top === window && !history.state && /index\.html$/.test(location.pathname)) history.replaceState({ v: "sense" }, ""); } catch (e) {} };
 function loadPlaywright() {
+  const pw = rawPlaywright();
+  const chromium = Object.create(pw.chromium, {
+    launch: { value: async (opts) => {
+      const browser = await pw.chromium.launch(opts), make = browser.newContext.bind(browser);
+      browser.newContext = async (o) => { const ctx = await make(o); await ctx.addInitScript(START_TODAY); return ctx; };
+      return browser;
+    } },
+  });
+  return { chromium, devices: pw.devices };
+}
+
+function rawPlaywright() {
   try {
     return require("playwright");
   } catch (e) {
@@ -64,4 +79,4 @@ async function toStep(page, n) {
   await page.waitForSelector(`#dishSheet .cook-card.now[data-step="${n}"]`);
 }
 
-module.exports = { NOW, toStep, openApp, engineSnapshot, APP_URL, pageUrl, loadPlaywright, toFind };
+module.exports = { rawPlaywright, NOW, toStep, openApp, engineSnapshot, APP_URL, pageUrl, loadPlaywright, toFind };
