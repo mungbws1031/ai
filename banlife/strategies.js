@@ -58,6 +58,12 @@ const STRATEGIES = {
     plan: (s) => (s.energy < 25 ? { study: 2, play: 1, rest: 2 } : { study: 2, play: 2, rest: 1 }),
     choose: pickGossip,
   },
+  // 무난한 한 해: 공부 조금, 하루는 같이 놀고, 넉넉히 쉰다. 사건은 나서지 않고 넘긴다 → '나답게'
+  easygoing: { plan: () => ({ study: 2, play: 1, rest: 2 }), choose: pick0 },
+  // 공부를 좀 더 하는 무난한 한 해 → '나답게' 또는 모둠장
+  quiet: { plan: (s) => (s.energy < 30 ? { study: 2, play: 1, rest: 2 } : { study: 3, play: 1, rest: 1 }), choose: pick0 },
+  // 놀기 없이 친구를 한 명씩 챙긴다 → 단짝이 많아져 '모두의 친구'
+  carer: { plan: (s) => ({ study: 2, care: 2, rest: 1, target: careTarget(s) }), choose: pickKind },
 };
 
 // 한 판: 위기면 다시 하기(최대 maxRetries). 결과 {ending, retries, crises:[...], weeks, state}
