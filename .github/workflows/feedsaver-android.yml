@@ -3,6 +3,7 @@ name: Build 피드세이버 Android APK
 # feedsaver/android 의 core 테스트를 돌리고 설치용 APK(app-debug.apk)를 만든다.
 # (클라우드 개발환경은 dl.google.com 차단으로 Android SDK를 받을 수 없어 CI에서 빌드)
 # 푸시는 테스트와 빌드만 수행한다. 릴리스 교체는 수동 실행에서 명시적으로 선택한다.
+# 커밋 메시지에 [test-apk] 가 있으면 정식 릴리스는 그대로 두고 'feedsaver-test' 릴리스에만 올린다.
 
 on:
   workflow_dispatch:
@@ -76,3 +77,15 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "피드세이버 (최신 빌드)" \
             --notes "폰에서 feedsaver.apk 를 눌러 내려받아 설치하세요. 브랜치: ${GITHUB_REF_NAME}, 커밋: ${GITHUB_SHA::7}"
+
+      - name: Publish to 'feedsaver-test' release
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[test-apk]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete feedsaver-test --yes --cleanup-tag || true
+          gh release create feedsaver-test feedsaver.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "피드세이버 (시험용)" \
+            --notes "정식 교체 전에 폰에서 확인하는 시험용 빌드예요. 커밋: ${GITHUB_SHA::7}"
