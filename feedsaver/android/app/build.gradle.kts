@@ -10,8 +10,8 @@ android {
         applicationId = "app.feedsaver"
         minSdk = 29          // 안드로이드 10+ : 저장 권한 없이 사진 폴더에 저장 가능
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
     }
 
     signingConfigs {
