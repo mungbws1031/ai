@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private TextView igStatus, thStatus;
     private Button igButton, thButton;
     private EditText link;
+    private Button copyError;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -94,13 +95,18 @@ public class MainActivity extends Activity {
         save.setOnClickListener(v -> saveLink());
         col.addView(byLink, ui.matchWrap(12));
 
-        // 아래: 로그아웃, 안내
+        copyError = ui.button("마지막 오류 복사", false);
+        copyError.setOnClickListener(v -> LastError.copy(this));
+        col.addView(copyError, ui.matchWrap(12));
+
+        // 아래: 로그아웃, 안내, 버전
         TextView logout = ui.text("모든 계정에서 로그아웃", 14, ui.accent, false);
         logout.setPadding(0, ui.dp(12), 0, ui.dp(12));
         logout.setOnClickListener(v -> confirmLogout());
         col.addView(logout, ui.matchWrap(16));
         col.addView(ui.text("개인 보관용이에요. 다른 사람의 게시물을 다시 올리거나 상업적으로 쓰지 마세요.",
                 12, ui.muted, false), ui.matchWrap(4));
+        col.addView(ui.text("버전 " + LastError.version(this), 12, ui.muted, false), ui.matchWrap(4));
 
         scroll.setBackgroundColor(ui.bg);
         setContentView(scroll);
@@ -110,6 +116,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshLogin();
+        copyError.setVisibility(LastError.exists(this) ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 
     private LinearLayout row(String name, TextView status, Button button) {

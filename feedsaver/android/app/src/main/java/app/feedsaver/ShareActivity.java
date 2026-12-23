@@ -18,6 +18,7 @@ import app.feedsaver.core.Links;
 import app.feedsaver.core.Parsed;
 import app.feedsaver.core.Platform;
 import app.feedsaver.core.Post;
+import app.feedsaver.core.Report;
 
 /** 인스타·스레드 '공유' → 피드세이버로 저장. 아래쪽 작은 창으로 진행 상황을 보여 주고 끝나면 닫힌다. */
 public class ShareActivity extends Activity {
@@ -25,7 +26,8 @@ public class ShareActivity extends Activity {
     private Ui ui;
     private TextView title, status;
     private ProgressBar bar;
-    private Button openApp;
+    private Button openApp, copy;
+    private String shared;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -34,6 +36,7 @@ public class ShareActivity extends Activity {
         buildSheet();
 
         String text = getIntent().getStringExtra(Intent.EXTRA_TEXT);
+        shared = text;
         Post post = Links.parse(text);
         String share = post == null ? Links.shareUrl(text) : null;
         if (post == null && share == null) {
@@ -68,11 +71,12 @@ public class ShareActivity extends Activity {
         } catch (Fetcher.FetchException e) {
             post(() -> fail(e.getMessage()));
         } catch (Exception e) {
-            post(() -> fail("저장하지 못했어요: " + e.getMessage()));
+            post(() -> fail(Report.problem(e)));
         }
     }
 
     private void done(Saver.Result r) {
+        LastError.clear(this);
         bar.setProgress(bar.getMax());
         title.setText("✓ 저장했어요");
         title.setTextColor(ui.ok);
@@ -87,6 +91,8 @@ public class ShareActivity extends Activity {
         title.setText("저장하지 못했어요");
         title.setTextColor(ui.warn);
         status.setText(message);
+        LastError.save(this, shared, message);
+        copy.setVisibility(android.view.View.VISIBLE);
         openApp.setVisibility(message != null && message.contains("로그인")
                 ? android.view.View.VISIBLE : android.view.View.GONE);
     }
@@ -122,10 +128,16 @@ public class ShareActivity extends Activity {
         bar.setIndeterminate(true);
         card.addView(bar, ui.matchWrap(14));
 
+        // 실패했을 때 가장 먼저 누를 버튼
+        copy = ui.button("오류 복사", true);
+        copy.setVisibility(android.view.View.GONE);
+        copy.setOnClickListener(v -> LastError.copy(this));
+        card.addView(copy, ui.matchWrap(14));
+
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.END);
-        openApp = ui.button("앱 열어 로그인", true);
+        openApp = ui.button("앱 열어 로그인", false);
         openApp.setPadding(ui.dp(16), 0, ui.dp(16), 0);
         openApp.setVisibility(android.view.View.GONE);
         openApp.setOnClickListener(v -> {
@@ -140,7 +152,7 @@ public class ShareActivity extends Activity {
         gap.rightMargin = ui.dp(8);
         row.addView(openApp, gap);
         row.addView(close);
-        card.addView(row, ui.matchWrap(14));
+        card.addView(row, ui.matchWrap(8));
 
         setContentView(outer);
     }
