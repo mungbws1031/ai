@@ -149,6 +149,11 @@ public final class Polaris {
                 Parsed found = candidate(obj, code, id, true, true);
                 if (found != null) return found;
             }
+            // 로그인한 게시물 페이지의 형식 (사진·여러 장). 게시물 코드가 정확히 같을 때만.
+            if (!reel && code != null && code.equals(obj.optString("code", "")) && complete(obj)) {
+                Parsed found = MediaParser.fromPost(obj);
+                if (!found.media().isEmpty()) return found;
+            }
             for (java.util.Iterator<String> it = obj.keys(); it.hasNext(); ) {   // keySet()은 안드로이드에 없음
                 String key = it.next();
                 if ("xig_polaris_media".equals(key)) continue;
@@ -162,6 +167,14 @@ public final class Polaris {
             }
         }
         return null;
+    }
+
+    /** 영상·여러 장 게시물인데 표지만 들어 있는 요약 정보는 쓰지 않는다. */
+    private static boolean complete(JSONObject item) {
+        int type = item.optInt("media_type", 0);
+        JSONArray list = type == 2 ? item.optJSONArray("video_versions")
+                : type == 8 ? item.optJSONArray("carousel_media") : null;
+        return type == 1 || (list != null && list.length() > 0);
     }
 
     /** 추천 목록도 같은 응답에 들어온다. 관찰한 응답은 식별자가 맞을 때만 채택한다. */

@@ -50,11 +50,20 @@ public final class MediaParser {
         return new Parsed(List.of(), "", null);
     }
 
-    /** www.instagram.com/api/v1/media/{id}/info/ 응답. */
+    /**
+     * www.instagram.com/api/v1/media/{id}/info/ 응답.
+     * 로그인이 풀렸으면 JSON 대신 로그인 화면(HTML)이 200으로 온다. 이때는 빈 결과로 돌려줘 다음 방법으로 넘어간다.
+     */
     public static Parsed fromInstagramApi(String json) {
-        JSONArray items = new JSONObject(json).optJSONArray("items");
-        if (items == null || items.length() == 0) return new Parsed(List.of(), "", null);
-        return fromPost(items.getJSONObject(0));
+        JSONObject item = null;
+        try {
+            if (json.startsWith("for (;;);")) json = json.substring(9);
+            JSONArray items = new JSONObject(json).optJSONArray("items");
+            item = items == null ? null : items.optJSONObject(0);
+        } catch (JSONException ignored) {
+            // 아래에서 빈 결과
+        }
+        return item == null ? new Parsed(List.of(), "", null) : fromPost(item);
     }
 
     /** threads.com/@user/post/{code} 페이지 HTML. */

@@ -24,10 +24,10 @@ class ReportTest {
     }
 
     @Test void problemHidesSignedAddress() {
-        assertEquals("저장하지 못했어요.\n[진단: 저장 FileNotFoundException]",
-                Report.problem(new FileNotFoundException("https://cdn/v.mp4?sig=1")));
-        assertEquals("저장하지 못했어요. 갤러리 파일을 열 수 없어요\n[진단: 저장 IOException]",
-                Report.problem(new IOException("갤러리 파일을 열 수 없어요")));
-        assertEquals("저장하지 못했어요.\n[진단: 저장 NullPointerException]", Report.problem(new NullPointerException()));
+        String hidden = Report.problem(new FileNotFoundException("https://cdn/v.mp4?sig=1"));
+        assertTrue(hidden.startsWith("저장하지 못했어요.\n[진단: 저장 FileNotFoundException"), hidden);
+        assertFalse(hidden.contains("cdn"));
+        assertTrue(Report.problem(new IOException("갤러리 파일을 열 수 없어요"))
+                .startsWith("저장하지 못했어요. 갤러리 파일을 열 수 없어요\n[진단: 저장 IOException"));
     }
 }

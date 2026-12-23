@@ -19,7 +19,18 @@ public final class Report {
         String detail = e.getMessage();
         boolean show = e instanceof java.io.IOException && detail != null && !detail.contains("://");
         return "저장하지 못했어요." + (show ? " " + detail : "")
-                + "\n[진단: 저장 " + e.getClass().getSimpleName() + "]";
+                + "\n[진단: 저장 " + e.getClass().getSimpleName() + where(e) + "]";
+    }
+
+    /** 오류가 난 앱 코드 위치. 내용은 넣지 않고 이름과 줄 번호만. */
+    private static String where(Throwable e) {
+        for (StackTraceElement at : e.getStackTrace()) {
+            String type = at.getClassName();
+            if (type.startsWith("app.feedsaver.")) {
+                return " " + type.substring(type.lastIndexOf('.') + 1) + "." + at.getMethodName() + ":" + at.getLineNumber();
+            }
+        }
+        return "";
     }
 
     private static String link(String shared) {

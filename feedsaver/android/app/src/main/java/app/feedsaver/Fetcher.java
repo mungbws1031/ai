@@ -73,19 +73,26 @@ final class Fetcher {
     private Parsed instagram(Post post) throws IOException, FetchException {
         String cookies = Session.cookies(Platform.INSTAGRAM);
         String apiError = null;
+        List<String> steps = new ArrayList<>();
         if (Cookies.value(cookies, "sessionid") != null) {
             try {
-                Parsed p = instagramApi(post, cookies);
-                if (!p.media().isEmpty()) return p;
-                apiError = Errors.NO_MEDIA;
-            } catch (FetchException e) {
-                apiError = e.getMessage();
+                Resp r = instagramApi(post, cookies);
+                Parsed p = r.code == 200 ? MediaParser.fromInstagramApi(r.body) : null;
+                if (p != null && !p.media().isEmpty()) return p;
+                String why = BrowserProbe.explainApi(r.code, r.url, r.body);
+                steps.add("로그인API " + why);
+                apiError = why.startsWith("로그인") ? Errors.forHttp(401)
+                        : why.startsWith("추가인증") ? Errors.CHECKPOINT
+                        : r.code != 200 ? Errors.forHttp(r.code) : Errors.API_EMPTY;
+            } catch (IOException e) {
+                steps.add("로그인API " + e.getClass().getSimpleName());
+                apiError = "인터넷 연결을 확인해 주세요.";
             }
         }
-        return instagramLoggedOut(post, apiError);
+        return instagramLoggedOut(post, apiError, steps);
     }
 
-    private Parsed instagramApi(Post post, String cookies) throws IOException, FetchException {
+    private Resp instagramApi(Post post, String cookies) throws IOException {
         String url = Session.IG + "/api/v1/media/" + Shortcode.toMediaId(post.code()) + "/info/";
         HttpURLConnection con = open(url, cookies);
         con.setRequestProperty("Accept", "*/*");
@@ -96,7 +103,11 @@ final class Fetcher {
         con.setRequestProperty("Referer", Session.IG + "/");
         String csrf = Cookies.value(cookies, "csrftoken");
         if (csrf != null) con.setRequestProperty("X-CSRFToken", csrf);
-        return MediaParser.fromInstagramApi(read(con));
+        try {
+            return new Resp(con.getResponseCode(), body(con), con.getURL().toString());
+        } finally {
+            con.disconnect();
+        }
     }
 
     /**
@@ -105,8 +116,7 @@ final class Fetcher {
      * HTTP 요청은 임시 쿠키만 쓴다. 앱 WebView는 쿠키를 공유하므로 로그인 상태에서는 응답 관찰을 끈다.
      * 모두 실패하면 어느 단계에서 막혔는지 [진단: …] 을 오류 문구 끝에 붙인다.
      */
-    private Parsed instagramLoggedOut(Post post, String apiError) throws FetchException {
-        List<String> steps = new ArrayList<>();
+    private Parsed instagramLoggedOut(Post post, String apiError, List<String> steps) throws FetchException {
         Jar jar = new Jar();
         String mediaId = Shortcode.toMediaId(post.code()).toString();
         String postUrl = Session.IG + "/p/" + post.code() + "/";
@@ -250,19 +260,21 @@ final class Fetcher {
             }
             int code = con.getResponseCode();
             jar.update(con.getHeaderFields().get("Set-Cookie"));
-            InputStream in = code >= 400 ? con.getErrorStream() : con.getInputStream();
-            String text = "";
-            if (in != null) {
-                try (InputStream s = in) {
-                    ByteArrayOutputStream buf = new ByteArrayOutputStream();
-                    byte[] b = new byte[16 * 1024];
-                    for (int n; (n = s.read(b)) > 0; ) buf.write(b, 0, n);
-                    text = buf.toString(StandardCharsets.UTF_8.name());
-                }
-            }
-            return new Resp(code, text, con.getURL().toString());
+            return new Resp(code, body(con), con.getURL().toString());
         } finally {
             con.disconnect();
+        }
+    }
+
+    /** 오류 응답이어도 본문을 읽는다. 본문이 없으면 빈 글자. */
+    private static String body(HttpURLConnection con) throws IOException {
+        InputStream in = con.getResponseCode() >= 400 ? con.getErrorStream() : con.getInputStream();
+        if (in == null) return "";
+        try (InputStream s = in) {
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] b = new byte[16 * 1024];
+            for (int n; (n = s.read(b)) > 0; ) buf.write(b, 0, n);
+            return buf.toString(StandardCharsets.UTF_8.name());
         }
     }
 
