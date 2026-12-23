@@ -5,7 +5,7 @@
 `npm run sync` 가 필요한 파일만 `www/` 로 복사해 안드로이드 프로젝트에 넣어 줍니다.
 
 - 앱 ID: `com.jeonjahyeo.app` / 앱 이름: 전자혀 / 버전: 1.0.0 (versionCode 1)
-- 플러그인: `@capacitor/share` (공유) 하나만 사용
+- 플러그인: `@capacitor/share`(공유하기), `@capacitor/local-notifications`(알림), `@capacitor-community/keep-awake`(화면 유지), 직접 만든 `ShareIn`(유튜브 등에서 **공유받기**, `ShareInPlugin.java` → `index.html` 의 `receiveShared`)
 - 안드로이드: minSdk 24, targetSdk/compileSdk 36 (`android/variables.gradle`)
 
 ## 폴더 구성

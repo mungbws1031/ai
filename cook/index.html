@@ -3314,6 +3314,29 @@ $("shortsTextGo").addEventListener("click",()=>{ const t=$("shortsText").value.t
 $("shortsMsg").addEventListener("click",e=>{ if(e.target.closest(".shorts-paste")) openShortsPaste(); });
 syncMyRecipes();
 
+/* ── 유튜브 앱 '공유 → 전자혀' (안드로이드 앱의 ShareIn 플러그인이 공유받은 글을 넘긴다) ── */
+/* 공유 글에는 제목이나 다른 말이 섞여 오므로 첫 유튜브 링크만 골라낸다. 없으면 "" */
+function findYoutubeLink(text){
+  for(const word of String(text||"").split(/\s+/)){
+    const m=normalizeLink(word).match(/https?:\/\/[\x21-\x7e]+/i); if(!m) continue; // 링크 뒤에 붙은 한글은 뗀다
+    const url=m[0].replace(/[)\]}>.,!?"']+$/,"");
+    try{ if(/(^|\.)(youtube\.com|youtu\.be)$/i.test(new URL(url).hostname)) return url; }catch(e){}
+  }
+  return "";
+}
+function receiveShared(text){
+  if(!RECIPE_API){ toast("쇼츠 링크로 만들기는 아직 준비 중이에요"); return; } // 링크 칸이 숨어 있으니 화면은 그대로 둔다
+  if(_converting){ toast("다른 영상을 바꾸고 있어요. 끝나면 다시 공유해 주세요"); return; }
+  const url=findYoutubeLink(text), sh=$("dishSheet");
+  if(url) $("shortsUrl").value=url;
+  const cooking=_cook&&!Object.values(_cook.timers||{}).some(T=>T&&T.endAt), editing=sh.querySelector(".myedit");
+  if(!cookLeaveOk()||((cooking||editing)&&!confirm("하던 화면을 닫고 공유한 링크로 넘어갈까요?"))){
+    toast(url?"링크는 🔍 찾기 화면에 넣어 뒀어요":SHORTS_MSG.not_youtube); return; }
+  if(sh.classList.contains("show")) closeDishSheet(true); // 시트 기록은 아래 showView 가 찾기 화면으로 바꿔 쓴다
+  showView("find");
+  if(url) convertRecipe({url}); else shortsMsg(SHORTS_MSG.not_youtube,true);
+}
+
 
 /* ── 오늘 뭐 먹을까요?: 질문 2~3개로 요리 하나 고르기 ── */
 const TODAY_KEY="cj_today_last", TODAY_SERV={kid:2,solo:1,family:4};
@@ -3819,6 +3842,8 @@ function startCookMode(styleId,dish,serv,onBack){
   cookWake(true); drawList();
 }
 document.addEventListener("visibilitychange",()=>{ if(_cook&&document.visibilityState==="visible"){ _cook.lock=null; cookWake(true); if(_cook.redraw) _cook.redraw(); } });
+/* 맨 끝에서 듣기 시작한다: 앱이 꺼져 있을 때 온 공유는 듣자마자 바로 넘어온다 */
+{ const SI=nativePlugin("ShareIn"); if(SI) try{ SI.addListener("sharedText",d=>receiveShared(d&&d.text)); }catch(e){} }
 </script>
 <script>if('serviceWorker' in navigator&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
 </body>

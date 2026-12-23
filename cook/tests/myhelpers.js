@@ -13,7 +13,7 @@ const RECIPE = {
 const HDR = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" };
 
 /* reply(req) → {status, body} | "abort" | "hang" | Promise */
-async function withApp(fn, { override = true, storage = null, reply = () => ({ status: 200, body: RECIPE }), clock = false } = {}) {
+async function withApp(fn, { override = true, storage = null, reply = () => ({ status: 200, body: RECIPE }), clock = false, init = null } = {}) {
   const pw = loadPlaywright();
   const browser = await pw.chromium.launch();
   try {
@@ -30,6 +30,7 @@ async function withApp(fn, { override = true, storage = null, reply = () => ({ s
         sessionStorage.setItem("__seeded", "1");
       }
     }, { override, storage });
+    if (init) await page.addInitScript(init);
     await page.route("https://api.test/**", async route => {
       const req = route.request();
       if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...HDR, "Access-Control-Allow-Headers": "*" } });
