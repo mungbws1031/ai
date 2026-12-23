@@ -391,3 +391,38 @@ test('two tabs: starting over in one tab is not undone by the other tab saving i
   assert.ok(!s || (s.found.length === 0 && !(s.mine && s.mine.miners.length)), JSON.stringify(s));
   await ctx.close();
 });
+
+test('when saving is impossible (private mode), coming back to the tab keeps the progress', async () => {
+  const { ctx, p, errors } = await phone({ found: STONE, mode: 'normal', mine: { lastTick: Date.now(), village: 1, store: {},
+    miners: [{ res: 'wood', mode: 'loop', running: true, xp: 0 }] } });
+  // 저장이 늘 실패하고 읽으면 비어 있는 브라우저처럼 만든다
+  await p.evaluate(() => {
+    localStorage.removeItem('atomciv.v1');
+    Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+    window.__sameDoc = true;
+  });
+  for (const hidden of [true, false, true, false]) {
+    await p.evaluate(h => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+  }
+  await p.waitForTimeout(500);
+  const r = await p.evaluate(() => ({ same: window.__sameDoc === true, found: state.found.length, miners: state.mine.miners.length }));
+  assert.deepEqual(r, { same: true, found: STONE.length, miners: 1 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('two tabs: a building placed and a hint used in one tab survive the other tab auto-saving', async () => {
+  const { ctx, a, b } = await twoTabs({ found: STONE, mode: 'hard', mine: { lastTick: Date.now(), village: 1, store: {},
+    miners: [{ res: 'wood', mode: 'loop', running: true, xp: 0 }] } });
+  // B에서 건물을 놓고 힌트를 쓴 직후, A가 그걸 받기 전에 옛 상태로 1초 정산 저장을 한 상황
+  const oldA = await a.evaluate(() => JSON.stringify(state));
+  await b.evaluate(() => { state.placed = { ...state.placed, hut: [1, 0] }; state.hintUsed = { fire: 2 }; saveState(state); });
+  await a.evaluate(s => { const o = JSON.parse(s); o.mine.lastTick = Date.now(); localStorage.setItem('atomciv.v1', JSON.stringify(o)); }, oldA);
+  await b.waitForTimeout(500);
+  const inB = await b.evaluate(() => ({ placed: state.placed.hut, hint: state.hintUsed.fire }));
+  assert.deepEqual(inB, { placed: [1, 0], hint: 2 });
+  await a.waitForFunction(() => state.placed.hut && state.hintUsed && state.hintUsed.fire === 2);
+  const s = await stored(a);
+  assert.deepEqual(s.placed.hut, [1, 0]); assert.equal(s.hintUsed.fire, 2);
+  await ctx.close();
+});
