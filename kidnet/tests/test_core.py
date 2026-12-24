@@ -130,6 +130,27 @@ class CoreTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             core.start_game(c, t)
 
+    # ---- 최종 리뷰: 예외(override)가 취침을 하루 종일 꺼 버리던 문제 ----
+    def test_daytime_add30_does_not_disable_bedtime(self):
+        c = kid(); c["weekday_min"] = 10
+        t0 = datetime(2026, 12, 7, 15, 0)
+        core.start_game(c, t0); t = run(c, t0, 600)
+        core.add_30(c, t); core.stop_now(c, t); core.reopen(c, t)
+        night = datetime(2026, 12, 7, 22, 30)
+        self.assertEqual(core.status(c, night), "bedtime")
+        self.assertTrue(blocks(c, night)[TAB])
+
+    def test_reopen_after_bedtime_override_restores_bedtime(self):
+        night = datetime(2026, 12, 7, 22, 30)
+        c = kid(); core.add_30(c, night); core.reopen(c, night)
+        self.assertEqual(core.status(c, night), "bedtime")
+
+    def test_homework_expiry_in_bedtime_ends_override(self):
+        night = datetime(2026, 12, 7, 22, 30)
+        c = kid(); core.homework_30(c, night); t = run(c, night, 1800)
+        core.reopen(c, t)
+        self.assertEqual(core.status(c, t), "bedtime")
+
 
 if __name__ == "__main__":
     unittest.main()

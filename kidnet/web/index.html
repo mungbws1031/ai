@@ -319,6 +319,13 @@ function renderSettings() {
         <li>안드로이드 태블릿: 부모 폰에 Google Family Link 설치 → 아이 기기 → 앱 사용 시간 제한</li>
       </ul>
     </section>
+    <form class="panel" data-pin>
+      <h2>가족 PIN 바꾸기</h2>
+      <p>바꾸면 다른 폰은 모두 새 PIN으로 다시 들어와야 해요.</p>
+      <label class="f">지금 PIN</label><input type="password" name="old_pin" inputmode="numeric" autocomplete="off">
+      <label class="f">새 PIN (숫자 4~8자리)</label><input type="password" name="new_pin" inputmode="numeric" autocomplete="off">
+      <div class="actions"><button type="submit" class="btn main">PIN 바꾸기</button></div>
+    </form>
     <section class="panel">
       <h2>이 폰 로그아웃</h2>
       <div class="actions"><button type="button" class="btn" data-logout>로그아웃</button></div>
@@ -371,6 +378,13 @@ document.addEventListener("submit", async (e) => {
   const f = e.target;
   if (f.hasAttribute("data-newkid")) {
     if (await send("/api/children", { name: f.name.value }, "추가했어요. 아래에서 기기를 등록해 주세요.")) {}
+    return;
+  }
+  if (f.hasAttribute("data-pin")) {
+    try {
+      const r = await api("POST", "/api/pin", { old_pin: f.old_pin.value, new_pin: f.new_pin.value });
+      setToken(r.token); f.reset(); toast("PIN을 바꿨어요");
+    } catch (err) { toast(err.message); }
     return;
   }
   if (f.hasAttribute("data-router")) {

@@ -48,6 +48,14 @@ class Forbidden(Exception):
     pass
 
 
+class TooMany(Exception):
+    pass
+
+
+MAX_PIN_FAILS = 5
+LOCKOUT_SEC = 60
+
+
 def _hash_pin(salt, pin):
     return hashlib.sha256((salt + pin).encode()).hexdigest()
 
@@ -86,13 +94,17 @@ class App:
     def __init__(self, state_path=DEFAULT_STATE, clock=datetime.now, router=None):
         self.path = state_path
         self.clock = clock
-        self.lock = threading.RLock()
+        self.lock = threading.RLock()      # 상태(state) 보호 — 공유기 통신 중엔 잡지 않는다
+        self.io_lock = threading.Lock()    # 공유기 명령을 한 번에 하나씩
         self.state = storage.load_state(state_path)
         self.router = router or get_router(self.state["router"])
         self.router_error = None
+        self.retry_backoff = 15            # 공유기 실패 후 자동 재시도까지 기다릴 초
+        self._retry_at = 0.0
+        self._fails = {}                   # ip -> (실패 횟수, 잠금 해제 시각)
         self._since_save = 0
+        self.sync(force=True)
         with self.lock:
-            self.reconcile(self.clock())
             self.save()
 
     # ---- 저장 / 공유기 반영 ----
@@ -100,28 +112,52 @@ class App:
         storage.save_state(self.path, self.state)
         self._since_save = 0
 
-    def reconcile(self, now):
+    def _plan(self, now):
+        """락 안에서: 공유기에 보낼 명령 목록 [(mac, 막기?)]."""
         desired = core.desired_blocks(self.state, now)
         applied = self.state["applied"]
-        # 지워진 기기: 막혀 있었으면 풀어 준다
         for mac in [m for m in applied if m not in desired]:
-            desired[mac] = False
-        error = None
-        for mac, want in desired.items():
-            if applied.get(mac, False) == want:
-                if mac not in self._known_macs():
-                    applied.pop(mac, None)
-                continue
-            try:
-                (self.router.block if want else self.router.unblock)(mac)
-                applied[mac] = want
-                if not want and mac not in self._known_macs():
-                    applied.pop(mac, None)
-            except RouterError as e:
-                error = str(e)
-            except Exception as e:  # 어댑터 버그도 화면에 보이게
-                error = "공유기 명령 실패: %s" % e
-        self.router_error = error
+            desired[mac] = False  # 지워진 기기는 풀어 준다
+        known = self._known_macs()
+        for mac in [m for m in applied if m not in known and not applied[m]]:
+            applied.pop(mac)
+        return [(mac, want) for mac, want in desired.items() if applied.get(mac, False) != want]
+
+    def sync(self, force=False):
+        """공유기를 화면 상태에 맞춘다. 통신은 상태 락 밖에서 한다(느린 공유기가 화면을 멈추지 않게)."""
+        with self.io_lock:
+            with self.lock:
+                if not force and time.monotonic() < self._retry_at:
+                    return
+                router = self.router
+                plan = self._plan(self.clock())
+            done, error = [], None
+            for mac, want in plan:
+                try:
+                    (router.block if want else router.unblock)(mac)
+                    done.append((mac, want))
+                except RouterError as e:
+                    error = str(e)
+                    break  # 연결이 안 되면 나머지도 안 될 테니 다음 시도로
+                except Exception as e:  # 어댑터 버그도 화면에 보이게
+                    error = "공유기 명령 실패: %s" % e
+                    break
+            with self.lock:
+                if router is not self.router:
+                    return  # 그 사이 공유기 설정이 바뀜
+                applied, known = self.state["applied"], self._known_macs()
+                for mac, want in done:
+                    if not want and mac not in known:
+                        applied.pop(mac, None)
+                    else:
+                        applied[mac] = want
+                self.router_error = error
+                self._retry_at = time.monotonic() + self.retry_backoff if error else 0.0
+                if done:
+                    self.save()
+
+    def reconcile(self, now=None):
+        self.sync(force=True)
 
     def _known_macs(self):
         return {d["mac"] for c in self.state["children"] for d in c["devices"]}
@@ -131,15 +167,19 @@ class App:
             now = self.clock()
             for c in self.state["children"]:
                 core.tick(c, now, dt)
-            self.reconcile(now)
             self._since_save += dt
             if self._since_save >= 10:
                 self.save()
+        self.sync()
 
     def _changed(self):
-        self.reconcile(self.clock())
+        """락 안에서 상태를 바꾼 뒤 부른다: 저장만 하고, 공유기 반영은 락을 푼 뒤 after_change()."""
         self.save()
-        return self.snapshot()
+
+    def after_change(self):
+        self.sync(force=True)  # 부모가 누른 버튼은 바로 반영 시도
+        with self.lock:
+            return self.snapshot()
 
     # ---- 화면용 ----
     def snapshot(self):
@@ -179,13 +219,35 @@ class App:
             self.state["pin_salt"], self.state["pin_hash"] = salt, _hash_pin(salt, str(pin))
             self.save()
 
-    def login(self, pin):
+    def _pin_ok(self, pin):
+        return not self.needs_setup() and hmac.compare_digest(
+            _hash_pin(self.state["pin_salt"], str(pin)), self.state["pin_hash"])
+
+    def login(self, pin, ip="?"):
         with self.lock:
-            if self.needs_setup() or not hmac.compare_digest(
-                    _hash_pin(self.state["pin_salt"], str(pin)), self.state["pin_hash"]):
+            n, until = self._fails.get(ip, (0, 0.0))
+            if time.monotonic() < until:
+                raise TooMany("PIN을 여러 번 틀렸어요. 1분 뒤에 다시 해 주세요.")
+            if not self._pin_ok(pin):
+                n += 1
+                self._fails[ip] = (0, time.monotonic() + LOCKOUT_SEC) if n >= MAX_PIN_FAILS else (n, 0.0)
                 raise Unauthorized("PIN이 맞지 않아요.")
+            self._fails.pop(ip, None)
             token = secrets.token_urlsafe(24)
             self.state["tokens"] = (self.state["tokens"] + [token])[-20:]
+            self.save()
+            return token
+
+    def change_pin(self, old, new, ip="?"):
+        with self.lock:
+            if not self._pin_ok(old):
+                raise Unauthorized("지금 PIN이 맞지 않아요.")
+            if not PIN_RE.match(str(new)):
+                raise ValueError("새 PIN은 숫자 4~8자리로 정해 주세요.")
+            salt = secrets.token_hex(8)
+            self.state["pin_salt"], self.state["pin_hash"] = salt, _hash_pin(salt, str(new))
+            token = secrets.token_urlsafe(24)
+            self.state["tokens"] = [token]  # 다른 폰은 모두 다시 로그인
             self.save()
             return token
 
@@ -205,7 +267,8 @@ class App:
             if name not in ACTIONS:
                 raise ValueError("알 수 없는 버튼이에요.")
             ACTIONS[name](self._child(cid), self.clock())
-            return self._changed()
+            self._changed()
+        return self.after_change()
 
     def add_child(self, name):
         with self.lock:
@@ -215,7 +278,8 @@ class App:
             c = core.new_child(name)
             core.roll_day(c, self.clock())
             self.state["children"].append(c)
-            return self._changed()
+            self._changed()
+        return self.after_change()
 
     def update_child(self, cid, body):
         with self.lock:
@@ -226,13 +290,15 @@ class App:
             if dup:
                 raise ValueError("다른 아이에게 이미 등록된 기기예요: %s" % ", ".join(sorted(dup)))
             c.update(clean)
-            return self._changed()
+            self._changed()
+        return self.after_change()
 
     def delete_child(self, cid):
         with self.lock:
             c = self._child(cid)
             self.state["children"].remove(c)
-            return self._changed()
+            self._changed()
+        return self.after_change()
 
     def set_router(self, body):
         with self.lock:
@@ -249,10 +315,23 @@ class App:
             else:
                 raise ValueError("지원하지 않는 공유기 종류예요.")
             new_router = get_router(cfg)
-            self.state["router"] = cfg
-            self.router = new_router
-            self.state["applied"] = {}  # 새 공유기에는 처음부터 다시 반영
-            return self._changed()
+        with self.io_lock:
+            # 옛 공유기에 걸어 둔 차단을 먼저 풀어 준다(실패해도 진행) — 남은 '유령 차단' 방지
+            with self.lock:
+                old_router = self.router
+                blocked = [m for m, v in self.state["applied"].items() if v]
+            for mac in blocked:
+                try:
+                    old_router.unblock(mac)
+                except Exception:
+                    pass
+            with self.lock:
+                self.state["router"] = cfg
+                self.router = new_router
+                self.state["applied"] = {}  # 새 공유기에는 처음부터 다시 반영
+                self._retry_at = 0.0
+                self._changed()
+        return self.after_change()
 
     def test_router(self):
         with self.lock:
@@ -321,9 +400,12 @@ def make_handler(app):
                     app.setup(self._body().get("pin", ""))
                     return self._send(200, {"ok": True})
                 if path == "/api/login" and method == "POST":
-                    return self._send(200, {"token": app.login(self._body().get("pin", ""))})
+                    return self._send(200, {"token": app.login(self._body().get("pin", ""), self.client_address[0])})
                 app.check(self.headers.get("X-Kidnet-Token"))
                 parts = path.strip("/").split("/")  # api, children, id, action
+                if path == "/api/pin" and method == "POST":
+                    b = self._body()
+                    return self._send(200, {"token": app.change_pin(b.get("old_pin", ""), b.get("new_pin", ""))})
                 if path == "/api/state" and method == "GET":
                     with app.lock:
                         return self._send(200, app.snapshot())
@@ -344,6 +426,8 @@ def make_handler(app):
                 return self._send(401, {"error": str(e)})
             except Forbidden as e:
                 return self._send(403, {"error": str(e)})
+            except TooMany as e:
+                return self._send(429, {"error": str(e)})
             except KeyError:
                 return self._send(404, {"error": "아이를 찾지 못했어요."})
             except ValueError as e:

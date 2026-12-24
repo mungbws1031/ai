@@ -85,12 +85,14 @@ def tick(child, now, dt_sec):
             t["used_sec"] += dt_sec
         if remaining_sec(child) == 0:
             t["mode"] = "blocked"
+            t["override"] = False  # 예외로 준 시간이 끝나면 취침 규칙이 다시 적용
         elif in_bedtime(child, now) and not t["override"]:
             t["mode"] = "open"  # 취침 시간엔 카운트를 멈춘다 (차단은 status가 처리)
     if t["mode"] == "homework" and t["homework_until"]:
         if now >= datetime.fromisoformat(t["homework_until"]):
             t["mode"] = "blocked"
             t["homework_until"] = None
+            t["override"] = False
 
 
 # ---- 부모 버튼 ----
@@ -108,19 +110,21 @@ def stop_now(child, now):
     roll_day(child, now)
     child["today"]["mode"] = "blocked"
     child["today"]["homework_until"] = None
+    child["today"]["override"] = False
 
 
 def reopen(child, now):
     roll_day(child, now)
     child["today"]["mode"] = "open"
     child["today"]["homework_until"] = None
+    child["today"]["override"] = False
 
 
 def add_30(child, now):
     roll_day(child, now)
     t = child["today"]
-    if in_bedtime(child, now) or remaining_sec(child) == 0:
-        t["override"] = True  # 오늘만 예외 — 자정에 풀림
+    if in_bedtime(child, now):
+        t["override"] = True  # 취침 중 예외 — 이 30분이 끝나거나 끄기/다시 열기를 누르면 풀림
     t["extra_sec"] += HALF_HOUR
     t["mode"] = "game"
     t["homework_until"] = None
