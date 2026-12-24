@@ -1,9 +1,11 @@
 /* 전자혀 서비스워커 — 오프라인 + 빠른 로딩 */
-const CACHE = "jeonjahyeo-v29";
+const CACHE = "jeonjahyeo-v31";
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./privacy.html", "./dishes.js", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png",
-  "./fonts/fonts.css"
+  "./fonts/fonts.css",
+  "./alley/index.html", "./alley/recipes.js", "./alley/dish-art.js", "./alley/pick.js", "./alley/three.min.js",
+  "./alley/jua-korean.woff2", "./alley/jua-latin.woff2", "./alley/img/street.webp"
 ];
 
 self.addEventListener("install", (e) => {
