@@ -64,6 +64,15 @@ h1 { font: 400 32px/1 var(--f-display); margin: 0 0 10px; }
 .page > * { min-width: 0; }
 .lead { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 
+/* 쓰는 방법 */
+.mode { display: grid; gap: 12px; }
+.mode > * { min-width: 0; }
+.modes { display: flex; gap: 20px; border-bottom: 1px solid var(--rule-soft); }
+.modes button { border: 0; background: none; min-height: 44px; padding: 0 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); cursor: pointer; }
+.modes button[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--nib); }
+.stepno { margin: 0 0 -8px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.notice { flex-wrap: nowrap; justify-content: space-between; padding: 10px 12px; border-radius: 8px; background: var(--nib-soft); }
+
 /* 글자 목록 */
 .progress { height: 4px; background: var(--rule-soft); border-radius: 2px; overflow: hidden; }
 .progress i { display: block; height: 100%; width: 0; background: var(--done); transition: width .3s; }
@@ -85,7 +94,7 @@ h1 { font: 400 32px/1 var(--f-display); margin: 0 0 10px; }
 .cur strong { font-size: 24px; line-height: 1.2; }
 .cur b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
 /* 노트북 높이에서도 필기 칸과 버튼이 한눈에 들어오게 */
-.pad { position: relative; justify-self: center; width: min(100%, max(300px, 100dvh - 350px)); aspect-ratio: 1; }
+.pad { position: relative; justify-self: center; width: min(100%, max(300px, 100dvh - 406px)); aspect-ratio: 1; }
 .pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: var(--radius); touch-action: none; cursor: crosshair; background: var(--sheet); border: 1px solid var(--rule); }
 .keys { display: flex; gap: 8px; }
 .keys .primary { flex: 1; }
@@ -100,7 +109,8 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
 .btn.primary { background: var(--nib); border-color: var(--nib); color: var(--on-nib); font-weight: 700; }
 .btn.primary:hover:not(:disabled) { color: var(--on-nib); filter: brightness(1.08); }
 .btn.ghost { border-color: transparent; }
-.missing { color: var(--muted); margin: 0; min-height: 1.5em; }
+.missing { color: var(--muted); margin: 0; }
+.missing:empty { display: none; }
 .missing b { color: var(--baseline); font-weight: 500; }
 .settings { display: grid; gap: 10px; }
 .settings label { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
@@ -116,9 +126,12 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
 .confirm { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 /* 접기 */
 [hidden] { display: none !important; }
-.folds { border-top: 1px solid var(--rule); margin-top: 6px; }
-.folds > details { border-bottom: 1px solid var(--rule); }
-.folds > details > summary { cursor: pointer; padding: 11px 2px; }
+.folds { border-top: 1px solid var(--rule-soft); margin-top: 6px; }
+.folds > details { border-bottom: 1px solid var(--rule-soft); }
+.folds > details > summary { cursor: pointer; padding: 11px 2px; display: flex; justify-content: space-between; align-items: center; }
+.folds > details > summary::-webkit-details-marker { display: none; }
+.folds > details > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.folds > details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 .folds > details > :not(summary) { margin-bottom: 14px; }
 .body { display: grid; gap: 12px; }
 #presets, .varpick select, .hgsel select { min-height: 44px; padding: 7px 9px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); width: 100%; }
@@ -147,9 +160,9 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
 .autonote { color: var(--nib); }
 
 /* 편지 사진 */
-#letterText { width: 100%; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); resize: vertical; }
-.lphoto { position: relative; margin: 0 8px; }
-.lphoto canvas { display: block; width: 100%; border-radius: 6px; }
+#letterText { width: 100%; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); resize: vertical; field-sizing: content; min-height: 118px; }
+.lphoto { position: relative; justify-self: center; }
+.lphoto canvas { display: block; max-width: 100%; max-height: max(260px, 46dvh); border-radius: 6px; }
 #letterCrop { position: absolute; outline: 2px solid var(--nib); pointer-events: none; }
 #letterCrop button { position: absolute; width: 44px; height: 44px; margin: -22px; border: 0; padding: 0; background: radial-gradient(circle, var(--nib) 9px, #fff 10px 11px, transparent 12px); pointer-events: auto; touch-action: none; cursor: move; }
 #letterCrop [data-c^="x0"] { left: 0; } #letterCrop [data-c^="x1"] { left: 100%; }
@@ -158,13 +171,16 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
 #letterLines > * { min-width: 0; }
 .scroll { overflow-x: auto; }
 .lline { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; }
-.lin { position: relative; height: 146px; }
+.lin { position: relative; height: 148px; }
 .lin canvas { display: block; width: 100%; height: 84px; }
 .lnames { position: absolute; top: 84px; left: 0; right: 0; height: 24px; }
 .lnames span { position: absolute; transform: translateX(-50%); }
 /* 손잡이는 아래 동그라미만 잡힌다. 위쪽 그림은 점을 눌러 빼는 곳 */
-.lcut { position: absolute; top: 106px; height: 40px; width: 28px; margin-left: -14px; border: 0; padding: 0; background: radial-gradient(circle, var(--baseline) 7px, transparent 8px); cursor: ew-resize; touch-action: none; }
-.lcut::before { content: ""; position: absolute; left: 13.25px; width: 1.5px; bottom: 20px; height: 126px; background: var(--baseline); opacity: .75; pointer-events: none; }
+.lcut { --c: var(--muted); position: absolute; top: 104px; height: 44px; width: 28px; margin-left: -14px; border: 0; padding: 0; background: radial-gradient(circle, var(--c) 6px, transparent 7px); cursor: ew-resize; touch-action: none; }
+.lcut::before { content: ""; position: absolute; left: 13.25px; width: 1.5px; bottom: 28px; height: 120px; background: var(--c); opacity: .45; pointer-events: none; }
+.lcut:hover, .lcut:focus { --c: var(--baseline); outline: none; }
+.lcut:focus::before { opacity: 1; }
+.lcut:focus-visible { outline: 2px solid var(--nib); }
 
 /* 템플릿 스캔 */
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: st; }
@@ -204,6 +220,11 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
 <main>
 <!-- 1. 쓰기 -->
 <section class="page" data-panel="write" aria-label="쓰기">
+  <div class="modes" role="group" aria-label="쓰는 방법">
+    <button type="button" data-mode="draw">직접 쓰기</button>
+    <button type="button" data-mode="photo">사진으로</button>
+  </div>
+  <div class="mode" id="modeDraw">
   <p class="lead"><span id="guide"></span><button class="btn" id="guideBtn" type="button" hidden>자음·모음 넣기</button></p>
   <div class="grid" id="grid" role="listbox" aria-label="쓸 글자"></div>
   <div class="progress"><i id="progressBar"></i></div>
@@ -230,37 +251,23 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
       </div>
     </details>
     <details>
-      <summary>펜 굵기</summary>
+      <summary>펜 바꾸기</summary>
       <div class="tools">
         <label>굵기 <input type="range" id="penWidth" min="16" max="160" value="62"><output id="penOut">62</output></label>
         <label>떨림 줄이기 <input type="range" id="smooth" min="0" max="4" value="2"><output id="smoothOut">2</output></label>
         <label><input type="checkbox" id="ghostToggle" checked> 연한 밑글씨 보기</label>
       </div>
     </details>
-    <details id="letterFold">
-      <summary>편지 사진으로 만들기</summary>
-      <div class="body">
-        <p class="hint">흰 종이에 쓴 편지나 메모면 돼요. 사진은 이 기기 밖으로 나가지 않아요.</p>
-        <button class="btn" id="letterBtn" type="button">사진 고르기</button>
-        <input type="file" id="letterFile" accept="image/*" hidden>
-        <div class="body" id="letterWork" hidden>
-          <div class="lphoto"><canvas id="letterPhoto" role="img" aria-label="고른 사진"></canvas>
-            <div id="letterCrop"><button type="button" data-c="x0 y0" aria-label="왼쪽 위 모서리"></button><button type="button" data-c="x1 y0" aria-label="오른쪽 위 모서리"></button><button type="button" data-c="x0 y1" aria-label="왼쪽 아래 모서리"></button><button type="button" data-c="x1 y1" aria-label="오른쪽 아래 모서리"></button></div></div>
-          <label class="field" for="letterText">사진에 적힌 글을 줄까지 똑같이 써 주세요
-            <textarea id="letterText" rows="4" spellcheck="false"></textarea></label>
-          <button class="btn primary" id="letterRun" type="button">글자 나누기</button>
-        </div>
-        <div class="body" id="letterCuts" hidden>
-          <p class="hint">글자마다 색이 번갈아 보여야 해요. 틀린 곳은 세로선을 끌어 맞추고, 필요 없는 점은 눌러서 빼세요. 줄이 엉뚱하면 사진의 네모를 글씨에 맞춘 뒤 다시 나누세요.</p>
-          <div id="letterLines"></div>
-          <button class="btn primary" id="letterApply" type="button">폰트에 넣기</button>
-        </div>
-        <div class="body" id="letterDone" role="status" hidden>
-          <p class="lead" id="letterDoneMsg"></p>
-          <button class="btn" id="letterNext" type="button">써 보기</button>
-        </div>
-      </div>
-    </details>
+  </div>
+  </div>
+
+  <div class="mode" id="modePhoto" hidden>
+    <div class="mode" data-step="1">
+      <p class="lead">편지나 메모 사진에서 글자를 뽑아 폰트에 넣어요.</p>
+      <button class="btn primary big" id="letterBtn" type="button">사진 고르기</button>
+      <input type="file" id="letterFile" accept="image/*" hidden>
+      <p class="hint">흰 종이에 쓴 글씨가 좋아요. 사진은 이 기기 밖으로 나가지 않아요.</p>
+      <div class="folds">
     <details id="scanFold">
       <summary>전용 종이에 써서 사진으로 넣기</summary>
       <div class="body">
@@ -278,6 +285,34 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
         <div id="scanResults"></div>
       </div>
     </details>
+      </div>
+    </div>
+    <div class="mode" data-step="2" hidden>
+      <p class="stepno">1 / 2</p>
+      <label class="field" for="letterText"><span id="letterAsk">사진에 적힌 글을 줄까지 똑같이 써 주세요.</span></label>
+      <div class="lphoto"><canvas id="letterPhoto" role="img" aria-label="고른 사진"></canvas>
+        <div id="letterCrop" hidden><button type="button" data-c="x0 y0" aria-label="왼쪽 위 모서리"></button><button type="button" data-c="x1 y0" aria-label="오른쪽 위 모서리"></button><button type="button" data-c="x0 y1" aria-label="왼쪽 아래 모서리"></button><button type="button" data-c="x1 y1" aria-label="오른쪽 아래 모서리"></button></div></div>
+      <textarea id="letterText" rows="4" spellcheck="false" placeholder="첫 줄&#10;둘째 줄"></textarea>
+      <div class="keys">
+        <button class="btn" data-go="1" type="button">다른 사진</button>
+        <button class="btn primary" id="letterRun" type="button">글자 나누기</button>
+      </div>
+    </div>
+    <div class="mode" data-step="3" hidden>
+      <p class="stepno">2 / 2</p>
+      <p class="lead">한 글자마다 색이 바뀌는지 봐 주세요.</p>
+      <p class="hint">틀린 곳은 아래 동그라미를 옆으로 끌고, 필요 없는 점은 눌러서 빼세요.</p>
+      <div id="letterLines"></div>
+      <div class="keys">
+        <button class="btn" data-go="2" type="button">영역 다시 잡기</button>
+        <button class="btn primary" id="letterApply" type="button">폰트에 넣기</button>
+      </div>
+    </div>
+    <div class="mode" data-step="4" role="status" hidden>
+      <p class="lead" id="letterDoneMsg"></p>
+      <button class="btn primary big" id="letterNext" type="button">써 보기</button>
+      <button class="btn" data-go="1" type="button">다른 사진 더 넣기</button>
+    </div>
   </div>
 </section>
 
@@ -318,7 +353,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
 <!-- 3. 받기 -->
 <section class="page" data-panel="get" aria-label="받기" hidden>
   <p class="lead"><span id="buildInfo"></span></p>
-  <p class="lead" id="leftRow" hidden><span id="leftInfo"></span><button class="btn" id="leftBtn" type="button">이어서 쓰기</button></p>
+  <p class="lead notice" id="leftRow" hidden><span id="leftInfo"></span><button class="btn" id="leftBtn" type="button">이어서 쓰기</button></p>
   <label class="field" for="fontName">폰트 이름
     <input id="fontName" value="My Handwriting" maxlength="40" autocomplete="off">
   </label>
@@ -1104,18 +1139,23 @@ function missingBasics() { return [...BASIC24].filter(j => !hasInk(j)); }
 function updateGuide() {
   const left = missingBasics(), absent = left.some(j => !state.chars.includes(j)), any = state.chars.some(hasInk);
   $("guide").textContent = !left.length ? "자음·모음을 다 썼어요. 한글이 모두 만들어졌어요."
-    : "자음·모음 24자만 쓰면 한글이 모두 만들어져요.";
+    : left.length < 24 ? `자음·모음 ${left.length}자만 더 쓰면 한글이 모두 만들어져요.` : "자음·모음 24자만 쓰면 한글이 모두 만들어져요.";
   if (state.hangulAuto === "off") $("guide").textContent = "한 칸에 한 글자씩 쓰세요.";
   $("guideBtn").hidden = !absent || state.hangulAuto === "off";
   $("leftRow").hidden = !any || !left.length || state.hangulAuto === "off";
   $("leftInfo").textContent = `자음·모음이 ${left.length}자 남아서 아직 빠진 한글이 있어요.`;
 }
 // 아직 안 쓴 자음·모음으로 이동(목록에 없으면 넣고)
+function showMode(m) {
+  $("modeDraw").hidden = m !== "draw"; $("modePhoto").hidden = m !== "photo";
+  document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m));
+  if (m === "draw") requestAnimationFrame(() => { renderPad(); state.chars.forEach((_, i) => renderTile(i)); markActive(); });
+}
 function goBasics() {
   const left = missingBasics();
   const add = left.filter(j => !state.chars.includes(j));
   if (add.length) { state.chars.push(...add); buildGrid(); save(); updateTplInfo(); }
-  showTab("write"); if (left.length) select(state.chars.indexOf(left[0]));
+  showMode("draw"); showTab("write"); if (left.length) select(state.chars.indexOf(left[0]));
 }
 function next() { if (cur >= state.chars.length - 1) showTab("type"); else select(cur + 1); }
 function select(i) {
@@ -1285,7 +1325,7 @@ function updateCoverInfo() {
 function openVariant(keys) {
   let first = -1;
   for (const k of keys) { if (!state.chars.includes(k)) state.chars.push(k); if (first < 0) first = state.chars.indexOf(k); }
-  buildGrid(); save(); showTab("write"); select(first); renderVarSlots();
+  buildGrid(); save(); showMode("draw"); showTab("write"); select(first); renderVarSlots();
   window.scrollTo(0, 0);
 }
 /* ---------- 손글씨 타자 ---------- */
@@ -1397,7 +1437,7 @@ function updateMissing() {
   }
   if (miss.some(c => !state.chars.includes(c))) {
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "chip"; btn.style.marginLeft = "6px";
-    btn.textContent = "이 글자 쓰기"; btn.onclick = () => { showTab("write"); addChars(miss.join("")); }; el.append(btn);
+    btn.textContent = "이 글자 쓰기"; btn.onclick = () => { showMode("draw"); showTab("write"); addChars(miss.join("")); }; el.append(btn);
   }
 }
 
@@ -2215,6 +2255,12 @@ function fitPart(cs, box) {
   const ox = (x0 + x1) / 2, oy = (y0 + y1) / 2, cx = (box.x0 + box.x1) / 2, cy = (box.yTop + box.yBot) / 2;
   return cs.map(c => c.map(([x, y, on]) => [Math.round(cx + (x - ox) * sx), Math.round(cy + (y - oy) * sy), on]));
 }
+// 자모 하나만 놓고 볼 때 구석에 있지 않도록 가운데로(크기는 그대로, 조합할 때는 상자에 맞춰지므로 영향 없음)
+function centered(cs) {
+  const xs = cs.flat().map(p => p[0]), ys = cs.flat().map(p => p[1]);
+  const dx = Math.round(500 - (Math.min(...xs) + Math.max(...xs)) / 2), dy = Math.round(320 - (Math.min(...ys) + Math.max(...ys)) / 2);
+  return cs.map(c => c.map(([x, y, on]) => [x + dx, y + dy, on]));
+}
 function applyLetter() {
   const all = [];
   for (const L of letter.lines) {
@@ -2261,18 +2307,27 @@ function applyLetter() {
       add(j, sc + (role === "F" ? 1 : 0) + (role === "I" && d.lay[0] === "H" ? 0.6 : 0) + (d.lay[1] === "F" ? 1.2 : 0) + (d.lay[0] === "C" ? 0.8 : 0));
     });
   }
-  for (const [k, p] of parts) if (free(k)) { const c = traceBinary(p.bin, CS), v = parseVar(k); if (c.length) put(k, v ? fitPart(c, hgBox(HG_LAYOUT[v.lay][v.role])) : c); }
+  for (const [k, p] of parts) if (free(k)) { const c = traceBinary(p.bin, CS), v = parseVar(k); if (c.length) put(k, v ? fitPart(c, hgBox(HG_LAYOUT[v.lay][v.role])) : centered(c)); }
   // 빠진 자음·모음을 이어 쓸 때 굵기가 비슷하도록
   if (edge) { state.pen = Math.max(16, Math.min(160, Math.round(2 * ink / edge * UPM / CS))); $("penWidth").value = state.pen; $("penOut").textContent = state.pen; }
   placeCache.clear(); save(); buildGrid(); select(cur); renderVarSlots(); updateCoverInfo(); updateTplInfo(); rebuildPreview();
   const left = missingBasics();
-  $("letterDone").hidden = false; $("letterDoneMsg").textContent = `${made}자를 폰트에 넣었어요.` + (kept ? ` 직접 쓴 ${kept}자는 그대로 뒀어요.` : "")
+  $("letterDoneMsg").textContent = `${made}자를 폰트에 넣었어요.` + (kept ? ` 직접 쓴 ${kept}자는 그대로 뒀어요.` : "")
     + (left.length ? ` 사진에 없는 ${left.join(" ")} 만 직접 쓰면 한글이 모두 만들어져요.` : " 한글이 모두 만들어졌어요.");
   $("letterNext").textContent = left.length ? "남은 글자 쓰기" : "써 보기";
-  $("letterDone").scrollIntoView({ block: "center" });
+  letterStep(4);
 }
 
 /* ---------- 편지 화면 ---------- */
+function letterStep(n) {
+  document.querySelectorAll("[data-step]").forEach(el => { el.hidden = +el.dataset.step !== n; });
+  if (n === 2) {
+    const again = letter.lines.length > 0; // 처음엔 네모를 감춘다. 한 번 나눈 뒤 돌아왔을 때만 고친다
+    $("letterCrop").hidden = !again; drawCrop();
+    $("letterAsk").textContent = again ? "파란 네모를 글씨에 맞추고, 글이 사진과 같은지 봐 주세요." : "사진에 적힌 글을 줄까지 똑같이 써 주세요.";
+  }
+  window.scrollTo(0, 0);
+}
 function drawCrop() {
   const cv = $("letterPhoto"), { img, crop } = letter, s = Math.min(1, 1200 / img.w), g = cv.getContext("2d");
   cv.width = Math.round(img.w * s); cv.height = Math.round(img.h * s);
@@ -2286,14 +2341,13 @@ function drawCrop() {
 async function openLetter(file) {
   let img; try { img = await loadGray(file, 0); } catch (e) { toast("이미지를 열지 못했어요. JPG나 PNG 사진인지 확인해 주세요."); return; }
   letter = { img, ...flattenPaper(img), crop: { x0: 0, y0: 0, x1: img.w, y1: img.h }, auto: true, lines: [] };
-  $("letterWork").hidden = false; $("letterCuts").hidden = true; $("letterDone").hidden = true; drawCrop();
+  letterStep(2);
 }
 function runLetter() {
-  const texts = letterLines(); $("letterDone").hidden = true;
+  const texts = letterLines();
   if (!texts.length) { toast("사진에 적힌 글을 먼저 써 주세요."); $("letterText").focus(); return; }
-  if (letter.auto) { const c = guessCrop(texts); if (c) letter.crop = c; drawCrop(); }
-  letter.lines = splitLines(texts); $("letterCuts").hidden = false; renderLetterLines();
-  $("letterCuts").scrollIntoView({ block: "start" });
+  if (letter.auto) { const c = guessCrop(texts); if (c) letter.crop = c; }
+  letter.lines = splitLines(texts); letterStep(3); renderLetterLines();
 }
 function renderLetterLines() {
   const box = $("letterLines"); box.textContent = "";
@@ -2339,6 +2393,9 @@ function initLetter() {
   $("letterFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) openLetter(f); });
   const t = $("letterText"); try { t.value = localStorage.getItem("handfont.letter") || ""; } catch (e) {}
   t.addEventListener("input", () => { try { localStorage.setItem("handfont.letter", t.value); } catch (e) {} });
+  document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => showMode(b.dataset.mode)));
+  document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => letterStep(+b.dataset.go)));
+  showMode("draw");
   $("letterRun").addEventListener("click", runLetter);
   $("letterApply").addEventListener("click", applyLetter);
   $("letterNext").addEventListener("click", () => missingBasics().length ? goBasics() : showTab("type"));
