@@ -181,9 +181,26 @@ test("골목 레시피 176개가 모두 요리 모드로 바뀐다", () => withT
 
 test("골목 파일이 오프라인 목록과 앱 복사본에 모두 들어간다", () => {
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  const need = ["index.html", "recipes.js", "dish-art.js", "pick.js", "three.min.js", "jua-korean.woff2", "jua-latin.woff2", ...fs.readdirSync(path.join(ROOT, "alley/img")).map(f => "img/" + f)];
+  const need = ["index.html", "recipes.js", "dish-art.js", "pick.js", "three.min.js", "jua-korean.woff2", "jua-latin.woff2", ...fs.readdirSync(path.join(ROOT, "alley/img")).filter(f => f !== "d").map(f => "img/" + f)];
+  const R = new Function(fs.readFileSync(path.join(ROOT, "alley/recipes.js"), "utf8") + ";return ALLEY_RECIPES")(), pics = fs.readdirSync(path.join(ROOT, "alley/img/d"));
+  assert.deepStrictEqual(pics.sort(), R.map(r => r.id + ".webp").sort(), "요리마다 완성 그림 하나"); // 용량이 커서 미리 받지 않고, 본 것만 남는다
   for (const f of need) assert.ok(sw.includes(`"./alley/${f}"`), f);
   for (const m of sw.matchAll(/"\.\/(alley\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(ROOT, m[1])), m[1]);
   execFileSync("node", [path.join(ROOT, "app/scripts/build-web.mjs")]);
   for (const f of need) assert.ok(fs.existsSync(path.join(ROOT, "app/www/alley", f)), f);
+  assert.strictEqual(fs.readdirSync(path.join(ROOT, "app/www/alley/img/d")).length, pics.length);
 });
+
+test("완성 그림을 못 받으면 코드로 그린 그림이 대신 나온다", () => withTown(async ({ page, town }) => {
+  await page.waitForFunction(() => _townOk);
+  await town.locator("#menu").click();
+  const img = town.locator("#al details img").first();
+  await img.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  assert.match(await img.getAttribute("src"), /^img\/d\/.+\.webp$/);
+  assert.ok(await img.evaluate(i => i.naturalWidth) > 0);
+  await page.route("**/alley/img/d/**", r => r.abort());
+  await img.evaluate(i => { i.dataset.a = i.closest("details").dataset.r; i.src = "img/d/none.webp"; });
+  await page.waitForTimeout(300);
+  assert.match(await img.getAttribute("src"), /^data:image/);
+}, { no3d: true }));
