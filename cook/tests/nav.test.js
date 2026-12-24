@@ -15,14 +15,14 @@ async function goMore(page, viewId) {
 const onTab = page => page.evaluate(() => [...document.querySelectorAll(".nav button.on")].map(b => b.dataset.view));
 const isActive = (page, id) => page.evaluate(i => document.getElementById("view-" + i).classList.contains("active"), id);
 
-test("탭은 4개이고 순서·문구가 맞다", () => withApp({}, async page => {
+test("탭은 5개이고 순서·문구가 맞다", () => withApp({}, async page => {
   const t = await page.$$eval(".nav button", bs => bs.map(b => b.innerText.replace(/\s+/g, "")));
-  assert.deepStrictEqual(t, ["🍳오늘", "🔍찾기", "🛒장바구니", "☰더보기"]);
+  assert.deepStrictEqual(t, ["🏮골목", "🍳오늘", "🔍찾기", "🛒장바구니", "☰더보기"]);
   const v = await page.$$eval(".nav button", bs => bs.map(b => b.dataset.view));
-  assert.deepStrictEqual(v, ["sense", "find", "cart", "more"]);
+  assert.deepStrictEqual(v, ["town", "sense", "find", "cart", "more"]);
 }));
 
-test("첫 화면은 오늘", () => withApp({}, async page => {
+test("오늘 화면을 복원하면 오늘 탭이 켜진다", () => withApp({}, async page => {
   assert.ok(await isActive(page, "sense"));
   assert.deepStrictEqual(await onTab(page), ["sense"]);
 }));
