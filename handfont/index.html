@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: 한 줄짜리 연습장. 화면은 쓰기 → 써 보기 → 받기 셋뿐이고, 화면마다 파란 버튼은 하나. 나머지는 접어 둔다. */
+/* Layout: 한 줄짜리 연습장. 화면은 쓰기 → 써 보기 → 폰트 저장 셋뿐이고, 화면마다 파란 버튼은 하나. 나머지는 접어 둔다. */
 :root {
   --paper: #f6f8fb;
   --sheet: #ffffff;
@@ -90,11 +90,18 @@ h1 { font: 400 32px/1 var(--f-display); margin: 0 0 10px; }
 .hint { font-size: 14px; color: var(--muted); margin: 0; }
 
 /* 필기 칸 */
-.cur { display: flex; align-items: baseline; gap: 8px; }
+.cur { display: flex; align-items: center; gap: 10px; }
+.penpanel { display: grid; gap: 10px; padding: 12px; border-radius: var(--radius); background: var(--rule-soft); }
+.pens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pens button { display: grid; justify-items: center; gap: 2px; padding: 6px 4px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); font-size: 15px; cursor: pointer; }
+.pens button[aria-pressed="true"] { border-color: var(--nib); box-shadow: inset 0 0 0 1px var(--nib); font-weight: 700; }
+.pens canvas { width: 88px; max-width: 100%; height: 40px; }
+#penBtn[aria-expanded="true"] { border-color: var(--nib); color: var(--nib); }
+.savenote { margin: 0; }
 .cur strong { font-size: 24px; line-height: 1.2; }
 .cur b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
 /* 노트북 높이에서도 필기 칸과 버튼이 한눈에 들어오게 */
-.pad { position: relative; justify-self: center; width: min(100%, max(300px, 100dvh - 406px)); aspect-ratio: 1; }
+.pad { position: relative; justify-self: center; width: min(100%, max(300px, 100dvh - 418px)); aspect-ratio: 1; }
 .pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: var(--radius); touch-action: none; cursor: crosshair; background: var(--sheet); border: 1px solid var(--rule); }
 .keys { display: flex; gap: 8px; }
 .keys .primary { flex: 1; }
@@ -213,7 +220,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
   <nav class="tabs" aria-label="화면">
     <button type="button" data-tab="write">쓰기</button>
     <button type="button" data-tab="type">써 보기</button>
-    <button type="button" data-tab="get">받기</button>
+    <button type="button" data-tab="get">폰트 저장</button>
   </nav>
 </header>
 
@@ -228,7 +235,16 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
   <p class="lead"><span id="guide"></span><button class="btn" id="guideBtn" type="button" hidden>자음·모음 넣기</button></p>
   <div class="grid" id="grid" role="listbox" aria-label="쓸 글자"></div>
   <div class="progress"><i id="progressBar"></i></div>
-  <div class="cur"><strong id="curChar"></strong><span class="hint" id="curNote"></span><b id="countLabel"></b></div>
+  <div class="cur"><strong id="curChar"></strong><span class="hint" id="curNote"></span><b id="countLabel"></b><button class="btn" id="penBtn" type="button" aria-expanded="false" aria-controls="penPanel"></button></div>
+  <div class="penpanel" id="penPanel" hidden>
+    <div class="pens" id="pens" role="group" aria-label="펜 종류"></div>
+    <div class="tools">
+      <label>굵기 <input type="range" id="penWidth" min="16" max="160" value="62"><output id="penOut">62</output></label>
+      <label>떨림 줄이기 <input type="range" id="smooth" min="0" max="4" value="2"><output id="smoothOut">2</output></label>
+      <label><input type="checkbox" id="ghostToggle" checked> 연한 밑글씨 보기</label>
+    </div>
+    <button class="btn" id="penAll" type="button">이미 쓴 글자도 이 펜으로 바꾸기</button>
+  </div>
   <div class="pad"><canvas id="pad" aria-label="여기에 글자를 쓰세요"></canvas></div>
   <p class="hint autonote" id="varNote" hidden>파란 점선 안에, 옆의 연한 글자와 어울리게 쓰세요. 쓴 위치와 크기 그대로 들어가요.</p>
   <p class="hint autonote" id="autoNote" hidden>파란 글씨는 자동으로 만든 모양이에요. 마음에 안 들면 위에 직접 쓰세요.</p>
@@ -248,14 +264,6 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
           <input id="addInput" placeholder="쓰고 싶은 문장" aria-label="추가할 글자">
           <button class="btn" id="addBtn" type="button">넣기</button>
         </div>
-      </div>
-    </details>
-    <details>
-      <summary>펜 바꾸기</summary>
-      <div class="tools">
-        <label>굵기 <input type="range" id="penWidth" min="16" max="160" value="62"><output id="penOut">62</output></label>
-        <label>떨림 줄이기 <input type="range" id="smooth" min="0" max="4" value="2"><output id="smoothOut">2</output></label>
-        <label><input type="checkbox" id="ghostToggle" checked> 연한 밑글씨 보기</label>
       </div>
     </details>
   </div>
@@ -321,7 +329,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
   <p class="lead">아무 말이나 쳐 보세요. 내 글씨로 나와요.</p>
   <textarea id="typeArea" spellcheck="false" aria-label="여기에 치면 내 글씨로 보여요">오늘 하루도 수고했어요</textarea>
   <p class="missing" id="missing"></p>
-  <button class="btn primary" id="toGet" type="button">폰트 받으러 가기</button>
+  <button class="btn primary" id="toGet" type="button">폰트 저장하러 가기</button>
   <div class="folds">
     <details>
       <summary>크기·색 바꾸기, 이미지로 저장</summary>
@@ -350,15 +358,16 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--nib); }
   </div>
 </section>
 
-<!-- 3. 받기 -->
-<section class="page" data-panel="get" aria-label="받기" hidden>
+<!-- 3. 폰트 저장 -->
+<section class="page" data-panel="get" aria-label="폰트 저장" hidden>
   <p class="lead"><span id="buildInfo"></span></p>
   <p class="lead notice" id="leftRow" hidden><span id="leftInfo"></span><button class="btn" id="leftBtn" type="button">이어서 쓰기</button></p>
   <label class="field" for="fontName">폰트 이름
     <input id="fontName" value="My Handwriting" maxlength="40" autocomplete="off">
   </label>
-  <button class="btn primary big" id="downloadBtn" type="button">폰트 받기</button>
-  <p class="hint">컴퓨터에서 받은 .ttf 파일을 더블클릭해 설치하면 워드나 한글에서 쓸 수 있어요. 쓰던 글씨는 이 브라우저에 자동으로 저장돼요.</p>
+  <button class="btn primary big" id="downloadBtn" type="button">폰트 저장</button>
+  <p class="notice savenote" id="saveNote" role="status" hidden></p>
+  <p class="hint">컴퓨터에서는 저장한 .ttf 파일을 더블클릭해 설치하면 워드나 한글에서 쓸 수 있어요. 쓰던 글씨는 이 브라우저에 자동으로 저장돼요.</p>
   <div class="folds">
     <details>
       <summary>글자 간격</summary>
@@ -449,7 +458,7 @@ const state = {
   outlines: {},        // char -> contours [[x, y, on], ...] (스캔에서 추출한 외곽선)
   template: null,      // 마지막으로 인쇄한 템플릿의 글자 배열
   spacing: 60, spaceWidth: 300, widthMode: "auto", hangulAuto: "all",
-  pen: 62, smooth: 2, ghost: true,
+  pen: 62, penType: "sign", penW: {}, smooth: 2, ghost: true,
 };
 let cur = 0;
 const history = {};   // char -> 이전 스냅샷 배열 (되돌리기)
@@ -508,8 +517,42 @@ function simplify(pts, tol) {
   }
   return pts.filter((_, i) => keep[i]);
 }
-function finishStroke(raw) {
-  const p = simplify(smoothPts(raw, state.smooth), 1.6);
+/* ---------- 펜 종류 ----------
+ * 획의 중심선은 그대로 두고 굵기만 펜마다 다르게 준다. 그래서 이미 쓴 획도 다른 펜으로 바꿀 수 있다.
+ * f(진행 방향, 시작부터 길이, 끝까지 길이, 전체 길이, 번호) -> 굵기 배율. f가 없으면 굵기가 일정한 펜 */
+const ramp = (d, len) => Math.min(1, d / len);
+const PENS = {
+  ball: { name: "볼펜", w: 34 },
+  sign: { name: "사인펜", w: 62 },
+  marker: { name: "마카", w: 118 },
+  brush: { name: "붓펜", w: 88, step: 12, f: (t, a, b, L) => (0.78 + 0.34 * Math.abs(Math.sin(t))) * (0.6 + 0.4 * ramp(a, Math.min(50, L * 0.2))) * (0.16 + 0.84 * Math.sqrt(ramp(b, Math.min(230, L * 0.5)))) },
+  nib: { name: "만년필", w: 70, step: 12, f: t => 0.3 + 0.8 * Math.abs(Math.sin(t + 0.42)) },
+  pencil: { name: "연필", w: 44, step: 15, f: (t, a, b, L, i) => 0.86 + 0.22 * (Math.abs(Math.sin(i * 12.9898 + L) * 43758.5453) % 1) },
+};
+function resample(p, step) {
+  const out = [p[0]]; let rest = step;
+  for (let i = 1; i < p.length; i++) {
+    const A = p[i - 1], B = p[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    for (; rest < L; rest += step) { const t = rest / L; out.push(A.map((v, k) => v + (B[k] - v) * t)); }
+    rest -= L;
+  }
+  const z = p[p.length - 1], y = out[out.length - 1];
+  if (out.length > 1 && Math.hypot(z[0] - y[0], z[1] - y[1]) < step * 0.4) out.pop();
+  out.push(z); return out;
+}
+function inkStroke(pts, type) {
+  const pen = PENS[type] || PENS.sign;
+  if (!pen.f || pts.length < 2) return pts;
+  const p = resample(pts, pen.step), n = p.length, d = [0];
+  for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  const L = d[n - 1]; if (L < 8) return pts;
+  return p.map((q, i) => {
+    const a = p[Math.max(0, i - 2)], b = p[Math.min(n - 1, i + 2)];
+    return [q[0], q[1], q[2] * pen.f(Math.atan2(b[1] - a[1], b[0] - a[0]), d[i], L - d[i], L, i)];
+  });
+}
+function finishStroke(raw, type = state.penType) {
+  const p = simplify(inkStroke(smoothPts(raw, state.smooth), type), 1.6);
   return p.map(([x, y, w]) => [Math.round(x), Math.round(y), Math.max(4, Math.round(w))]);
 }
 
@@ -991,6 +1034,18 @@ function drawStroke(ctx, s, k, color) {
   ctx.strokeStyle = ctx.fillStyle = color; ctx.lineCap = "round"; ctx.lineJoin = "round";
   const X = p => p[0] * k, Y = p => (ASC - p[1]) * k;
   if (s.length === 1) { ctx.beginPath(); ctx.arc(X(s[0]), Y(s[0]), s[0][2] / 2 * k, 0, Math.PI * 2); ctx.fill(); return; }
+  if (s.some(p => Math.abs(p[2] - s[0][2]) > 1)) { // 굵기가 변하는 획은 폰트와 똑같이 원 + 사다리꼴로 이어 그린다
+    ctx.beginPath();
+    for (let i = 0; i < s.length; i++) {
+      const x = X(s[i]), y = Y(s[i]), r = Math.max(0.25, s[i][2] / 2 * k);
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (!i) continue;
+      const x0 = X(s[i - 1]), y0 = Y(s[i - 1]), r0 = Math.max(0.25, s[i - 1][2] / 2 * k), L = Math.hypot(x - x0, y - y0); if (!L) continue;
+      const nx = -(y - y0) / L, ny = (x - x0) / L;
+      ctx.moveTo(x0 - nx * r0, y0 - ny * r0); ctx.lineTo(x - nx * r, y - ny * r); ctx.lineTo(x + nx * r, y + ny * r); ctx.lineTo(x0 + nx * r0, y0 + ny * r0); ctx.closePath();
+    }
+    ctx.fill(); return;
+  }
   for (let i = 1; i < s.length; i++) {
     ctx.lineWidth = Math.max(0.5, (s[i - 1][2] + s[i][2]) / 2 * k);
     ctx.beginPath(); ctx.moveTo(X(s[i - 1]), Y(s[i - 1])); ctx.lineTo(X(s[i]), Y(s[i])); ctx.stroke();
@@ -1064,7 +1119,7 @@ function renderPad() {
   }
   drawOutline(pctx, state.outlines[ch], k, ink);
   for (const s of (state.glyphs[ch] || [])) drawStroke(pctx, s, k, ink);
-  if (live) drawStroke(pctx, live, k, css("--nib"));
+  if (live) drawStroke(pctx, inkStroke(live, state.penType), k, css("--nib"));
 }
 // 자리별 모양을 그릴 때: 자리 상자 + 예시 음절의 나머지 자모를 연하게 보여 준다
 function drawVariantContext(ctx, S, k, key, v) {
@@ -1191,6 +1246,47 @@ pad.addEventListener("pointermove", e => {
   for (const ev of (evs.length ? evs : [e])) live.push(toUnits(ev));
   renderPad();
 });
+/* ---------- 펜 고르기 ---------- */
+let penUndo = null; // '이미 쓴 글자도 바꾸기' 직전 상태
+function setPen(type, w) {
+  state.penType = PENS[type] ? type : "sign";
+  state.pen = w || (state.penW = state.penW || {})[state.penType] || PENS[state.penType].w;
+  state.penW[state.penType] = state.pen;
+  $("penWidth").value = state.pen; $("penOut").textContent = state.pen; save(); renderPens();
+}
+const penRo = () => PENS[state.penType].name + (/[카필]$/.test(PENS[state.penType].name) ? "로" : "으로");
+function renderPens() {
+  $("penBtn").textContent = "펜: " + PENS[state.penType].name;
+  document.querySelectorAll("#pens button").forEach(b => {
+    b.setAttribute("aria-pressed", b.dataset.pen === state.penType);
+    const c = b.querySelector("canvas"), g = c.getContext("2d"), w = (state.penW || {})[b.dataset.pen] || PENS[b.dataset.pen].w, pts = [];
+    for (let i = 0; i <= 40; i++) pts.push([90 + i * 18, 600 + Math.sin(i / 40 * Math.PI * 2.6) * 95, w]);
+    g.clearRect(0, 0, c.width, c.height); drawStroke(g, inkStroke(pts, b.dataset.pen), c.width / 900, css("--ink"));
+  });
+  const any = Object.values(state.glyphs).some(g => g && g.length);
+  $("penAll").hidden = !any && !penUndo;
+  $("penAll").textContent = penUndo ? "바꾼 것 되돌리기" : `이미 쓴 글자도 ${penRo()} 바꾸기`;
+}
+function initPens() {
+  for (const [id, pen] of Object.entries(PENS)) {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.pen = id;
+    const c = document.createElement("canvas"); c.width = 264; c.height = 120; c.setAttribute("aria-hidden", "true");
+    b.append(c, pen.name); b.addEventListener("click", () => { penUndo = null; setPen(id); }); $("pens").append(b);
+  }
+  $("penBtn").addEventListener("click", () => { const p = $("penPanel"); p.hidden = !p.hidden; $("penBtn").setAttribute("aria-expanded", !p.hidden); renderPens(); });
+  $("penWidth").addEventListener("input", () => { penUndo = null; setPen(state.penType, +$("penWidth").value); });
+  $("penAll").addEventListener("click", () => {
+    if (penUndo) { state.glyphs = JSON.parse(penUndo); penUndo = null; toast("쓰던 펜으로 되돌렸어요."); }
+    else {
+      penUndo = JSON.stringify(state.glyphs); let n = 0;
+      for (const ch in state.glyphs) if ((state.glyphs[ch] || []).length) { state.glyphs[ch] = state.glyphs[ch].map(st => simplify(inkStroke(st.map(p => [p[0], p[1], state.pen]), state.penType), 1.6).map(p => [p[0], p[1], Math.max(4, p[2])].map(Math.round))); n++; }
+      toast(`${n}자를 ${penRo()} 바꿨어요. 사진에서 뽑은 글자는 그대로예요.`);
+    }
+    for (const k in history) delete history[k];
+    placeCache.clear(); redraw(); renderVarSlots(); save(); scheduleBuild(); renderPens();
+  });
+  setPen(state.penType || "sign", state.pen);
+}
 function endStroke(e) {
   if (drawing !== e.pointerId) return;
   drawing = null;
@@ -1221,6 +1317,7 @@ function clearGlyph() {
 }
 function isJamo(ch) { const c = ch.codePointAt(0); return c >= 0x3131 && c <= 0x3163; }
 function changed() {
+  if (penUndo) penUndo = null; renderPens();
   placeCache.clear(); renderPad();
   if (isJamo(state.chars[cur])) state.chars.forEach((_, i) => renderTile(i)); else renderTile(cur);
   updateCount(); renderVarSlots(); updateCoverInfo(); save(); scheduleBuild();
@@ -1456,27 +1553,35 @@ function addChars(str) {
 }
 
 /* ---------- 내려받기 ---------- */
+// 아티팩트 안에서는 downloads 기능으로만 저장된다. 답이 늦을 수 있어 화면이 열릴 때 미리 불러 둔다.
+const inClaude = !!(window.claude && window.claude.use);
+const saver = inClaude ? window.claude.use("downloads").catch(() => null) : null;
+const SAVE_FAIL = {
+  host_unavailable: "지금 쓰는 앱에서는 파일을 저장할 수 없어요. 크롬 같은 인터넷 브라우저나 컴퓨터에서 이 페이지를 열어 저장해 주세요.",
+  rate_limited: "저장 확인 창이 이미 열려 있거나 너무 자주 눌렀어요. 잠시 뒤에 다시 눌러 주세요.",
+  declined: "저장을 취소했어요. 다시 저장하려면 버튼을 한 번 더 누르세요.",
+};
+function saveNote(msg) { const n = $("saveNote"); n.textContent = msg; n.hidden = !msg; if (msg && n.closest("[data-panel]").hidden) toast(msg); }
 async function offerFile(filename, data, mime) {
-  try {
-    if (window.claude && window.claude.use) {
-      const dl = await window.claude.use("downloads");
-      if (dl) {
-        try { await dl.save({ filename, data: new Blob([data], { type: mime }) }); toast(`${filename} 저장을 요청했어요.`); }
-        catch (e) { if (e && e.code !== "declined") toast("이 화면에서는 파일을 저장할 수 없어요."); }
-        return;
-      }
-    }
-  } catch (e) { /* 일반 브라우저 경로로 */ }
-  const url = URL.createObjectURL(new Blob([data], { type: mime }));
+  const blob = new Blob([data], { type: mime }); saveNote("");
+  if (inClaude) {
+    const dl = await Promise.race([saver, new Promise(r => setTimeout(r, 15000, null))]);
+    try {
+      if (!dl) throw { code: "unavailable" };
+      await dl.save({ filename, data: blob }); saveNote(`${filename} 파일을 저장했어요. 기기의 다운로드 폴더를 확인해 주세요.`);
+    } catch (e) { saveNote(SAVE_FAIL[e && e.code] || "이 화면에서는 파일을 저장하지 못했어요. 새로고침하거나 인터넷 브라우저에서 이 페이지를 열어 다시 해 보세요."); }
+    return;
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  toast(`${filename} 을(를) 내려받았어요.`);
+  saveNote(`${filename} 파일을 다운로드 폴더에 저장했어요.`);
 }
 
 /* ---------- 토스트 ---------- */
 let toastT = 0;
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2400); }
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), Math.max(2400, msg.length * 90)); }
 
 /* ---------- 연결 ---------- */
 function bindRange(id, outId, key, after) {
@@ -1488,7 +1593,7 @@ function init() {
   load();
   $("fontName").value = state.name;
   $("fontName").addEventListener("input", e => { state.name = e.target.value; save(); scheduleBuild(); });
-  bindRange("penWidth", "penOut", "pen");
+  initPens();
   bindRange("smooth", "smoothOut", "smooth");
   bindRange("spacing", "spacingOut", "spacing", scheduleBuild);
   bindRange("spaceWidth", "spaceOut", "spaceWidth", scheduleBuild);
@@ -1535,7 +1640,8 @@ function init() {
   $("downloadBtn").addEventListener("click", () => {
     const { buffer, glyphCount, composedCount } = buildFont();
     if (!glyphCount && !composedCount) { toast("먼저 글자를 하나 이상 써 주세요."); return; }
-    offerFile(psName(state.name) + ".ttf", buffer, "font/ttf");
+    const b = $("downloadBtn"); b.disabled = true; b.textContent = "저장하는 중…";
+    offerFile(psName(state.name) + ".ttf", buffer, "font/ttf").finally(() => { b.disabled = false; b.textContent = "폰트 저장"; });
   });
   $("exportBtn").addEventListener("click", () => offerFile(psName(state.name) + ".json", JSON.stringify(state), "application/json"));
   $("importBtn").addEventListener("click", () => $("importFile").click());
@@ -1571,8 +1677,9 @@ function init() {
   cur = Math.max(0, state.chars.findIndex(c => !hasInk(c))); // 안 쓴 첫 글자부터
   refreshAll();
 }
-function redraw() { renderPad(); state.chars.forEach((_, i) => renderTile(i)); }
+function redraw() { renderPens(); renderPad(); state.chars.forEach((_, i) => renderTile(i)); }
 function refreshAll() {
+  penUndo = null; setPen(state.penType, state.pen);
   $("fontName").value = state.name;
   buildGrid(); select(Math.min(cur, state.chars.length - 1)); renderVarSlots(); updateCoverInfo(); rebuildPreview();
 }
@@ -2309,7 +2416,7 @@ function applyLetter() {
   }
   for (const [k, p] of parts) if (free(k)) { const c = traceBinary(p.bin, CS), v = parseVar(k); if (c.length) put(k, v ? fitPart(c, hgBox(HG_LAYOUT[v.lay][v.role])) : centered(c)); }
   // 빠진 자음·모음을 이어 쓸 때 굵기가 비슷하도록
-  if (edge) { state.pen = Math.max(16, Math.min(160, Math.round(2 * ink / edge * UPM / CS))); $("penWidth").value = state.pen; $("penOut").textContent = state.pen; }
+  if (edge) setPen("sign", Math.max(16, Math.min(160, Math.round(2 * ink / edge * UPM / CS))));
   placeCache.clear(); save(); buildGrid(); select(cur); renderVarSlots(); updateCoverInfo(); updateTplInfo(); rebuildPreview();
   const left = missingBasics();
   $("letterDoneMsg").textContent = `${made}자를 폰트에 넣었어요.` + (kept ? ` 직접 쓴 ${kept}자는 그대로 뒀어요.` : "")
