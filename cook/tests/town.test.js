@@ -165,7 +165,7 @@ test("간판, 아래 가게 버튼, 들어간 가게가 늘 같은 곳을 가리
   const both = () => f.evaluate(() => ["strip", "signs"].map(i => [...document.getElementById(i).children].findIndex(b => b.getAttribute("aria-current") === "true")));
   for (const z of [2.6, -8, -20]) { await f.evaluate(z => { __t.stop(); __t.jump(z); for (let i = 0; i < 5; i++) __t.frame(.05, 1); }, z); const [a, b] = await both(); assert.strictEqual(a, b); assert.ok(a >= 0);
     assert.ok(await f.evaluate(() => { const r = document.querySelector('.sign[aria-current="true"]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 48; }), "간판이 화면 안에"); }
-  const i = await f.evaluate(() => { const b = document.querySelector('.sign.on:not([aria-current="true"])'); b.click(); return +b.dataset.i; });
+  const i = await f.evaluate(() => { const b = document.querySelector('#strip button[aria-current="true"]').previousElementSibling; b.click(); return +b.dataset.i; });
   await walk();
   await town.locator("#shop").waitFor();
   assert.deepStrictEqual(await both(), [i, i]);
@@ -203,4 +203,26 @@ test("완성 그림을 못 받으면 코드로 그린 그림이 대신 나온다
   await img.evaluate(i => { i.dataset.a = i.closest("details").dataset.r; i.src = "img/d/none.webp"; });
   await page.waitForTimeout(300);
   assert.match(await img.getAttribute("src"), /^data:image/);
+}, { no3d: true }));
+
+test("요리를 열면 그 요리만 남고, 뒤로가기는 보던 자리로, 한 번 더 누르면 골목으로 간다", () => withTown(async ({ page, town }) => {
+  await page.waitForFunction(() => _townOk);
+  await town.locator("#strip button >> nth=2").click();
+  await page.waitForFunction(() => history.state && history.state.shop);
+  const top = () => town.locator("#list").evaluate(l => l.scrollTop);
+  await town.locator("#list").evaluate(l => { l.scrollTop = 600; });
+  const was = await top(), d = town.locator("#list details >> nth=6"), shown = () => town.locator("#list details").evaluateAll(a => a.filter(x => x.offsetParent).length);
+  await d.locator("summary").evaluate(b => b.click());
+  assert.strictEqual(await shown(), 1);
+  assert.ok(await d.locator('[data-do="cook"]').evaluate(b => { const r = b.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }), "요리 시작 버튼이 화면 안에");
+  const back = () => page.evaluate(() => history.back()); // 휴대폰 뒤로가기
+  await back(); // 요리만 닫힌다
+  await d.locator("ol").waitFor({ state: "hidden" });
+  await page.waitForFunction(() => history.state && history.state.shop);
+  assert.ok(await town.locator("#shop").isVisible());
+  assert.ok(await shown() > 20);
+  assert.strictEqual(await top(), was);
+  await back();
+  await town.locator("#dock").waitFor();
+  assert.strictEqual(await active(page), "view-town");
 }, { no3d: true }));
