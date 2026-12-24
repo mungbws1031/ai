@@ -26,6 +26,7 @@ public final class Threads {
 
     private static final String NO_DATA = "게시물데이터없음";
     public static final String NO_MEDIA = "미디어없음";
+    private static final String EMPTY = "빈화면";
     private static final String LOGIN = "로그인요구";
     private static final String GONE = "없는게시물";
     private static final String RESTRICTED = "공개제한";
@@ -54,7 +55,7 @@ public final class Threads {
         if (url.contains("threads.com/login") || html.contains("BarcelonaLoginRoute")) return fail(LOGIN);
         String restricted = restricted(html, code);
         if (restricted != null) return fail(restricted);
-        if (html.contains("Barcelona404ErrorRoot") && !html.contains("initialRouteInfo")) return fail("빈화면");
+        if (html.contains("Barcelona404ErrorRoot") && !html.contains("initialRouteInfo")) return fail(EMPTY);
         return fail(NO_DATA);
     }
 
@@ -87,11 +88,18 @@ public final class Threads {
                 + (m.find() ? m.group(1) : "139") + ".0.0.0 Safari/537.36";
     }
 
+    /** 로그인한 페이지는 왔는데 글이 안 실렸다면 PC 화면으로 한 번 더 열어 볼 만하다. 이유가 분명하면 되풀이하지 않는다. */
+    public static boolean retryAsDesktop(String why) {
+        return why.equals(NO_DATA) || why.equals(EMPTY);
+    }
+
     /** 각 단계가 실패한 이유들 → 안내문. 확실한 이유부터 고른다. */
-    public static String message(List<String> whys) {
+    public static String message(List<String> whys, boolean loggedIn) {
         if (whys.contains(NO_MEDIA)) return Errors.NO_MEDIA;
         if (whys.contains(GONE)) return Errors.forHttp(404);
-        if (whys.contains(LOGIN) || whys.contains(RESTRICTED)) return Errors.THREADS_LOGIN;
+        if (whys.contains(LOGIN) || whys.contains(RESTRICTED)) {
+            return loggedIn ? Errors.THREADS_STILL_HIDDEN : Errors.THREADS_LOGIN;
+        }
         if (whys.contains("HTTP 429")) return Errors.forHttp(429);
         return Errors.THREADS_FAILED;
     }

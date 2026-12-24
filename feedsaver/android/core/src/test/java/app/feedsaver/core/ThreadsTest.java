@@ -174,11 +174,11 @@ class ThreadsTest {
     }
 
     @Test void messageMatchesTheCause() {
-        assertEquals(Errors.NO_MEDIA, Threads.message(List.of("게시물데이터없음", "미디어없음")));
-        assertTrue(Threads.message(List.of("로그인요구", "공개제한")).contains("로그인"));
-        assertTrue(Threads.message(List.of("없는게시물")).contains("찾을 수 없"));
-        assertTrue(Threads.message(List.of("HTTP 429")).contains("너무 많"));
-        assertTrue(Threads.message(List.of("게시물데이터없음")).contains("스레드"));
+        assertEquals(Errors.NO_MEDIA, Threads.message(List.of("게시물데이터없음", "미디어없음"), false));
+        assertTrue(Threads.message(List.of("로그인요구", "공개제한"), false).contains("로그인"));
+        assertTrue(Threads.message(List.of("없는게시물"), false).contains("찾을 수 없"));
+        assertTrue(Threads.message(List.of("HTTP 429"), false).contains("너무 많"));
+        assertTrue(Threads.message(List.of("게시물데이터없음"), false).contains("스레드"));
     }
 
     @Test void reportNamesTheRightService() {
@@ -201,5 +201,24 @@ class ThreadsTest {
         assertTrue(MediaParser.fromInstagramEmbed("<div data-media-type=\"GraphSidecar\">" + img).media().isEmpty());
         assertTrue(MediaParser.fromInstagramEmbed("<div data-media-type=\"GraphVideo\">" + img).media().isEmpty());
         assertEquals(1, MediaParser.fromInstagramEmbed("<div data-media-type=\"GraphImage\">" + img).media().size());
+    }
+
+    @Test
+    void 로그인했는데도_제한되면_로그인하라고_되풀이하지_않는다() {
+        for (String why : List.of("공개제한", "로그인요구")) {
+            String m = Threads.message(List.of(why), true);
+            assertNotEquals(Errors.THREADS_LOGIN, m);
+            assertTrue(m.contains("로그인한 상태"), m);
+            assertEquals(Errors.THREADS_LOGIN, Threads.message(List.of(why), false));
+        }
+    }
+
+    @Test
+    void 로그인한_페이지에_글이_안_실렸을_때만_PC_화면으로_다시_연다() {
+        assertTrue(Threads.retryAsDesktop("게시물데이터없음"));
+        assertTrue(Threads.retryAsDesktop("빈화면"));
+        for (String why : List.of("공개제한", "로그인요구", "없는게시물", "미디어없음", "HTTP 429")) {
+            assertFalse(Threads.retryAsDesktop(why), why);
+        }
     }
 }

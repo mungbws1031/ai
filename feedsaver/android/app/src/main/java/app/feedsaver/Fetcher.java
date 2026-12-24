@@ -335,7 +335,7 @@ final class Fetcher {
     }
 
     /**
-     * 스레드: 로그인돼 있으면 그 페이지를 먼저, 다음은 로그인 없이 ① 게시물 페이지
+     * 스레드: 로그인돼 있으면 그 페이지를 먼저(글이 안 실렸으면 PC 화면으로 한 번 더), 다음은 로그인 없이 ① 게시물 페이지
      * ② 같은 페이지를 사이트 안 요청으로 ③ 조회 요청(graphql).
      * 한 단계가 막혀도 다음으로 넘어가고, 모두 실패하면 단계별 이유를 남긴다.
      */
@@ -346,13 +346,18 @@ final class Fetcher {
         Jar jar = new Jar();
         String desktop = Threads.desktopUserAgent(ua);
         String lsd = null;
+        boolean loggedIn = Session.loggedIn(Platform.THREADS);
+        boolean retryLogin = false;
 
-        for (String step : new String[] {"로그인페이지", "페이지", "페이지2", "GraphQL"}) {
+        for (String step : new String[] {"로그인페이지", "로그인페이지2", "페이지", "페이지2", "GraphQL"}) {
             try {
                 Resp r;
-                if (step.equals("로그인페이지")) {
-                    if (!Session.loggedIn(Platform.THREADS)) continue;
-                    r = request(url, new Jar(Session.cookies(Platform.THREADS)), navigateHeaders(), null);
+                if (step.startsWith("로그인페이지")) {
+                    boolean second = step.endsWith("2");
+                    if (!loggedIn || second && !retryLogin) continue;
+                    Map<String, String> h = navigateHeaders();
+                    if (second) h.put("User-Agent", desktop);
+                    r = request(url, new Jar(Session.cookies(Platform.THREADS)), h, null);
                 } else if (step.equals("GraphQL")) {
                     if (lsd == null) {
                         steps.add(step + " 토큰없음");
@@ -381,6 +386,7 @@ final class Fetcher {
                             : Threads.read(r.body, r.url, post.code());
                     if (p.why() == null) return p.parsed();
                     why = p.why();
+                    if (step.equals("로그인페이지")) retryLogin = Threads.retryAsDesktop(why);
                 }
                 steps.add(step + " " + why);
                 whys.add(why);
@@ -389,7 +395,7 @@ final class Fetcher {
                 steps.add(step + " " + e.getClass().getSimpleName());
             }
         }
-        throw new FetchException((whys.isEmpty() ? "인터넷 연결을 확인해 주세요." : Threads.message(whys))
+        throw new FetchException((whys.isEmpty() ? "인터넷 연결을 확인해 주세요." : Threads.message(whys, loggedIn))
                 + "\n[진단: 스레드 " + String.join(" · ", steps) + "]");
     }
 

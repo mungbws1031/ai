@@ -25,6 +25,8 @@ public final class Errors {
             "공유 링크에서 스레드 게시물을 찾지 못했어요. 삭제됐거나 스레드가 잠시 막은 것일 수 있어요.";
     public static final String THREADS_LOGIN =
             "로그인해야 볼 수 있는 스레드 게시물이에요. 앱에서 스레드에 로그인한 뒤 다시 해 주세요.";
+    public static final String THREADS_STILL_HIDDEN =
+            "로그인한 상태로도 스레드가 이 게시물을 보여주지 않아요. 앱에서 로그아웃한 뒤 스레드에 다시 로그인해 보세요. 그래도 안 되면 비공개이거나 나이·지역 제한이 걸린 글일 수 있어요.";
     public static final String THREADS_FAILED =
             "스레드가 게시물 정보를 주지 않았어요. 잠시 뒤 다시 해 보고, 계속 안 되면 오류를 복사해 보내 주세요.";
 

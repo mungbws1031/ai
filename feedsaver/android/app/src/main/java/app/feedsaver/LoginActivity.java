@@ -57,7 +57,13 @@ public class LoginActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (!wasLoggedIn && Session.loggedIn(platform)) finishLogin();
+                closeIfLoggedIn();
+            }
+
+            /** 스레드는 로그인 뒤 페이지를 새로 열지 않고 주소만 바꾸기도 한다. */
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                closeIfLoggedIn();
             }
         });
         root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -69,6 +75,10 @@ public class LoginActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
+    }
+
+    private void closeIfLoggedIn() {
+        if (!isFinishing() && !wasLoggedIn && Session.loggedIn(platform)) finishLogin();
     }
 
     private void goBack() {
