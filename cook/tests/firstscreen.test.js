@@ -13,7 +13,7 @@ async function withApp(fn, opts = {}) {
 }
 const onTab = page => page.evaluate(() => [...document.querySelectorAll(".nav button.on")].map(b => b.dataset.view));
 
-test("첫 화면에는 질문 카드와 찾기 링크만 있다", () => withApp(async page => {
+test("오늘 화면에는 질문 카드와 찾기 링크만 있다", () => withApp(async page => {
   assert.strictEqual(await page.locator("#view-sense #dishSearch").count(), 0);
   assert.strictEqual(await page.locator("#view-sense #senseGrid").count(), 0);
   assert.strictEqual(await page.locator("#view-sense .df-kid").count(), 0);
@@ -35,9 +35,9 @@ test("찾기 링크와 찾기 탭은 검색·👶·맛 카드가 있는 찾기 �
   assert.strictEqual(await page.locator("#view-find.active").count(), 1);
 }));
 
-test("아래 메뉴는 오늘·찾기·장바구니·더보기이고, 계산은 더보기 맨 위", () => withApp(async page => {
+test("아래 메뉴는 골목·오늘·찾기·장바구니·더보기이고, 계산은 더보기 맨 위", () => withApp(async page => {
   const t = await page.$$eval(".nav button", bs => bs.map(b => b.innerText.replace(/\s+/g, "")));
-  assert.deepStrictEqual(t, ["🍳오늘", "🔍찾기", "🛒장바구니", "☰더보기"]);
+  assert.deepStrictEqual(t, ["🏮골목", "🍳오늘", "🔍찾기", "🛒장바구니", "☰더보기"]);
   await page.click('.nav button[data-view="more"]');
   assert.strictEqual(await page.getAttribute("#view-more .morelist button >> nth=0", "data-go"), "calc");
   await page.click("#view-more .morelist button >> nth=0");
@@ -123,7 +123,7 @@ test("만드는 법 먼저 볼래요 → 만드는 법 시트", () => withApp(as
   assert.strictEqual(await page.locator("#dishSheet .howto-steps").count(), 1);
 }));
 
-test("안심 화면에서 뒤로가기 → 시트만 닫히고 첫 화면에 남는다", () => withApp(async page => {
+test("안심 화면에서 뒤로가기 → 시트만 닫히고 오늘 화면에 남는다", () => withApp(async page => {
   await todayTo(page);
   await page.goBack();
   await page.waitForTimeout(100);

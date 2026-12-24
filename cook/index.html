@@ -624,6 +624,17 @@
   .moreback.show{display:block}
   .frame.inmore .hd{padding-top:14px}
 
+  /* 골목: 아래 메뉴만 남기고 화면을 꽉 채운다 */
+  #view-town{position:relative;height:calc(100dvh - var(--navh) - env(safe-area-inset-bottom));padding-top:env(safe-area-inset-top);background:#cdeafb}
+  #townFrame{display:block;width:100%;height:100%;border:0}
+  .town-art{display:block;width:min(62vw,240px);aspect-ratio:1;object-fit:cover;border-radius:20px;margin:0 auto 14px}
+  .town-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#cdeafb;color:#4b3b63}
+  .town-msg[hidden]{display:none}
+  .town-msg p{margin:0 0 6px;font-size:16px;line-height:1.6;font-weight:700}
+  .town-msg button{width:min(100%,280px);min-height:50px;border:0;border-radius:16px;background:#fffbfe;color:inherit;font-family:var(--body);font-size:16px;font-weight:800;cursor:pointer}
+  .town-msg button[data-town="sense"]{background:#ffb9d2}
+  @media (min-width:480px){#view-town{height:min(780px,calc(100dvh - 42px - var(--navh)));border-radius:28px 28px 0 0;overflow:hidden}}
+
   /* 맛 스타일 말풍선(토스트) */
   .bubble{position:fixed;left:50%;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 16px);
     transform:translateX(-50%) translateY(8px);background:var(--accent);color:#fff;border-radius:16px;
@@ -887,7 +898,7 @@
   </section>
 
   <!-- ════════ 오늘 (첫 화면) ════════ -->
-  <section class="view active" id="view-sense">
+  <section class="view" id="view-sense">
     <div class="hd">
       <div class="kicker">전자혀</div>
       <div class="row">
@@ -897,6 +908,12 @@
     </div>
     <div class="today" id="todayPick" aria-live="polite"></div>
     <button type="button" class="today-find">먹고 싶은 게 따로 있어요 → 찾기</button>
+  </section>
+
+  <!-- ════════ 골목(첫 화면): 3D 외식 골목 cook/alley/ ════════ -->
+  <section class="view active" id="view-town">
+    <iframe id="townFrame" title="3D 외식 골목" allow="autoplay"></iframe>
+    <div class="town-msg" id="townMsg" role="status" hidden><p>3D 골목을 열지 못했어요.<br>요리는 오늘 화면에서 바로 고를 수 있어요.</p><button type="button" data-town="sense">오늘 뭐 먹을까요?</button><button type="button" data-town="retry">골목 다시 열기</button></div>
   </section>
 
   <!-- ════════ 찾기 ════════ -->
@@ -950,7 +967,8 @@
 
   <!-- 하단 네비 -->
   <nav class="nav" id="nav">
-    <button data-view="sense" class="on"><span class="ic">🍳</span><span class="tx">오늘</span></button>
+    <button data-view="town" class="on"><span class="ic">🏮</span><span class="tx">골목</span></button>
+    <button data-view="sense"><span class="ic">🍳</span><span class="tx">오늘</span></button>
     <button data-view="find"><span class="ic">🔍</span><span class="tx">찾기</span></button>
     <button data-view="cart"><span class="ic">🛒<span class="cnt" id="cartCount" hidden>0</span></span><span class="tx">장바구니</span></button>
     <button data-view="more"><span class="ic">☰</span><span class="tx">더보기</span></button>
@@ -961,6 +979,8 @@
 </div>
 
 <script src="./dishes.js"></script>
+<script src="./alley/recipes.js"></script>
+<script src="./alley/dish-art.js"></script>
 <script>
 "use strict";
 /* 요리 사전(dishes.js)을 못 불러와도 앱은 그대로 돌아가게: 없으면 빈 목록 */
@@ -1482,6 +1502,59 @@ function condColor(id){ const c=C(id);
 }
 const STORAGE_KEY="electronic_tongue_saved_recipes";
 
+/* ── 골목(첫 화면): alley/index.html 을 iframe 으로 띄우고 postMessage 로만 이야기한다 ── */
+const TOWN=(typeof ALLEY_RECIPES!=="undefined"&&Array.isArray(ALLEY_RECIPES))?ALLEY_RECIPES:[];
+let _townOk=false, _townTO=null;
+function townSay(m){ const f=$("townFrame"); if(_townOk&&f&&f.contentWindow) f.contentWindow.postMessage(m,"*"); }
+function townOn(){ return $("view-town").classList.contains("active")&&!$("dishSheet").classList.contains("show"); }
+/* 골목이 보일 때만 불러오고, 다른 화면이나 시트가 덮으면 3D 그리기를 멈춘다 */
+function townSync(){
+  const f=$("townFrame"), on=townOn();
+  if(on&&!f.getAttribute("src")&&$("townMsg").hidden){ f.src="./alley/index.html"; clearTimeout(_townTO); _townTO=setTimeout(()=>{ if(!_townOk) townFail(); },20000); }
+  townSay({town:"show",on});
+}
+function townFail(){ clearTimeout(_townTO); _townOk=false; $("townFrame").removeAttribute("src"); $("townFrame").hidden=true; $("townMsg").hidden=false; }
+function townStart(){ const o=new MutationObserver(townSync), w={attributes:true,attributeFilter:["class"]}; o.observe($("view-town"),w); o.observe($("dishSheet"),w); townSync(); }
+/* "또띠아 1장 · 치즈 한 줌" → 재료 이름과 양. 몇 인분인지 적혀 있지 않아 양은 글 그대로 쓴다 */
+function townIng(lines){
+  return lines.flatMap(l=>String(l).split(/\s·\s(?![^(]*\))/)).map(x=>x.trim()).filter(Boolean).map(x=>{
+    const m=x.match(/^(.*?[^\s(])\s+((?:약\s*)?(?:\d|[½⅓¼⅔¾]|조금|약간|적당|넉넉|듬뿍|반\s|한\s|두\s|세\s).*)$/);
+    return m?{n:m[1],t:m[2]}:{n:x,t:"적당히"}; });
+}
+function townDish(r){
+  const steps=r.steps.map(s=>String(s.t).replace(/<\/?b>/g,""));
+  return {name:r.name,emoji:"🏮",main:[],home:{name:r.name,emoji:"🏮",cat:"town",town:true,art:r.id,time:r.time,level:(String(r.diff).match(/★/g)||["★"]).length,tools:["집에 있는 도구"],kid:false,kidTip:"",
+    ing:townIng(r.ing),steps,stepSec:r.steps.map(s=>+s.sec>0?+s.sec:0),tip:""}};
+}
+function artHtml(h){ return h&&h.art&&typeof dishArt!=="undefined"&&dishArt(h.art)?`<img class="town-art" src="./alley/img/d/${esc(h.art)}.webp" onerror="this.onerror=null;this.src=dishArt.src('${esc(h.art)}')" alt="">`:""; }
+/* 골목에서 고른 요리 → 안심 화면(시간·재료·알레르기) → 요리 모드 */
+function openTown(r){
+  const d=townDish(r), h=d.home, lines=dishLines(null,d,1), sh=$("dishSheet");
+  sh.innerHTML=`<div class="dishsheet ready" role="dialog" aria-label="골목 요리">`+artHtml(h)+
+    `<h3>${esc(d.emoji)} ${esc(d.name)}</h3><p class="ready-lead">오늘 이거 같이 만들어요</p>`+
+    `<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)}</div>`+
+    `<p class="ready-ing"><b>재료 ${lines.length}가지</b> ${esc(lines.map(l=>l.name).join(", "))}</p>`+kidBoxHtml(d)+
+    `<button class="ready-go">▶ 같이 시작해요</button><button class="dish-close">골목으로 돌아가기</button></div>`;
+  sh.classList.add("show"); sheetPush();
+  sh.onclick=e=>{
+    if(e.target.closest(".ready-go")){ startCookMode(null,d,1,()=>openTown(r)); return; }
+    if(e.target===sh||e.target.closest(".dish-close")) closeDishSheet(); };
+}
+window.addEventListener("message",e=>{
+  const f=$("townFrame"), m=e.data; if(!f||!f.contentWindow||e.source!==f.contentWindow||!m||typeof m!=="object") return;
+  const r=m.id!=null&&TOWN.find(x=>x.id===m.id);
+  if(m.alley==="ready"){ clearTimeout(_townTO); _townOk=true; townSync(); }
+  else if(!townOn()) return;
+  else if(m.alley==="shop"){ // 가게에 들어가면 기록을 하나 쌓아, 휴대폰 뒤로가기가 앱을 닫지 않고 골목으로 나오게
+    try{ const s=history.state||{}; if(m.open&&!s.shop) history.pushState({v:"town",shop:1},""); else if(!m.open&&s.shop) history.back(); }catch(x){} }
+  else if(m.alley==="go"&&MORE_VIEWS.includes(m.v)) showView(m.v);
+  else if(m.alley==="cook"&&r) openTown(r);
+  else if(m.alley==="cart"&&r){ addToCart(dishLines(null,townDish(r),1),r.name); updateCartBadge(); toast("담았어요 · 장바구니 "+loadCart().length+"개"); }
+});
+$("townMsg").addEventListener("click",e=>{ const b=e.target.closest("[data-town]"); if(!b) return;
+  if(b.dataset.town==="sense"){ showView("sense"); return; }
+  $("townMsg").hidden=true; $("townFrame").hidden=false; townSync(); });
+
 /* ── 네비게이션 ── */
 var _findReady=false; /* 찾기 목록 함수가 준비되기 전(새로고침 직후 화면 복원)에는 그리지 않는다 */
 var _dcReady=false; // 어린이집 식단 코드가 읽힌 뒤에만 그린다(새로고침 때 화면 복원이 먼저 올 수 있음)
@@ -1591,6 +1664,7 @@ var _sheetBack=false;
 function sheetPush(){ try{ if(!(history.state&&history.state.sheet)){ const a=document.querySelector(".view.active"); history.pushState({v:a?a.id.replace("view-",""):"sense",sheet:1},""); } }catch(e){} }
 window.addEventListener("popstate", e=>{
   const s=e.state||{};
+  if(!s.shop) townSay({town:"close"}); // 골목 가게 안이었다면 골목으로 나온다
   if(_sheetBack){ _sheetBack=false; return; } // 버튼으로 닫으며 시트 기록을 되감은 것
   const sh=$("dishSheet");
   if(sh&&sh.classList.contains("show")&&!s.sheet){
@@ -2709,7 +2783,7 @@ function renderCart(){
     return `<div class="cart-row" data-name="${na}"><div class="cr-top"><span class="cr-nm">${n}</span>${q?`<span class="cr-q">${esc(q)}</span>`:""}</div>`+
       (it.from&&it.from.length?`<div class="cr-from">${esc(it.from.join(" · "))}</div>`:"")+
       `<div class="cr-acts"><button class="cart-btn" data-act="home" data-name="${na}">□ 집에 있어요</button><button class="cart-btn primary" data-act="bought" data-name="${na}">✓ 샀어요</button><span class="cart-buy"><a href="${escAttr(buyUrl(it.name))}" data-buy="${na}" rel="noopener">구매 →</a></span></div></div>`;
-  }).join(""):`<div class="empty" style="padding:30px 20px">${home.length?"살 재료가 없어요 🎉":"장바구니가 비어 있어요.<br>오늘·찾기·식단에서 재료를 담아보세요 🛒"}</div>`;
+  }).join(""):`<div class="empty" style="padding:30px 20px">${home.length?"살 재료가 없어요 🎉":"장바구니가 비어 있어요.<br>골목·오늘·찾기·식단에서 재료를 담아보세요 🛒"}</div>`;
   const cookNames=[...new Set(loadCart().flatMap(it=>it.from||[]))].filter(n=>findDish(n));
   $("cartCook").innerHTML=cookNames.length?`<span>👩‍🍳 만드는 법</span>${cookNames.map(n=>`<button data-cook="${escAttr(n)}">${esc(n)}</button>`).join("")}`:"";
   $("cartHomeHdr").innerHTML=home.length?`<div class="savedhdr">🏠 집에 있음 <span>${home.length}</span></div>`:"";
@@ -2730,9 +2804,10 @@ if(isNative()&&!nativePlugin("LocalNotifications")&&$("frNotif")) $("frNotif").s
 updateCartBadge();
 _dishesReady=true; showStyleDesc();
 (function(){ /* 첫 진입: 새로고침·뒤로가기로 돌아오면 저장된 화면 복원 */
-  let v="sense"; try{ const s=history.state&&history.state.v; if(s&&$("view-"+s)) v=s; }catch(e){}
-  if(v!=="sense") showView(v,{fromHistory:true});
+  let v="town"; try{ const s=history.state&&history.state.v; if(s&&$("view-"+s)) v=s; }catch(e){}
+  if(v!=="town") showView(v,{fromHistory:true});
   try{ history.replaceState({v:v},""); }catch(e){}
+  townStart();
 })();
 
 /* ── 요리 고르기 시트 ── */
@@ -2749,7 +2824,8 @@ function findDish(name){
   const h=HOME.find(x=>x.name===name);
   if(h) return {styleId:null,dish:{name:h.name,emoji:h.emoji,home:h,main:[]}};
   const r=RECIPES.find(x=>x.name===name);
-  return r?{styleId:null,dish:{name:r.name,emoji:r.emoji,recipe:r.name,main:[]}}:null;
+  if(r) return {styleId:null,dish:{name:r.name,emoji:r.emoji,recipe:r.name,main:[]}};
+  const t=TOWN.find(x=>x.name===name); return t?{styleId:null,dish:townDish(t)}:null;
 }
 function dishSteps(dish){
   if(dish.home) return {steps:dish.home.steps,tip:dish.home.tip||""};
@@ -2843,7 +2919,7 @@ function howToHtml(styleId,dish,serv){
   const lines=dishLines(styleId,dish,serv), st=dishSteps(dish);
   const h=dish.home;
   const meta=(h&&h.mine?myMetaHtml(h):h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div><button class="me-copy">✏️ 내 레시피로 고치기</button>`:"")+kidBoxHtml(dish);
-  return `<h3>${esc(dish.emoji||"")} ${esc(dish.name)} · ${serv}인분</h3>`+meta+tuneNoteHtml(dish.name,true)+
+  return artHtml(h)+`<h3>${esc(dish.emoji||"")} ${esc(dish.name)}${h&&h.town?"":` · ${serv}인분`}</h3>`+meta+tuneNoteHtml(dish.name,true)+
     `<div class="howto-sec">재료 <small>(저울이 없으면 숟가락 양을 보세요)</small></div>`+measureBarHtml()+`<ul class="howto-ing">${lines.map(l=>`<li><span>${esc(l.name)}${l.tune?`<i class="tune-mark">${l.tune==="down"?"▼":"▲"}${l.tuneHint?(l.tune==="down"?" 조금 덜":" 조금 더"):""}</i>`:""}</span><b>${l.spoon&&l.spoon!=="약간"?mvHtml(`${esc(l.spoon)} <small>${esc(l.qty)}</small>`,l.spoon):l.spoon==="약간"?`약간 <small>${esc(l.qty)}</small>`:mvHtml(esc(l.qty),l.qty)}</b></li>`).join("")}</ul>`+
     `<div class="howto-sec">만드는 법</div><ol class="howto-steps">${st.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`+fireGuideHtml()+
     `<p class="howto-tip">💡 ${esc(st.tip||"양념은 80%만 먼저 넣고, 맛을 보며 조금씩 더하세요.")}</p>`;
@@ -2852,7 +2928,7 @@ function howToHtml(styleId,dish,serv){
 function openHowTo(name){
   const f=findDish(name); if(!f) return;
   let serv=loadCookServ()[name]||2; const sh=$("dishSheet");
-  const draw=()=>{ sh.innerHTML=`<div class="dishsheet" role="dialog" aria-label="만드는 법"><div class="dish-serv"><span>인분</span>${[1,2,4].map(n=>`<button class="chip${n===serv?" on":""}" data-serv="${n}">${n}</button>`).join("")}</div>${howToHtml(f.styleId,f.dish,serv)}<button class="dish-cook">▶ 요리 시작 (한 단계씩)</button><button class="dish-add">🛒 이 재료 장바구니에 담기</button><button class="dish-close">닫기</button></div>`; };
+  const draw=()=>{ sh.innerHTML=`<div class="dishsheet" role="dialog" aria-label="만드는 법">${f.dish.home&&f.dish.home.town?"":`<div class="dish-serv"><span>인분</span>${[1,2,4].map(n=>`<button class="chip${n===serv?" on":""}" data-serv="${n}">${n}</button>`).join("")}</div>`}${howToHtml(f.styleId,f.dish,serv)}<button class="dish-cook">▶ 요리 시작 (한 단계씩)</button><button class="dish-add">🛒 이 재료 장바구니에 담기</button><button class="dish-close">닫기</button></div>`; };
   draw(); sh.classList.add("show"); sheetPush();
   sh.onclick=e=>{
     const sv=e.target.closest("[data-serv]");
