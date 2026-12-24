@@ -17,19 +17,20 @@ const RAW = {
   warnings: [], kid: { tip: "", changes: [], allergens: [], choking: [], splitBefore: 0 },
 };
 
-function setup({ ai = async () => RAW, yt, menu = async () => MENU_RAW, kv: init = {}, env: envOver = {} } = {}) {
+function setup({ ai = async () => RAW, yt, menu = async () => MENU_RAW, channel = async (h) => ({ handle: h, title: "요리곰", videos: [{ id: ID, title: "마약계란", thumb: "", published: "2026-12-01T00:00:00Z" }] }), kv: init = {}, env: envOver = {} } = {}) {
   const store = new Map(Object.entries(init));
   const puts = [];
   const QUOTA = {
     get: async (k) => (store.has(k) ? store.get(k) : null),
     put: async (k, v, o) => { store.set(k, v); puts.push(o); },
   };
-  const calls = { yt: 0, ai: 0, menu: 0 };
+  const calls = { yt: 0, ai: 0, menu: 0, ch: 0 };
   const deps = {
     now: () => NOW,
     fetchVideoText: async (...a) => { calls.yt++; return yt ? yt(...a) : { title: "초간단 마약계란", channel: "요리곰", text: "글" }; },
     askClaude: async (...a) => { calls.ai++; return ai(...a); },
     askMenu: async (...a) => { calls.menu++; return menu(...a); },
+    fetchChannelVideos: async (...a) => { calls.ch++; return channel(...a); },
   };
   const env = { ANTHROPIC_API_KEY: "x", YOUTUBE_API_KEY: "y", MODEL: "m", DEVICE_DAILY: "10", GLOBAL_DAILY: "300", QUOTA, ...envOver };
   const call = (body, { origin = "https://localhost", device = DEV, method = "POST", path = "/api/recipe", raw } = {}) => {
@@ -257,4 +258,57 @@ test("식단 사진: base64가 아니면 bad_input, 횟수 안 씀", async () =>
     assert.equal(t.calls.menu, 0);
     assert.equal(t.store.size, 0);
   }
+});
+
+test("채널 영상: 목록을 주고 레시피 횟수는 안 쓴다", async () => {
+  const t = setup();
+  const r = await t.call({ handle: "@요리곰" }, { path: "/api/channel" });
+  assert.equal(r.status, 200);
+  const b = await json(r);
+  assert.equal(b.ok, true);
+  assert.equal(b.title, "요리곰");
+  assert.equal(b.videos[0].id, ID);
+  assert.equal(t.calls.ch, 1);
+  assert.equal(t.store.get(`cd:${DAY}:${DEV}`), "1");
+  assert.equal(t.store.get(`cg:${DAY}`), "1");
+  assert.equal(t.store.get(`d:${DAY}:${DEV}`), undefined);
+  assert.equal(r.headers.get("Access-Control-Allow-Origin"), "https://localhost");
+});
+
+test("채널 영상: 주소로도 되고, 이상한 입력은 bad_input", async () => {
+  const t = setup();
+  const ok = await t.call({ handle: "https://www.youtube.com/@1mincook/shorts" }, { path: "/api/channel" });
+  assert.equal(ok.status, 200);
+  for (const handle of ["", "@a b", "https://example.com/@x", 7, null]) {
+    const r = await t.call({ handle }, { path: "/api/channel" });
+    assert.equal(r.status, 400, String(handle));
+  }
+  assert.equal(t.calls.ch, 1);
+});
+
+test("채널 영상: 채널 없음 404, 출처·기기 확인, 하루 한도", async () => {
+  const none = setup({ channel: async () => { throw { code: "channel_not_found" }; } });
+  const r = await none.call({ handle: "@nobody" }, { path: "/api/channel" });
+  assert.equal(r.status, 404);
+  assert.equal((await json(r)).reason, "channel_not_found");
+
+  const t = setup();
+  assert.equal((await t.call({ handle: "@a" }, { path: "/api/channel", origin: "https://evil.example" })).status, 403);
+  assert.equal((await t.call({ handle: "@a" }, { path: "/api/channel", device: "" })).status, 400);
+  assert.equal(t.calls.ch, 0);
+
+  const full = setup({ kv: { [`cd:${DAY}:${DEV}`]: "40" } });
+  const lim = await full.call({ handle: "@a" }, { path: "/api/channel" });
+  assert.equal(lim.status, 429);
+  assert.equal((await json(lim)).reason, "device_limit");
+  assert.equal(full.calls.ch, 0);
+});
+
+test("채널 영상: 오류 기록은 코드만", async () => {
+  const c = captureLogs();
+  let r;
+  try { r = await setup({ channel: async () => { throw { code: "upstream" }; } }).call({ handle: "@비밀채널" }, { path: "/api/channel" }); }
+  finally { c.restore(); }
+  assert.equal(r.status, 502);
+  assert.deepEqual(c.logged, [["channel_error", "upstream"]]);
 });

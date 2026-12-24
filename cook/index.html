@@ -521,6 +521,16 @@
   .ch-grid{display:flex;flex-wrap:wrap;gap:6px}
   .shorts .ch-btn{min-height:44px;padding:8px 12px;font-size:13.5px;font-weight:700;border-radius:999px}
   .ch-note{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+  .ch-own{margin-top:10px}
+  .chv{margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:10px;background:var(--card,transparent)}
+  .chv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .chv-head b{font-size:14.5px;overflow-wrap:anywhere}
+  .chv-close{min-height:44px;padding:0 12px;border-radius:999px}
+  .chv-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--border)}
+  .chv-row img{width:84px;height:48px;object-fit:cover;border-radius:8px;flex:none;background:var(--border)}
+  .chv-t{flex:1;min-width:0;font-size:13.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+  .chv-btns{display:flex;flex-direction:column;gap:6px;flex:none}
+  .chv-btns button{min-height:44px;padding:0 10px;font-size:13px;font-weight:800;border-radius:12px}
   .shorts-msg .shorts-paste{margin-left:6px;padding:4px 10px;font-size:13px}
   .df-mine .df-row{display:flex;gap:6px}
   .df-mine .df-row .df-item{flex:1}
@@ -904,7 +914,8 @@
       <button type="button" class="shorts-open" id="shortsPasteOpen">📋 레시피 글 붙여넣기</button>
       <div class="shorts-paste-box" id="shortsPasteBox" hidden><textarea id="shortsText" rows="5" placeholder="재료와 만드는 순서가 있는 글을 붙여넣으세요" aria-label="레시피 글"></textarea><button type="button" id="shortsTextGo">레시피 글로 만들기</button></div>
       <div class="shorts-msg" id="shortsMsg" aria-live="polite"></div>
-      <div class="ch-list"><div class="ch-h">📺 이런 채널에서 쇼츠를 골라 보세요</div><div class="ch-grid" id="chGrid"></div><div class="ch-note">마음에 드는 쇼츠의 공유 → 링크 복사 후 위 칸에 붙여넣으세요</div></div>
+      <div class="ch-list"><div class="ch-h">📺 이런 채널에서 쇼츠를 골라 보세요</div><div class="ch-grid" id="chGrid"></div><div class="shorts-row ch-own"><input type="text" id="chHandle" placeholder="다른 채널 핸들 (예: @paik_jongwon)" aria-label="유튜브 채널 핸들" autocomplete="off" /><button type="button" id="chGo">영상 보기</button></div><div class="ch-note">채널을 누르면 최근 영상이 여기 떠요. 영상 옆 버튼으로 바로 레시피로 바꿀 수 있어요</div></div>
+      <div class="chv" id="chView" hidden><div class="chv-head"><b id="chvTitle"></b><button type="button" class="chv-close" id="chvClose">닫기</button></div><div id="chvList"></div></div>
     </div>
     <div class="dish-find">
       <input type="search" id="dishSearch" placeholder="🔍 먹고 싶은 요리나 재료를 쳐 보세요" aria-label="요리 찾기" autocomplete="off" />
@@ -3115,12 +3126,13 @@ function saveDaycareMonth(year,month,days){
     if(lunch.length||snack.length) out[iso]={lunch,snack}; else delete out[iso]; });
   try{ localStorage.setItem(DAYCARE_KEY,JSON.stringify(out)); localStorage.removeItem(WEEK_KEY); }catch(e){}
 }
-function menuApi(){
+function apiUrl(name){
   if(!RECIPE_API) return "";
   try{ const u=new URL(RECIPE_API), p=u.pathname.replace(/\/+$/,"");
-    u.pathname=/\/api\/recipe$/.test(p)?p.replace(/\/api\/recipe$/,"/api/menu"):"/api/menu"; u.search=""; u.hash=""; return u.href; }
+    u.pathname=/\/api\/recipe$/.test(p)?p.replace(/\/api\/recipe$/,"/api/"+name):"/api/"+name; u.search=""; u.hash=""; return u.href; }
   catch(e){ return ""; }
 }
+function menuApi(){ return apiUrl("menu"); }
 async function shrinkPhoto(file){
   const url=URL.createObjectURL(file);
   try{
@@ -3339,7 +3351,42 @@ const SHORTS_CHANNELS=[
 ];
 function channelUrl(c){ return c.h ? "https://www.youtube.com/"+(c.h[0]==="@"?"@"+encodeURIComponent(c.h.slice(1)).replace(/%5F/g,"_"):c.h)+"/shorts" : "https://www.youtube.com/results?search_query="+encodeURIComponent(c.q); }
 $("chGrid").innerHTML=SHORTS_CHANNELS.map((c,i)=>`<button type="button" class="ch-btn" data-i="${i}">${c.n}</button>`).join("");
-$("chGrid").addEventListener("click",e=>{ const b=e.target.closest(".ch-btn"); if(b) openExternal(channelUrl(SHORTS_CHANNELS[+b.dataset.i])); });
+$("chGrid").addEventListener("click",e=>{ const b=e.target.closest(".ch-btn"); if(!b) return; const c=SHORTS_CHANNELS[+b.dataset.i]; if(c.h&&RECIPE_API) loadChannel(c.h); else openExternal(channelUrl(c)); });
+/* 채널의 최근 영상을 앱 안에서 보여주고, 영상 옆 버튼으로 바로 레시피로 바꾼다 */
+const CH_MSG={ channel_not_found:"채널을 찾지 못했어요. 핸들(@로 시작)을 다시 확인해 보세요", bad_input:"채널 핸들을 넣어 주세요 (예: @paik_jongwon)",
+  offline:"인터넷이 연결되지 않았어요. 연결되면 다시 해 보세요", device_limit:"오늘은 채널을 너무 많이 열었어요. 내일 다시 해 보세요",
+  global_limit:"지금은 이용자가 많아요. 잠시 뒤에 다시 해 보세요", other:"채널을 불러오지 못했어요. 잠시 뒤에 다시 해 보세요" };
+let _chBusy=false;
+async function loadChannel(handle){
+  const h=String(handle||"").trim(); if(!h){ shortsMsg(CH_MSG.bad_input); return; }
+  const url=apiUrl("channel"); if(_chBusy||!url) return;
+  _chBusy=true; $("chGo").disabled=true; shortsMsg("채널 영상을 불러오고 있어요…");
+  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),RECIPE_TIMEOUT); let code="other";
+  try{
+    if(navigator.onLine===false){ code="offline"; throw 0; }
+    let res; try{ res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","X-Device-Id":deviceId()},body:JSON.stringify({handle:h}),signal:ctl.signal}); }
+    catch(e){ code=ctl.signal.aborted?"other":"offline"; throw e; }
+    let d=null; try{ d=await res.json(); }catch(e){}
+    if(d&&d.ok===true&&Array.isArray(d.videos)){ renderChannel(d); $("shortsMsg").innerHTML=""; return; }
+    code=d&&CH_MSG[d.reason]&&d.reason!=="other"?d.reason:"other";
+  }catch(e){}
+  finally{ clearTimeout(to); _chBusy=false; $("chGo").disabled=false; }
+  shortsMsg(CH_MSG[code]||CH_MSG.other);
+}
+function renderChannel(d){
+  $("chvTitle").textContent="📺 "+String(d.title||d.handle||"채널");
+  const vids=d.videos.filter(v=>v&&/^[A-Za-z0-9_-]{11}$/.test(v.id||""));
+  $("chvList").innerHTML=vids.length?vids.map(v=>`<div class="chv-row">${/^https:\/\/i\d?\.ytimg\.com\//.test(v.thumb||"")?`<img src="${escAttr(v.thumb)}" alt="" loading="lazy">`:""}<div class="chv-t">${esc(v.title||"")}</div><div class="chv-btns"><button type="button" class="chv-make" data-id="${escAttr(v.id)}">레시피로 바꾸기</button><button type="button" class="chv-play" data-id="${escAttr(v.id)}">▶ 보기</button></div></div>`).join(""):`<div class="ch-note">볼 수 있는 영상이 아직 없어요</div>`;
+  $("chView").hidden=false;
+}
+$("chGo").addEventListener("click",()=>loadChannel($("chHandle").value));
+$("chHandle").addEventListener("keydown",e=>{ if(e.key==="Enter") $("chGo").click(); });
+$("chvClose").addEventListener("click",()=>{ $("chView").hidden=true; });
+$("chvList").addEventListener("click",e=>{
+  const m=e.target.closest(".chv-make"), p=e.target.closest(".chv-play");
+  if(m) convertRecipe({url:"https://www.youtube.com/watch?v="+m.dataset.id});
+  else if(p) openExternal("https://www.youtube.com/watch?v="+encodeURIComponent(p.dataset.id));
+});
 $("shortsGo").addEventListener("click",()=>{ const u=normalizeLink($("shortsUrl").value); if(!u){ shortsMsg(SHORTS_MSG.bad_input); return; } convertRecipe({url:u}); });
 $("shortsUrl").addEventListener("keydown",e=>{ if(e.key==="Enter") $("shortsGo").click(); });
 $("shortsPasteOpen").addEventListener("click",openShortsPaste);
