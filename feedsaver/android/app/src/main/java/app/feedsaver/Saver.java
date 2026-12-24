@@ -1,6 +1,7 @@
 package app.feedsaver;
 
 import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
@@ -17,6 +18,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 사진 폴더(Pictures/FeedSaver)에 저장 → 갤러리 'FeedSaver' 앨범에 보인다. 저장 권한 불필요(안드로이드 10+). */
 final class Saver {
@@ -26,9 +29,12 @@ final class Saver {
         void on(int done, int total);
     }
 
+    record Saved(Uri uri, boolean video) {}
+
     static final class Result {
         int saved;
         int skipped;
+        final List<Saved> files = new ArrayList<>();
     }
 
     private final Context c;
@@ -45,34 +51,38 @@ final class Saver {
         for (int i = 0; i < total; i++) {
             Media m = parsed.media().get(i);
             String name = Naming.fileName(post, parsed.user() != null ? parsed.user() : post.user(), i + 1, m);
-            if (exists(m.kind(), name)) {
+            Uri uri = find(m.kind(), name);
+            if (uri != null) {
                 r.skipped++;
             } else {
-                save(m, name, parsed.caption());
+                uri = save(m, name, parsed.caption());
                 r.saved++;
             }
+            r.files.add(new Saved(uri, m.kind() == Kind.VIDEO));
             progress.on(i + 1, total);
         }
         return r;
     }
 
-    private static Uri collection(Kind kind) {
+    static Uri collection(Kind kind) {
         return kind == Kind.VIDEO
                 ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
     }
 
-    private boolean exists(Kind kind, String name) {
+    /** 이미 저장한 파일의 주소. 없으면 null. */
+    private Uri find(Kind kind, String name) {
         String[] cols = {MediaStore.MediaColumns._ID};
         String where = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
                 + MediaStore.MediaColumns.RELATIVE_PATH + "=?";
         try (Cursor cur = c.getContentResolver().query(collection(kind), cols, where,
                 new String[]{name, FOLDER}, null)) {
-            return cur != null && cur.moveToFirst();
+            return cur != null && cur.moveToFirst()
+                    ? ContentUris.withAppendedId(collection(kind), cur.getLong(0)) : null;
         }
     }
 
-    private void save(Media m, String name, String caption) throws IOException {
+    private Uri save(Media m, String name, String caption) throws IOException {
         ContentResolver cr = c.getContentResolver();
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
@@ -103,5 +113,6 @@ final class Saver {
         ContentValues done = new ContentValues();
         done.put(MediaStore.MediaColumns.IS_PENDING, 0);
         cr.update(uri, done, null, null);
+        return uri;
     }
 }

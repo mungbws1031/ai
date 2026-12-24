@@ -114,6 +114,14 @@ public final class BrowserProbe {
         return "200 미디어없음";
     }
 
+    /** 로그인 API 응답이 왜 쓸모없었는지. url 은 자동 이동이 끝난 뒤의 주소. */
+    public static String explainApi(int status, String url, String body) {
+        if (url.contains("/accounts/login")) return "로그인화면으로 이동";
+        if (url.contains("/challenge") || url.contains("/checkpoint")
+                || body.contains("\"checkpoint_required\"") || body.contains("\"challenge_required\"")) return "추가인증요구";
+        return explain(status, body);
+    }
+
     /** 릴스 후보는 Meta CDN의 HTTPS 전체 파일이어야 한다. 재생 조각 주소는 제외. */
     static boolean safeVideo(String url) {
         try {

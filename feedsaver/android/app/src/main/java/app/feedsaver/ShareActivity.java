@@ -2,14 +2,20 @@ package app.feedsaver;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -18,6 +24,9 @@ import app.feedsaver.core.Links;
 import app.feedsaver.core.Parsed;
 import app.feedsaver.core.Platform;
 import app.feedsaver.core.Post;
+import app.feedsaver.core.Report;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 인스타·스레드 '공유' → 피드세이버로 저장. 아래쪽 작은 창으로 진행 상황을 보여 주고 끝나면 닫힌다. */
 public class ShareActivity extends Activity {
@@ -25,7 +34,11 @@ public class ShareActivity extends Activity {
     private Ui ui;
     private TextView title, status;
     private ProgressBar bar;
-    private Button openApp;
+    private Prints prints;
+    private FrameLayout.LayoutParams frontPlace;
+    private Button openApp, copy;
+    private String shared;
+    private volatile String resolved;   // 공유 주소를 풀어서 찾은 게시물 주소
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -34,18 +47,24 @@ public class ShareActivity extends Activity {
         buildSheet();
 
         String text = getIntent().getStringExtra(Intent.EXTRA_TEXT);
+        shared = text;
         Post post = Links.parse(text);
-        if (post == null) {
+        String share = post == null ? Links.shareUrl(text) : null;
+        if (post == null && share == null) {
             fail(Errors.UNSUPPORTED);
             return;
         }
-        title.setText(post.platform() == Platform.INSTAGRAM ? "인스타그램에서 받는 중" : "스레드에서 받는 중");
-        new Thread(() -> run(post, Links.isReel(text)), "feedsaver-download").start();
+        title.setText((post == null ? share.startsWith(Session.IG) : post.platform() == Platform.INSTAGRAM) ? "인스타그램에서 받는 중" : "스레드에서 받는 중");
+        new Thread(() -> run(share == null ? text : null, share), "feedsaver-download").start();
     }
 
-    private void run(Post post, boolean reel) {
+    /** share 가 있으면 먼저 진짜 게시물 주소로 바꾼다. */
+    private void run(String text, String share) {
         try {
-            Parsed parsed = new Fetcher(this, reel).fetch(post);
+            String link = share == null ? text : Fetcher.resolveShare(this, share);
+            if (share != null) resolved = link;
+            Post post = Links.parse(link);
+            Parsed parsed = new Fetcher(this, Links.isReel(link)).fetch(post);
             if (parsed.media().isEmpty()) {
                 post(() -> fail(Errors.NO_MEDIA));
                 return;
@@ -54,37 +73,56 @@ public class ShareActivity extends Activity {
             post(() -> {
                 bar.setIndeterminate(false);
                 bar.setMax(total);
-                status.setText("0 / " + total + "개 저장 중…");
+                status.setText(total + "개 중 0개 저장했어요");
             });
             Saver.Result r = new Saver(this).saveAll(post, parsed, (done, all) -> post(() -> {
                 bar.setProgress(done);
-                status.setText(done + " / " + all + "개 저장 중…");
+                status.setText(all + "개 중 " + done + "개 저장했어요");
+                prints.sink((float) done / all, true);
             }));
-            post(() -> done(r));
+            List<Album.Item> items = new ArrayList<>();
+            for (Saver.Saved f : r.files.subList(0, Math.min(3, r.files.size()))) {
+                items.add(Album.item(this, f.uri(), f.video()));
+            }
+            post(() -> done(r, items));
         } catch (Fetcher.FetchException e) {
             post(() -> fail(e.getMessage()));
         } catch (Exception e) {
-            post(() -> fail("저장하지 못했어요: " + e.getMessage()));
+            post(() -> fail(Report.problem(e)));
         }
     }
 
-    private void done(Saver.Result r) {
-        bar.setProgress(bar.getMax());
-        title.setText("✓ 저장했어요");
-        title.setTextColor(ui.ok);
-        String msg = r.saved + "개를 갤러리 › FeedSaver 앨범에 저장했어요.";
-        if (r.skipped > 0) msg += "\n이미 있던 " + r.skipped + "개는 건너뛰었어요.";
+    private void done(Saver.Result r, List<Album.Item> items) {
+        LastError.clear(this);
+        bar.setVisibility(View.GONE);
+        title.setText(r.saved > 0 ? "저장했어요" : "이미 저장한 게시물이에요");
+        String msg = r.saved > 0 ? "갤러리의 FeedSaver 앨범에 " + r.saved + "개를 담았어요."
+                : "갤러리의 FeedSaver 앨범에 " + r.skipped + "개가 있어요.";
+        if (r.saved > 0 && r.skipped > 0) msg += "\n이미 있던 " + r.skipped + "개는 건너뛰었어요.";
         status.setText(msg);
-        main.postDelayed(this::finish, 1800);
+        prints.show(items);
+        prints.popUp();
+        main.postDelayed(this::finish, 2600);
     }
 
     private void fail(String message) {
-        bar.setVisibility(android.view.View.GONE);
+        bar.setVisibility(View.GONE);
+        prints.setVisibility(View.GONE);
+        frontPlace.topMargin = 0;
         title.setText("저장하지 못했어요");
-        title.setTextColor(ui.warn);
-        status.setText(message);
+        status.setText(withSmallDiagnosis(message));
+        LastError.save(this, shared, resolved == null ? message : message + "\n[찾은 게시물: " + resolved + "]");
+        copy.setVisibility(View.VISIBLE);
         openApp.setVisibility(message != null && message.contains("로그인")
-                ? android.view.View.VISIBLE : android.view.View.GONE);
+                ? View.VISIBLE : View.GONE);
+    }
+
+    /** 안내문이 먼저 읽히도록 [진단: …] 줄은 작게 쓴다. */
+    private static CharSequence withSmallDiagnosis(String message) {
+        SpannableString s = new SpannableString(String.valueOf(message));
+        int at = s.toString().indexOf("[진단:");
+        if (at >= 0) s.setSpan(new RelativeSizeSpan(0.82f), at, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
     }
 
     private void post(Runnable r) {
@@ -101,42 +139,55 @@ public class ShareActivity extends Activity {
         lp.y = ui.dp(12);
         w.setAttributes(lp);
 
-        LinearLayout outer = new LinearLayout(this);
+        // 창 전체가 사진 봉투다. 위로 나온 사진이 받는 만큼 봉투 속으로 들어간다.
+        FrameLayout outer = new FrameLayout(this);
         outer.setPadding(ui.dp(12), 0, ui.dp(12), 0);
-        LinearLayout card = ui.column(20, 18);
-        card.setBackground(ui.rounded(ui.surface, 0, 20));
-        outer.addView(card, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        prints = new Prints(this, ui, 104);
+        outer.addView(prints, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(170)));
 
-        title = ui.text("받는 중", 18, ui.ink, true);
-        card.addView(title);
+        LinearLayout front = ui.column(24, 24);
+        front.setPadding(ui.dp(24), ui.dp(44), ui.dp(24), ui.dp(24));
+        front.setBackground(new Pocket(ui.pocket, ui.dp(28), ui.dp(10), ui.dp(26)));
+        front.setClickable(true);
+        frontPlace = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        frontPlace.topMargin = ui.dp(104);
+        outer.addView(front, frontPlace);
 
-        status = ui.text("게시물을 찾고 있어요…", 15, ui.muted, false);
-        card.addView(status, ui.matchWrap(6));
+        title = ui.title("받는 중", 23, Ui.NAVY);
+        front.addView(title);
+        status = ui.text("게시물을 찾고 있어요", 15, Ui.NAVY_SOFT, false);
+        front.addView(status, ui.matchWrap(6));
 
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setIndeterminate(true);
-        card.addView(bar, ui.matchWrap(14));
+        bar.setIndeterminateTintList(ColorStateList.valueOf(Ui.NAVY));
+        bar.setProgressTintList(ColorStateList.valueOf(Ui.NAVY));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(Ui.NAVY));
+        front.addView(bar, ui.matchWrap(12));
+
+        // 실패했을 때 가장 먼저 누를 버튼
+        copy = ui.primary("오류 복사");
+        copy.setVisibility(View.GONE);
+        copy.setOnClickListener(v -> LastError.copy(this));
+        front.addView(copy, ui.matchWrap(18));
 
         LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.END);
-        openApp = ui.button("앱 열어 로그인", true);
-        openApp.setPadding(ui.dp(16), 0, ui.dp(16), 0);
-        openApp.setVisibility(android.view.View.GONE);
+        row.setBaselineAligned(false);
+        openApp = ui.secondary("앱 열어 로그인", Ui.NAVY, 0x661B2440);
+        openApp.setPadding(ui.dp(8), 0, ui.dp(8), 0);
+        openApp.setVisibility(View.GONE);
         openApp.setOnClickListener(v -> {
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
         });
-        Button close = ui.button("닫기", false);
-        close.setPadding(ui.dp(20), 0, ui.dp(20), 0);
-        close.setOnClickListener(v -> finish());
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.7f);
         gap.rightMargin = ui.dp(8);
         row.addView(openApp, gap);
-        row.addView(close);
-        card.addView(row, ui.matchWrap(14));
+        Button close = ui.secondary("닫기", Ui.NAVY, 0x661B2440);
+        close.setOnClickListener(v -> finish());
+        row.addView(close, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        front.addView(row, ui.matchWrap(14));
 
         setContentView(outer);
     }

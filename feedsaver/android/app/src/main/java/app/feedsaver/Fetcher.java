@@ -5,12 +5,14 @@ import android.content.Context;
 import app.feedsaver.core.BrowserProbe;
 import app.feedsaver.core.Cookies;
 import app.feedsaver.core.Errors;
+import app.feedsaver.core.Links;
 import app.feedsaver.core.MediaParser;
 import app.feedsaver.core.Parsed;
 import app.feedsaver.core.Platform;
 import app.feedsaver.core.Polaris;
 import app.feedsaver.core.Post;
 import app.feedsaver.core.Shortcode;
+import app.feedsaver.core.Threads;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,7 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 게시물의 사진·영상 원본 주소 찾기 (인스타: 웹 API, 스레드: 게시물 페이지). */
+/** 게시물의 사진·영상 원본 주소 찾기 (인스타: 웹 API, 스레드: 게시물 페이지·조회 요청). */
 final class Fetcher {
     static final class FetchException extends Exception {
         private static final long serialVersionUID = 1L;
@@ -41,6 +43,70 @@ final class Fetcher {
         this.activity = c instanceof Activity a ? a : null;
     }
 
+    /** 공유용 주소(/share/…)를 열어 옮겨 간 게시물 주소를 돌려준다. */
+    static String resolveShare(Context c, String share) throws FetchException {
+        Fetcher f = new Fetcher(c, false);
+        boolean instagram = share.startsWith(Session.IG);
+        List<String> steps = new ArrayList<>();
+        try {
+            if (instagram) {
+                HttpURLConnection con = f.open(share, Session.cookies(Platform.INSTAGRAM));
+                try {
+                    for (Map.Entry<String, String> e : htmlHeaders().entrySet()) con.setRequestProperty(e.getKey(), e.getValue());
+                    int code = con.getResponseCode();
+                    String link = Links.fromRedirect(con.getURL().toString());
+                    if (link != null) return link;
+                    steps.add("공유링크 HTTP " + code);
+                } finally {
+                    con.disconnect();
+                }
+            }
+            String link = f.followShare(share, instagram, steps);
+            if (link != null) return link;
+            if (!instagram) {
+                // 자동 이동 대신 화면이 오면, 그 화면이 밝힌 게시물 주소를 쓴다.
+                Resp page = f.request(share, new Jar(), navigateHeaders(), null);
+                link = Links.threadsPost(page.url, page.body);
+                if (link != null) return link;
+                steps.add("공유화면 HTTP " + page.code);
+            }
+        } catch (IOException e) {
+            steps.add("공유링크 " + e.getClass().getSimpleName());
+            throw new FetchException("인터넷 연결을 확인해 주세요.\n[진단: " + String.join(" · ", steps) + "]");
+        }
+        throw new FetchException((instagram ? Errors.SHARE_LINK : Errors.THREADS_SHARE_LINK)
+                + "\n[진단: " + String.join(" · ", steps) + "]");
+    }
+
+    /** 브라우저가 아닌 요청에는 서버가 게시물 주소로 바로 이동시켜 준다. 쿠키 없이 이동 주소만 읽는다. */
+    private String followShare(String share, boolean instagram, List<String> steps) throws IOException {
+        String url = share;
+        for (int hop = 0; hop < 5; hop++) {
+            HttpURLConnection con = open(url, null);
+            try {
+                con.setInstanceFollowRedirects(false);
+                con.setRequestProperty("User-Agent", "curl/8.0");
+                int code = con.getResponseCode();
+                String to = con.getHeaderField("Location");
+                if (code < 300 || code >= 400 || to == null) {
+                    steps.add("공유이동 HTTP " + code);
+                    return null;
+                }
+                url = new URL(new URL(url), to).toString();
+            } finally {
+                con.disconnect();
+            }
+            String link = instagram ? Links.fromRedirect(url) : Links.threadsPost(url, null);
+            if (link != null) return link;
+            if (!url.matches("https://www\\.(instagram|threads)\\.com/.*") || url.contains("error=")) {
+                steps.add("공유이동 " + (url.contains("error=") ? "없는게시물" : "다른곳"));
+                return null;
+            }
+        }
+        steps.add("공유이동 반복");
+        return null;
+    }
+
     Parsed fetch(Post post) throws FetchException {
         try {
             return post.platform() == Platform.INSTAGRAM ? instagram(post) : threads(post);
@@ -53,19 +119,26 @@ final class Fetcher {
     private Parsed instagram(Post post) throws IOException, FetchException {
         String cookies = Session.cookies(Platform.INSTAGRAM);
         String apiError = null;
+        List<String> steps = new ArrayList<>();
         if (Cookies.value(cookies, "sessionid") != null) {
             try {
-                Parsed p = instagramApi(post, cookies);
-                if (!p.media().isEmpty()) return p;
-                apiError = Errors.NO_MEDIA;
-            } catch (FetchException e) {
-                apiError = e.getMessage();
+                Resp r = instagramApi(post, cookies);
+                Parsed p = r.code == 200 ? MediaParser.fromInstagramApi(r.body) : null;
+                if (p != null && !p.media().isEmpty()) return p;
+                String why = BrowserProbe.explainApi(r.code, r.url, r.body);
+                steps.add("로그인API " + why);
+                apiError = why.startsWith("로그인") ? Errors.forHttp(401)
+                        : why.startsWith("추가인증") ? Errors.CHECKPOINT
+                        : r.code != 200 ? Errors.forHttp(r.code) : Errors.API_EMPTY;
+            } catch (IOException e) {
+                steps.add("로그인API " + e.getClass().getSimpleName());
+                apiError = "인터넷 연결을 확인해 주세요.";
             }
         }
-        return instagramLoggedOut(post, apiError);
+        return instagramLoggedOut(post, apiError, steps);
     }
 
-    private Parsed instagramApi(Post post, String cookies) throws IOException, FetchException {
+    private Resp instagramApi(Post post, String cookies) throws IOException {
         String url = Session.IG + "/api/v1/media/" + Shortcode.toMediaId(post.code()) + "/info/";
         HttpURLConnection con = open(url, cookies);
         con.setRequestProperty("Accept", "*/*");
@@ -76,7 +149,11 @@ final class Fetcher {
         con.setRequestProperty("Referer", Session.IG + "/");
         String csrf = Cookies.value(cookies, "csrftoken");
         if (csrf != null) con.setRequestProperty("X-CSRFToken", csrf);
-        return MediaParser.fromInstagramApi(read(con));
+        try {
+            return new Resp(con.getResponseCode(), body(con), con.getURL().toString());
+        } finally {
+            con.disconnect();
+        }
     }
 
     /**
@@ -85,8 +162,7 @@ final class Fetcher {
      * HTTP 요청은 임시 쿠키만 쓴다. 앱 WebView는 쿠키를 공유하므로 로그인 상태에서는 응답 관찰을 끈다.
      * 모두 실패하면 어느 단계에서 막혔는지 [진단: …] 을 오류 문구 끝에 붙인다.
      */
-    private Parsed instagramLoggedOut(Post post, String apiError) throws FetchException {
-        List<String> steps = new ArrayList<>();
+    private Parsed instagramLoggedOut(Post post, String apiError, List<String> steps) throws FetchException {
         Jar jar = new Jar();
         String mediaId = Shortcode.toMediaId(post.code()).toString();
         String postUrl = Session.IG + "/p/" + post.code() + "/";
@@ -184,6 +260,16 @@ final class Fetcher {
     private static final class Jar {
         private final Map<String, String> values = new LinkedHashMap<>();
 
+        Jar() {}
+
+        Jar(String cookies) {
+            if (cookies == null) return;
+            for (String part : cookies.split(";")) {
+                int eq = part.indexOf('=');
+                if (eq > 0) values.put(part.substring(0, eq).trim(), part.substring(eq + 1).trim());
+            }
+        }
+
         void update(List<String> setCookies) {
             String pairs = Cookies.fromSetCookie(setCookies);
             if (pairs.isEmpty()) return;
@@ -230,28 +316,112 @@ final class Fetcher {
             }
             int code = con.getResponseCode();
             jar.update(con.getHeaderFields().get("Set-Cookie"));
-            InputStream in = code >= 400 ? con.getErrorStream() : con.getInputStream();
-            String text = "";
-            if (in != null) {
-                try (InputStream s = in) {
-                    ByteArrayOutputStream buf = new ByteArrayOutputStream();
-                    byte[] b = new byte[16 * 1024];
-                    for (int n; (n = s.read(b)) > 0; ) buf.write(b, 0, n);
-                    text = buf.toString(StandardCharsets.UTF_8.name());
-                }
-            }
-            return new Resp(code, text, con.getURL().toString());
+            return new Resp(code, body(con), con.getURL().toString());
         } finally {
             con.disconnect();
         }
     }
 
-    private Parsed threads(Post post) throws IOException, FetchException {
-        String url = Session.TH + "/@" + post.user() + "/post/" + post.code();
-        HttpURLConnection con = open(url, Session.cookies(Platform.THREADS));
-        con.setRequestProperty("Accept", "text/html,application/xhtml+xml");
-        con.setRequestProperty("Accept-Language", "ko,en;q=0.8");
-        return MediaParser.fromThreadsHtml(read(con), post.code());
+    /** 오류 응답이어도 본문을 읽는다. 본문이 없으면 빈 글자. */
+    private static String body(HttpURLConnection con) throws IOException {
+        InputStream in = con.getResponseCode() >= 400 ? con.getErrorStream() : con.getInputStream();
+        if (in == null) return "";
+        try (InputStream s = in) {
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] b = new byte[16 * 1024];
+            for (int n; (n = s.read(b)) > 0; ) buf.write(b, 0, n);
+            return buf.toString(StandardCharsets.UTF_8.name());
+        }
+    }
+
+    /**
+     * 스레드: 로그인돼 있으면 그 페이지를 먼저(글이 안 실렸으면 PC 화면으로 한 번 더), 다음은 로그인 없이 ① 게시물 페이지
+     * ② 같은 페이지를 사이트 안 요청으로 ③ 조회 요청(graphql).
+     * 한 단계가 막혀도 다음으로 넘어가고, 모두 실패하면 단계별 이유를 남긴다.
+     */
+    private Parsed threads(Post post) throws FetchException {
+        String url = Session.TH + ("_".equals(post.user()) ? "/t/" : "/@" + post.user() + "/post/") + post.code();
+        List<String> steps = new ArrayList<>();
+        List<String> whys = new ArrayList<>();
+        Jar jar = new Jar();
+        String desktop = Threads.desktopUserAgent(ua);
+        String lsd = null;
+        boolean loggedIn = Session.loggedIn(Platform.THREADS);
+        boolean retryLogin = false;
+
+        for (String step : new String[] {"로그인페이지", "로그인페이지2", "페이지", "페이지2", "GraphQL"}) {
+            try {
+                Resp r;
+                if (step.startsWith("로그인페이지")) {
+                    boolean second = step.endsWith("2");
+                    if (!loggedIn || second && !retryLogin) continue;
+                    Map<String, String> h = navigateHeaders();
+                    if (second) h.put("User-Agent", desktop);
+                    r = request(url, new Jar(Session.cookies(Platform.THREADS)), h, null);
+                } else if (step.equals("GraphQL")) {
+                    if (lsd == null) {
+                        steps.add(step + " 토큰없음");
+                        continue;
+                    }
+                    Map<String, String> h = sameOriginHeaders("*/*");
+                    h.put("User-Agent", desktop);
+                    h.put("X-IG-App-ID", Threads.APP_ID);
+                    h.put("X-FB-LSD", lsd);
+                    h.put("X-FB-Friendly-Name", Threads.FRIENDLY_NAME);
+                    h.put("Origin", Session.TH);
+                    h.put("Referer", url);
+                    h.put("Content-Type", "application/x-www-form-urlencoded");
+                    r = request(Session.TH + "/api/graphql", jar, h, Threads.graphqlBody(lsd, post.code()));
+                } else {
+                    Map<String, String> h = step.equals("페이지") ? navigateHeaders() : sameOriginHeaders(HTML);
+                    h.put("User-Agent", desktop);
+                    r = request(url, jar, h, null);
+                    if (lsd == null) lsd = Polaris.lsdToken(r.body);
+                }
+                String why;
+                if (r.code != 200) {
+                    why = "HTTP " + r.code;
+                } else {
+                    Threads.Page p = step.equals("GraphQL") ? Threads.fromGraphql(r.body, post.code())
+                            : Threads.read(r.body, r.url, post.code());
+                    if (p.why() == null) return p.parsed();
+                    why = p.why();
+                    if (step.equals("로그인페이지")) retryLogin = Threads.retryAsDesktop(why);
+                }
+                steps.add(step + " " + why);
+                whys.add(why);
+                if (why.equals(Threads.NO_MEDIA)) break;   // 글은 읽었는데 사진·영상이 없다
+            } catch (IOException e) {
+                steps.add(step + " " + e.getClass().getSimpleName());
+            }
+        }
+        throw new FetchException((whys.isEmpty() ? "인터넷 연결을 확인해 주세요." : Threads.message(whys, loggedIn))
+                + "\n[진단: 스레드 " + String.join(" · ", steps) + "]");
+    }
+
+    private static final String HTML = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
+    /** 주소창에 직접 넣어 여는 것과 같은 요청. 스레드는 이 값이 없으면 게시물 없는 빈 화면을 준다. */
+    private static Map<String, String> navigateHeaders() {
+        Map<String, String> h = new LinkedHashMap<>();
+        h.put("Accept", HTML);
+        h.put("Accept-Language", "ko,en;q=0.8");
+        h.put("Sec-Fetch-Dest", "document");
+        h.put("Sec-Fetch-Mode", "navigate");
+        h.put("Sec-Fetch-Site", "none");
+        h.put("Sec-Fetch-User", "?1");
+        h.put("Upgrade-Insecure-Requests", "1");
+        return h;
+    }
+
+    private static Map<String, String> sameOriginHeaders(String accept) {
+        Map<String, String> h = new LinkedHashMap<>();
+        h.put("Accept", accept);
+        h.put("Accept-Language", "ko,en;q=0.8");
+        h.put("Sec-Fetch-Dest", "empty");
+        h.put("Sec-Fetch-Mode", "cors");
+        h.put("Sec-Fetch-Site", "same-origin");
+        return h;
     }
 
     private HttpURLConnection open(String url, String cookies) throws IOException {
@@ -261,18 +431,5 @@ final class Fetcher {
         con.setRequestProperty("User-Agent", ua);
         if (cookies != null) con.setRequestProperty("Cookie", cookies);
         return con;
-    }
-
-    private static String read(HttpURLConnection con) throws IOException, FetchException {
-        int code = con.getResponseCode();
-        if (code != 200) throw new FetchException(Errors.forHttp(code));
-        try (InputStream in = con.getInputStream()) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[16 * 1024];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-            return out.toString(StandardCharsets.UTF_8.name());
-        } finally {
-            con.disconnect();
-        }
     }
 }

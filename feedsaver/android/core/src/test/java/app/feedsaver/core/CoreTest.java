@@ -47,6 +47,37 @@ class CoreTest {
         assertNull(Links.parse(null));
     }
 
+    @Test void shareLinkIsNotAPostCode() {
+        // /share/ 뒤의 글자는 게시물 코드가 아니라 공유용 임시 ID
+        assertNull(Links.parse("https://www.instagram.com/share/reel/BAJ9xYzQ1_"));
+        assertNull(Links.parse("https://www.instagram.com/share/p/BAJ9xYzQ1_"));
+        assertEquals(new Post(Platform.INSTAGRAM, "share.me", "XYZ123"),
+                Links.parse("https://www.instagram.com/share.me/p/XYZ123/"));
+    }
+
+    @Test void findsShareLinkInText() {
+        assertEquals("https://www.instagram.com/share/reel/BAJ9xYzQ1_",
+                Links.shareUrl("이거 봐 https://www.instagram.com/share/reel/BAJ9xYzQ1_/?igsh=a 대박"));
+        assertEquals("https://www.instagram.com/share/p/BAJ9", Links.shareUrl("http://instagram.com/share/p/BAJ9"));
+        assertEquals("https://www.instagram.com/share/BAJ9", Links.shareUrl("https://www.instagram.com/share/BAJ9"));
+        assertNull(Links.shareUrl("https://www.instagram.com/reel/DAbc_-123/"));
+        assertNull(Links.shareUrl("https://www.instagram.com/share.me/p/XYZ123/"));
+        assertNull(Links.shareUrl(null));
+    }
+
+    @Test void postLinkFromShareRedirect() {
+        assertEquals("https://www.instagram.com/reel/DAbc_-123",
+                Links.fromRedirect("https://www.instagram.com/reel/DAbc_-123/?igsh=x"));
+        assertEquals("https://www.instagram.com/reel/DAbc_-123", Links.fromRedirect(
+                "https://www.instagram.com/accounts/login/?next=https%3A%2F%2Fwww.instagram.com%2Freel%2FDAbc_-123%2F%3Figsh%3Dx"));
+        assertEquals("https://www.instagram.com/reel/DAbc_-123", Links.fromRedirect(
+                "https://www.instagram.com/accounts/login/?next=%2Freel%2FDAbc_-123%2F&source=x"));
+        assertNull(Links.fromRedirect("https://www.instagram.com/share/reel/BAJ9xYzQ1_"));
+        assertNull(Links.fromRedirect("https://www.instagram.com/accounts/login/?next=%2Fshare%2Freel%2FBAJ9%2F"));
+        assertNull(Links.fromRedirect("https://www.instagram.com/accounts/login/?next=%"));
+        assertNull(Links.fromRedirect("https://www.threads.com/@u/post/ABC"));
+    }
+
     // ---------- Shortcode (gallery-dl id_from_shortcode 와 같은 값) ----------
 
     @Test void shortcodeKnownValues() {
@@ -126,7 +157,7 @@ class CoreTest {
                 .put("image_versions2", cands(img("https://cdn/s.jpg", 320, 320), img("https://cdn/b.jpg", 1440, 1440)));
         JSONObject wrapped = new JSONObject().put("require",
                 new JSONArray().put(new JSONArray().put("x").put(new JSONObject().put("post", mine))));
-        Parsed p = MediaParser.fromThreadsHtml(page("", new JSONObject().put("a", other), wrapped), "ABC");
+        Parsed p = Threads.read(page("", new JSONObject().put("a", other), wrapped), "https://www.threads.com/", "ABC").parsed();
         assertEquals(List.of(new Media(Kind.IMAGE, "https://cdn/b.jpg")), p.media());
         assertEquals("오늘", p.caption());
         assertEquals("u1", p.user());
@@ -134,18 +165,9 @@ class CoreTest {
 
     @Test void threadsTextOnlyPostHasNoMedia() {
         JSONObject post = new JSONObject().put("code", "T").put("caption", new JSONObject().put("text", "글"));
-        Parsed p = MediaParser.fromThreadsHtml(page("", new JSONObject().put("p", post)), "T");
+        Parsed p = Threads.read(page("", new JSONObject().put("p", post)), "https://www.threads.com/", "T").parsed();
         assertTrue(p.media().isEmpty());
         assertEquals("글", p.caption());
-    }
-
-    @Test void threadsOgFallbackAndBrokenJson() {
-        String head = "<meta property=\"og:image\" content=\"https://cdn/og.jpg?a=1&amp;b=2\">"
-                + "<meta property=\"og:description\" content=\"설명\">";
-        String html = "<script type=\"application/json\">{not json</script>" + page(head);
-        Parsed p = MediaParser.fromThreadsHtml(html, "ZZZ");
-        assertEquals(List.of(new Media(Kind.IMAGE, "https://cdn/og.jpg?a=1&b=2")), p.media());
-        assertEquals("설명", p.caption());
     }
 
     // ---------- Instagram embed (로그인 없이) ----------

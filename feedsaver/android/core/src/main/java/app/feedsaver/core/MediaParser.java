@@ -1,9 +1,7 @@
 package app.feedsaver.core;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
@@ -12,15 +10,10 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 /**
- * 인스타 API 응답(JSON)과 스레드 게시물 페이지(HTML)에서 사진·영상 원본 주소를 찾는다.
+ * 인스타 응답에서 사진·영상 원본 주소를 찾는다. 게시물 하나를 읽는 fromPost 는 스레드(Threads)도 쓴다.
  * 둘 다 같은 구조(image_versions2 / video_versions / carousel_media)를 쓴다.
  */
 public final class MediaParser {
-    private static final Pattern JSON_SCRIPT =
-            Pattern.compile("<script[^>]*type=\"application/json\"[^>]*>(.*?)</script>", Pattern.DOTALL);
-    private static final Pattern META =
-            Pattern.compile("<meta[^>]+property=\"og:(image|video|description)\"[^>]+content=\"([^\"]*)\"");
-
     private static final Pattern EMBED_IMG =
             Pattern.compile("<img[^>]*class=\"EmbeddedMediaImage\"[^>]*>");
     private static final Pattern SRC = Pattern.compile("\\ssrc=\"([^\"]+)\"");
@@ -42,6 +35,10 @@ public final class MediaParser {
             Parsed p = fromShortcodeMedia(media);
             if (!p.media().isEmpty()) return p;
         }
+        // 여러 장·영상이면 이 사진은 첫 장이나 표지일 뿐이다.
+        if (html.contains("data-media-type=\"GraphSidecar\"") || html.contains("data-media-type=\"GraphVideo\"")) {
+            return new Parsed(List.of(), "", null);
+        }
         Matcher m = EMBED_IMG.matcher(html);
         if (m.find()) {
             Matcher src = SRC.matcher(m.group());
@@ -50,41 +47,20 @@ public final class MediaParser {
         return new Parsed(List.of(), "", null);
     }
 
-    /** www.instagram.com/api/v1/media/{id}/info/ 응답. */
+    /**
+     * www.instagram.com/api/v1/media/{id}/info/ 응답.
+     * 로그인이 풀렸으면 JSON 대신 로그인 화면(HTML)이 200으로 온다. 이때는 빈 결과로 돌려줘 다음 방법으로 넘어간다.
+     */
     public static Parsed fromInstagramApi(String json) {
-        JSONArray items = new JSONObject(json).optJSONArray("items");
-        if (items == null || items.length() == 0) return new Parsed(List.of(), "", null);
-        return fromPost(items.getJSONObject(0));
-    }
-
-    /** threads.com/@user/post/{code} 페이지 HTML. */
-    public static Parsed fromThreadsHtml(String html, String code) {
-        JSONObject textOnly = null;
-        Matcher m = JSON_SCRIPT.matcher(html);
-        while (m.find()) {
-            Object data;
-            try {
-                data = new JSONObject(m.group(1));
-            } catch (JSONException e) {
-                continue;
-            }
-            List<JSONObject> found = new ArrayList<>();
-            walk(data, code, found);
-            for (JSONObject post : found) {
-                Parsed p = fromPost(post);
-                if (!p.media().isEmpty()) return p;
-                if (textOnly == null) textOnly = post;
-            }
+        JSONObject item = null;
+        try {
+            if (json.startsWith("for (;;);")) json = json.substring(9);
+            JSONArray items = new JSONObject(json).optJSONArray("items");
+            item = items == null ? null : items.optJSONObject(0);
+        } catch (JSONException ignored) {
+            // 아래에서 빈 결과
         }
-        if (textOnly != null) return fromPost(textOnly);
-
-        Map<String, String> meta = new HashMap<>();
-        Matcher mm = META.matcher(html);
-        while (mm.find()) meta.putIfAbsent(mm.group(1), unescape(mm.group(2)));
-        String desc = meta.getOrDefault("description", "");
-        if (meta.containsKey("video")) return new Parsed(List.of(new Media(Kind.VIDEO, meta.get("video"))), desc, null);
-        if (meta.containsKey("image")) return new Parsed(List.of(new Media(Kind.IMAGE, meta.get("image"))), desc, null);
-        return new Parsed(List.of(), "", null);
+        return item == null ? new Parsed(List.of(), "", null) : fromPost(item);
     }
 
     // ---------- 내부 ----------
@@ -166,15 +142,12 @@ public final class MediaParser {
         return image.isEmpty() ? null : new Media(Kind.IMAGE, image);
     }
 
-    private static void walk(Object node, String code, List<JSONObject> out) {
-        if (node instanceof JSONObject obj) {
-            if (code.equals(obj.optString("code", null))) out.add(obj);
-            for (java.util.Iterator<String> it = obj.keys(); it.hasNext(); ) {   // keySet()은 안드로이드에 없음
-                walk(obj.opt(it.next()), code, out);
-            }
-        } else if (node instanceof JSONArray arr) {
-            for (int i = 0; i < arr.length(); i++) walk(arr.opt(i), code, out);
-        }
+    /** 영상·여러 장 게시물인데 표지만 들어 있는 요약 정보인지. 종류가 적혀 있지 않으면 아니라고 본다. */
+    static boolean coverOnly(JSONObject post) {
+        int type = post.optInt("media_type", 0);
+        if (type != 2 && type != 8) return false;
+        JSONArray list = post.optJSONArray(type == 2 ? "video_versions" : "carousel_media");
+        return list == null || list.length() == 0;
     }
 
     static Parsed fromPost(JSONObject post) {

@@ -17,6 +17,7 @@ PC도, 텔레그램 봇도 필요 없어요. 안드로이드 10 이상.
 
 - 인스타/스레드 앱 → 게시물 **공유** → **피드세이버로 저장** → 아래에 작은 창이 뜨고 저장되면 자동으로 닫힘
 - 공유 목록에 안 보이면: **링크 복사** → 피드세이버 앱 → **붙여넣기 → 저장**
+- 스레드는 `threads.com`·`threads.net`의 `/@계정/post/…`, `/t/…`, 앱에서 복사한 `/share/…` 주소를 모두 받음 (인용·리포스트·붙어 있는 릴스의 사진·영상 포함)
 - 같은 게시물을 다시 저장하면 이미 있는 파일은 건너뜀
 
 ## 구조
@@ -24,7 +25,7 @@ PC도, 텔레그램 봇도 필요 없어요. 안드로이드 10 이상.
 | 경로 | 내용 |
 |---|---|
 | `core/` | 순수 자바 로직 — 링크 판별, 게시물 코드→ID, 인스타 API/스레드 페이지 파싱, 파일 이름. `gradle :core:test` (Android SDK 없이 실행) |
-| `app/` | 안드로이드 화면 — `ShareActivity`(공유 받기), `MainActivity`, `LoginActivity`(웹뷰 로그인), `Fetcher`, `Saver`(MediaStore 저장) |
+| `app/` | 안드로이드 화면 — `ShareActivity`(공유 받기), `MainActivity`, `LoginActivity`(웹뷰 로그인), `Fetcher`, `Saver`(MediaStore 저장), `Album`(저장한 사진 미리보기), `Ui`·`Pocket`·`Prints`(사진 봉투 모양 화면). 제목 글꼴은 Bagel Fat One(OFL)에서 앱 문구에 쓰는 글자만 뽑은 `assets/title.ttf` |
 | `.github/workflows/feedsaver-android.yml` | 푸시 때 테스트와 APK 빌드. 릴리스는 수동 실행에서 교체를 선택한 경우만 게시 |
 
 - 외부 라이브러리 없음 (안드로이드 기본 기능만)
