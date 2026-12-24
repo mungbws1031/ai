@@ -25,7 +25,7 @@ PC도, 텔레그램 봇도 필요 없어요. 안드로이드 10 이상.
 | 경로 | 내용 |
 |---|---|
 | `core/` | 순수 자바 로직 — 링크 판별, 게시물 코드→ID, 인스타 API/스레드 페이지 파싱, 파일 이름. `gradle :core:test` (Android SDK 없이 실행) |
-| `app/` | 안드로이드 화면 — `ShareActivity`(공유 받기), `MainActivity`, `LoginActivity`(웹뷰 로그인), `Fetcher`, `Saver`(MediaStore 저장) |
+| `app/` | 안드로이드 화면 — `ShareActivity`(공유 받기), `MainActivity`, `LoginActivity`(웹뷰 로그인), `Fetcher`, `Saver`(MediaStore 저장), `Album`(저장한 사진 미리보기), `Ui`·`Pocket`·`Prints`(사진 봉투 모양 화면). 제목 글꼴은 Bagel Fat One(OFL)에서 앱 문구에 쓰는 글자만 뽑은 `assets/title.ttf` |
 | `.github/workflows/feedsaver-android.yml` | 푸시 때 테스트와 APK 빌드. 릴리스는 수동 실행에서 교체를 선택한 경우만 게시 |
 
 - 외부 라이브러리 없음 (안드로이드 기본 기능만)

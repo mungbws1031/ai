@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebSettings;
@@ -11,7 +12,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import app.feedsaver.core.Platform;
@@ -33,16 +33,22 @@ public class LoginActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(ui.bg);
+        root.setBackgroundColor(ui.pocket);
+        // 봉투색은 어두운 화면에서도 밝으니 시계·배터리 글자는 늘 어둡게
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(ui.pocket);
+        getWindow().setNavigationBarColor(ui.pocket);
         root.setFitsSystemWindows(true);
 
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(ui.dp(16), ui.dp(8), ui.dp(8), ui.dp(8));
-        TextView title = ui.text(platform == Platform.INSTAGRAM ? "인스타그램 로그인" : "스레드 로그인", 17, ui.ink, true);
-        bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Button done = ui.button("완료", true);
-        done.setPadding(ui.dp(18), 0, ui.dp(18), 0);
+        bar.setPadding(ui.dp(20), ui.dp(10), ui.dp(12), ui.dp(12));
+        LinearLayout texts = ui.column(0, 0);
+        texts.addView(ui.title(platform == Platform.INSTAGRAM ? "인스타그램 로그인" : "스레드 로그인", 20, Ui.NAVY));
+        texts.addView(ui.text(wasLoggedIn ? "마치면 완료를 눌러 주세요." : "로그인하면 저절로 닫혀요.", 13, Ui.NAVY_SOFT, false));
+        bar.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button done = ui.primary("완료");
         done.setOnClickListener(v -> finishLogin());
         bar.addView(done);
         root.addView(bar);

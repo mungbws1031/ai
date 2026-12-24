@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 테마 아이콘용 한 가지 색 그림 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineJoin="round"
+        android:pathData="M39,55 V33 Q39,30 42,30 H66 Q69,30 69,33 V55" />
+    <path android:fillColor="#FFFFFF" android:pathData="M49,42 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M31,60 H42 Q44,60 44.6,62 A9.8,9.8 0 0 0 63.4,62 Q64,60 66,60 H77 Q80,60 80,63 V74 Q80,79 75,79 H33 Q28,79 28,74 V63 Q28,60 31,60 z" />
+</vector>
