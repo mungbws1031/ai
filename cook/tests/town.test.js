@@ -27,7 +27,7 @@ async function withTown(fn, { gl = true, no3d = false, seed = null } = {}) {
     page.on("request", r => { if (!/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(r.url())) outside.push(r.url()); });
     if (no3d) await page.route("**/three.min.js", r => new Promise(() => {})); // 끝없이 느린 3D
     if (seed) await ctx.addInitScript(o => { for (const k in o) localStorage.setItem(k, o[k]); }, seed);
-    await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`);
+    await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: no3d ? "domcontentloaded" : "load" }); // 붙잡아 둔 3D 파일이 load 를 영영 막을 수 있다
     const town = page.frameLocator("#townFrame");
     /* 느린 소프트웨어 3D 대신 시계를 직접 돌려 걸어가는 장면을 넘긴다 */
     const walk = async () => { const f = page.frames().find(x => x.url().endsWith("/alley/index.html")); await f.waitForFunction(() => window.__t); await f.evaluate(() => { __t.stop(); for (let i = 0; i < 12; i++) __t.frame(.05, 1 + i * .05); }); };
