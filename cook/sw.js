@@ -4,7 +4,7 @@ const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./privacy.html", "./dishes.js", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png",
   "./fonts/fonts.css",
-  "./alley/index.html", "./alley/recipes.js", "./alley/dish-art.js", "./alley/three.min.js",
+  "./alley/index.html", "./alley/recipes.js", "./alley/dish-art.js", "./alley/pick.js", "./alley/three.min.js",
   "./alley/jua-korean.woff2", "./alley/jua-latin.woff2", "./alley/img/street.webp"
 ];
 
