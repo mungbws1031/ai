@@ -558,6 +558,11 @@
   .kid-note{margin:4px 0 0;font-size:12px;color:var(--muted)}
   .howto-kid ul{margin:4px 0 0;padding-left:18px}
   .src-open{display:block;margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font:inherit;font-weight:700}
+  .tune-note{font-size:13px;line-height:1.55;background:rgba(224,162,60,.12);border:1px solid rgba(224,162,60,.35);border-radius:12px;padding:9px 12px;margin:6px 0 8px;word-break:keep-all}
+  .tune-note b{display:block;margin-bottom:2px}
+  .tune-reset{font-family:var(--body);font-weight:800;font-size:12.5px;color:var(--accent);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 10px;margin-left:4px;cursor:pointer;min-height:32px}
+  .tune-mark{font-style:normal;font-size:11px;font-weight:800;color:var(--gold);margin-left:4px;white-space:nowrap}
+  .tune-saved{font-size:13px;line-height:1.55;margin:8px 0 0;color:var(--muted);word-break:keep-all}
   .howto-kid{font-size:13px;line-height:1.55;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:6px 0 4px}
   .howto-kid b{display:block;margin-bottom:3px}
   .df-kid,.df-web{font-family:var(--body);font-size:13px;font-weight:800;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:9px 12px;cursor:pointer;margin:10px 0 0}
@@ -1566,6 +1571,66 @@ function loadKidLog(){
   return out;
 }
 function logKid(name,kind){ try{ const o=loadKidLog(); const e=o[name]||{good:0,meh:0,no:0,last:0}; e[kind]=(+e[kind]||0)+1; e.last=Date.now(); o[name]=e; localStorage.setItem(KID_LOG_KEY,JSON.stringify(o)); }catch(e){} }
+/* ── 우리 집 입맛 기억: 요리 모드 끝에서 고른 맛 보정("짜기만 해요" 등)을 요리마다 기억했다가,
+   다음에 같은 요리를 하면 그 맛을 내는 양념 양을 한 칸(15%)씩 미리 고쳐 준다. 폰 안에만 저장한다. ── */
+const TASTE_MEMO_KEY="cj_taste_memo", TUNE_STEP=0.15, TUNE_MAX=2;
+const TUNE_AXES={
+  salt:{label:"짠맛 양념", re:/간장|소금|된장|고추장|액젓|참치액|굴소스|쌈장|새우젓|춘장|다시다|치킨스톡/},
+  sweet:{label:"단맛 양념", re:/설탕|올리고당|물엿|꿀|조청|매실청|시럽/},
+  sour:{label:"신맛 양념", re:/식초|레몬즙|라임즙/},
+  fat:{label:"기름", re:/식용유|버터|마요네즈|참기름|들기름|올리브유|포도씨유|카놀라유/},
+  spicy:{label:"매운 양념", re:/고춧가루|고추장|청양고추|고추기름|핫소스|스리라차/}
+};
+/* 맛 보정 → 다음 요리에서 고칠 방향. 감칠맛·맛이 따로 놀아요·텁텁해요는 양보다 조리법 문제라 양은 그대로 둔다 */
+const FIX_TUNE={bland:{salt:1}, too_salty:{salt:-1}, too_sweet:{sweet:-1}, too_sour:{sour:-1}, greasy:{fat:-1}, only_spicy:{spicy:-1}, kid_reject:{spicy:-1,sour:-1}};
+function loadTasteMemo(){
+  let o; try{ o=JSON.parse(localStorage.getItem(TASTE_MEMO_KEY)||"{}"); }catch(e){ return {}; }
+  const out={}; if(!o||typeof o!=="object"||Array.isArray(o)) return out;
+  for(const k in o){ const e=o[k]; if(!e||typeof e!=="object"||Array.isArray(e)) continue;
+    const t={}; let any=false;
+    for(const ax in TUNE_AXES){ const v=Math.round(+e[ax]); if(isFinite(v)&&v){ t[ax]=Math.max(-TUNE_MAX,Math.min(TUNE_MAX,v)); any=true; } }
+    if(any){ t.last=+e.last||0; out[k]=t; } }
+  return out;
+}
+function saveTasteMemo(o){ try{ localStorage.setItem(TASTE_MEMO_KEY,JSON.stringify(o)); }catch(e){} }
+function tasteTune(name){ const e=loadTasteMemo()[name]; if(!e) return null; const t={}; for(const ax in TUNE_AXES) if(e[ax]) t[ax]=e[ax]; return Object.keys(t).length?t:null; }
+/* 재료 이름 하나에 곱할 배수. 고추장처럼 짠맛·매운맛에 다 걸리면 둘 다 곱한다 */
+function tuneFactor(tune,ingName){
+  if(!tune) return 1; let f=1; const n=String(ingName||"");
+  for(const ax in tune) if(TUNE_AXES[ax]&&TUNE_AXES[ax].re.test(n)) f*=1+TUNE_STEP*tune[ax];
+  return Math.round(f*1000)/1000;
+}
+/* 같은 요리 모드 안에서 다른 칩으로 바꾸면 앞의 선택은 되돌리고 새 선택만 남긴다. 반영된 방향을 돌려준다 */
+function recordTasteFix(name,fixId,prevFixId){
+  if(!name||fixId===prevFixId) return null;
+  const o=loadTasteMemo(), e=Object.assign({},o[name]||{});
+  const apply=(id,sign)=>{ const d=FIX_TUNE[id]; if(!d) return; for(const ax in d) e[ax]=Math.max(-TUNE_MAX,Math.min(TUNE_MAX,(e[ax]||0)+sign*d[ax])); };
+  apply(prevFixId,-1); apply(fixId,1);
+  for(const ax in TUNE_AXES) if(!e[ax]) delete e[ax];
+  const has=Object.keys(TUNE_AXES).some(ax=>e[ax]);
+  if(has){ e.last=Date.now(); o[name]=e; } else delete o[name];
+  saveTasteMemo(o);
+  return FIX_TUNE[fixId]||null;
+}
+function clearTasteMemo(name){ const o=loadTasteMemo(); if(name in o){ delete o[name]; saveTasteMemo(o); } }
+/* 예) "짠맛 양념을 30% 줄이고, 단맛 양념을 15% 늘렸어요" (이름표는 모두 받침으로 끝나서 '을'·'과') */
+function tuneWords(tune){
+  const axes=Object.keys(TUNE_AXES).filter(ax=>tune&&tune[ax]);
+  return axes.map((ax,i)=>{ const last=i===axes.length-1, down=tune[ax]<0;
+    return `${TUNE_AXES[ax].label}을 ${Math.round(Math.abs(tune[ax])*TUNE_STEP*100)}% ${down?(last?"줄였어요":"줄이고"):(last?"늘렸어요":"늘리고")}`; }).join(", ");
+}
+/* 만드는 법·오늘 요리 화면 위에 보이는 안내. reset 이 있으면 '원래 양으로' 버튼을 단다 */
+function tuneNoteHtml(name,reset){
+  const t=tasteTune(name); if(!t) return "";
+  return `<div class="tune-note"><b>🧠 우리 집 입맛 반영</b> 지난번 맛보고 고른 대로 ${esc(tuneWords(t))}.`+
+    (reset?` <button class="tune-reset" data-dish="${escAttr(name)}">원래 양으로</button>`:"")+`</div>`;
+}
+/* 요리 모드에서 칩을 고른 직후 보여 줄 한 줄 */
+function tuneSavedHtml(fixId){
+  const d=FIX_TUNE[fixId]; if(!d) return "";
+  const axes=Object.keys(d), down=d[axes[0]]<0; // 한 번의 보정은 모두 같은 방향
+  return `<p class="tune-saved">🧠 다음에 이 요리를 하면 ${esc(axes.map(ax=>TUNE_AXES[ax].label).join("과 "))}을 조금 ${down?"줄여":"늘려"} 둘게요.</p>`;
+}
 function showView(viewId, opts={}){
   const el=$("view-"+viewId); if(!el) return;
   const more=MORE_VIEWS.includes(viewId), tab=more?"more":viewId;
@@ -2123,8 +2188,10 @@ function splitIngLine(line){
 }
 /* 레시피 한 개 → 장바구니 줄. 양은 factor 배, 물·생수는 사는 게 아니므로 뺀다 */
 const NOT_BOUGHT=["물","생수"];
-function recipeLines(r,factor){
-  return r.ing.map(splitIngLine).filter(s=>s.name&&!NOT_BOUGHT.includes(s.name)).map(s=>({name:s.name, qty:scaleQty(s.qty,factor)}));
+function recipeLines(r,factor,tune){
+  return r.ing.map(splitIngLine).filter(s=>s.name&&!NOT_BOUGHT.includes(s.name)).map(s=>{
+    const base=scaleQty(s.qty,factor), f=tuneFactor(tune,s.name);
+    return tunedLine(s.name,base,f===1?base:scaleQty(s.qty,factor*f),f); });
 }
 function recipeServes(r){ return r&&r.serves>0?r.serves:2; }
 /* 숫자(정수/소수/분수)+단위 하나뿐인 양만 배수 적용("2컵(400ml)"처럼 괄호 속 숫자+단위도 함께), 나머지는 그대로 */
@@ -2152,7 +2219,7 @@ function mealToCart(names){
   const fresh=names.filter(n=>!had.has(n));
   if(!fresh.length){ toast("이미 장바구니에 담겨 있어요"); return; }
   /* 식단은 2인분 기준: 1인분 레시피(serves:1)는 2배로 */
-  fresh.forEach(n=>{ const r=RECIPES.find(x=>x.name===n); if(r) addToCart(recipeLines(r,2/recipeServes(r)), n); });
+  fresh.forEach(n=>{ const r=RECIPES.find(x=>x.name===n); if(r) addToCart(recipeLines(r,2/recipeServes(r),tasteTune(n)), n); });
   toast("담았어요 · 장바구니 "+loadCart().length+"개"); updateCartBadge();
 }
 /* ════ 장바구니 ════ */
@@ -2545,30 +2612,41 @@ const TASTE_DISHES={
 };
 
 /* 요리 사전(HOME_DISHES): 2인분 기준 → 인분 수만큼. 숟가락·컵은 0.5 단위로 */
-function homeLines(h,servings){
+function homeQty(i,v){
+  if(i.u==="컵"&&v<0.5){ const t=Math.round(v*13*2)/2; return t===0?"약간":fmtNum(t)+"큰술"; } // 1컵≈13큰술
+  if(["큰술","작은술","컵"].includes(i.u)){ v=Math.round(v*2)/2; if(v===0) return "약간"; }
+  if(["개","대","모","마리","장","공기","봉"].includes(i.u)){ if(v<0.25) return "약간"; v=Math.round(v*2)/2; }
+  return fmtNum(v)+i.u;
+}
+/* 입맛 기억이 걸린 재료는 tune("down"/"up")을 달고, 반올림 때문에 숫자가 같아 보이면 tuneHint 를 단다 */
+function tunedLine(name,base,q,f){ return f===1?{name,qty:base}:Object.assign({name,qty:q,tune:f<1?"down":"up"},q===base?{tuneHint:true}:{}); }
+function homeLines(h,servings,tune){
   return h.ing.map(i=>{
     if(i.a==null) return {name:i.n, qty:i.t||"약간"};
-    let v=i.a*servings/2;
-    if(i.u==="컵"&&v<0.5){ const t=Math.round(v*13*2)/2; return {name:i.n, qty:t===0?"약간":fmtNum(t)+"큰술"}; } // 1컵≈13큰술
-    if(["큰술","작은술","컵"].includes(i.u)){ v=Math.round(v*2)/2; if(v===0) return {name:i.n, qty:"약간"}; }
-    if(["개","대","모","마리","장","공기","봉"].includes(i.u)){ if(v<0.25) return {name:i.n, qty:"약간"}; v=Math.round(v*2)/2; }
-    return {name:i.n, qty:fmtNum(v)+i.u};
+    const v=i.a*servings/2, base=homeQty(i,v), f=tuneFactor(tune,i.n);
+    if(f===1) return {name:i.n, qty:base};
+    let q=homeQty(i,v*f);
+    if(q===base&&i.u==="큰술"){ const t=Math.round(v*f*3*2)/2; if(t>0) q=fmtNum(t)+"작은술"; } // 반 숟가락 반올림에 묻히면 작은술로
+    return tunedLine(i.n,base,q,f);
   });
 }
 function levelText(l){ return ["계란 프라이 할 줄 알면 OK","라면 끓일 줄 알면 OK","한두 번 해 보면 OK"][(l||1)-1]||""; }
 function dishLines(styleId,dish,servings){
-  if(dish.home) return homeLines(dish.home,servings);
+  const tune=tasteTune(dish.name);
+  if(dish.home) return homeLines(dish.home,servings,tune);
   if(dish.recipe){
     const r=RECIPES.find(x=>x.name===dish.recipe); if(!r) return [];
-    return recipeLines(r,servings/recipeServes(r));
+    return recipeLines(r,servings/recipeServes(r),tune);
   }
   const out=dish.main.map(m=>({name:m.name, qty:fmtNum(m.per1*servings)+m.unit}));
   const res=calcRecipe({categoryId:dish.cat, stylePresetId:styleId, foodWeightG:dish.gPerServing*servings, intensity:"normal"});
   const have=dish.main.map(m=>m.name), adj=dish.adj||{};
   (dish.extra||[]).forEach(x=>out.push({name:x.name, qty:x.per1!=null?fmtNum(x.per1*servings)+x.unit:x.qty}));
   res.ingredients.forEach(i=>{ if(i.id==="water"||i.id==="starch_water"||have.includes(i.name)) return;
-    const f=adj[i.name]==null?1:adj[i.name]; if(!f) return; const g=i.amountG*f;
-    out.push({name:i.name, qty:fmtG(g)+"g", spoon:spoonStr(g,i.density)}); });
+    const f=adj[i.name]==null?1:adj[i.name]; if(!f) return; const tf=tuneFactor(tune,i.name), g0=i.amountG*f, g=g0*tf;
+    const line={name:i.name, qty:fmtG(g)+"g", spoon:spoonStr(g,i.density)};
+    if(tf!==1){ line.tune=tf<1?"down":"up"; if(fmtG(g)===fmtG(g0)) line.tuneHint=true; }
+    out.push(line); });
   return out;
 }
 
@@ -2841,8 +2919,8 @@ function howToHtml(styleId,dish,serv){
   const lines=dishLines(styleId,dish,serv), st=dishSteps(dish);
   const h=dish.home;
   const meta=(h&&h.mine?myMetaHtml(h):h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div><button class="me-copy">✏️ 내 레시피로 고치기</button>`:"")+kidBoxHtml(dish);
-  return artHtml(h)+`<h3>${esc(dish.emoji||"")} ${esc(dish.name)}${h&&h.town?"":` · ${serv}인분`}</h3>`+meta+
-    `<div class="howto-sec">재료 <small>(저울이 없으면 숟가락 양을 보세요)</small></div>`+measureBarHtml()+`<ul class="howto-ing">${lines.map(l=>`<li><span>${esc(l.name)}</span><b>${l.spoon&&l.spoon!=="약간"?mvHtml(`${esc(l.spoon)} <small>${esc(l.qty)}</small>`,l.spoon):l.spoon==="약간"?`약간 <small>${esc(l.qty)}</small>`:mvHtml(esc(l.qty),l.qty)}</b></li>`).join("")}</ul>`+
+  return artHtml(h)+`<h3>${esc(dish.emoji||"")} ${esc(dish.name)}${h&&h.town?"":` · ${serv}인분`}</h3>`+meta+tuneNoteHtml(dish.name,true)+
+    `<div class="howto-sec">재료 <small>(저울이 없으면 숟가락 양을 보세요)</small></div>`+measureBarHtml()+`<ul class="howto-ing">${lines.map(l=>`<li><span>${esc(l.name)}${l.tune?`<i class="tune-mark">${l.tune==="down"?"▼":"▲"}${l.tuneHint?(l.tune==="down"?" 조금 덜":" 조금 더"):""}</i>`:""}</span><b>${l.spoon&&l.spoon!=="약간"?mvHtml(`${esc(l.spoon)} <small>${esc(l.qty)}</small>`,l.spoon):l.spoon==="약간"?`약간 <small>${esc(l.qty)}</small>`:mvHtml(esc(l.qty),l.qty)}</b></li>`).join("")}</ul>`+
     `<div class="howto-sec">만드는 법</div><ol class="howto-steps">${st.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`+fireGuideHtml()+
     `<p class="howto-tip">💡 ${esc(st.tip||"양념은 80%만 먼저 넣고, 맛을 보며 조금씩 더하세요.")}</p>`;
 }
@@ -2855,6 +2933,7 @@ function openHowTo(name){
   sh.onclick=e=>{
     const sv=e.target.closest("[data-serv]");
     if(sv){ serv=+sv.dataset.serv; saveCookServ(name,serv); draw(); return; }
+    if(e.target.closest(".tune-reset")){ clearTasteMemo(f.dish.name); draw(); toast("원래 레시피 양으로 돌렸어요"); return; }
     const mo=e.target.closest(".me-open"); if(mo){ openMyEdit(mo.dataset.id); return; }
     if(e.target.closest(".me-copy")&&f.dish.home){ openMyEdit(null,homeToMyRecipe(f.dish.home)); return; }
     const so=e.target.closest(".src-open"); if(so){ openExternal("https://www.youtube.com/watch?v="+encodeURIComponent(so.dataset.video)); return; }
@@ -2869,7 +2948,7 @@ function openReady(name,serv,opt={}){
   const sh=$("dishSheet"), d=f.dish, h=d.home, lines=dishLines(f.styleId,d,serv);
   const meta=h&&h.mine?myMetaHtml(h):h?`<div class="howto-meta">🍳 ${esc(levelText(h.level))} · ⏱ ${esc(h.time)} · ${esc(h.tools.join("·"))}만 있으면 돼요</div>`:"";
   sh.innerHTML=`<div class="dishsheet ready" role="dialog" aria-label="오늘 요리">`+
-    `<h3>${esc(d.emoji||"")} ${esc(d.name)}</h3><p class="ready-lead">오늘 이거 같이 만들어요</p>`+meta+
+    `<h3>${esc(d.emoji||"")} ${esc(d.name)}</h3><p class="ready-lead">오늘 이거 같이 만들어요</p>`+meta+tuneNoteHtml(d.name,true)+
     `<p class="ready-ing"><b>재료 ${lines.length}가지 (${serv}인분)</b> ${esc(lines.map(l=>l.name).join(", "))}</p>`+
     (opt.kid&&h&&h.kidTip?`<div class="howto-kid"><b>👶 아이랑 먹는다면</b>${esc(h.kidTip)}</div>`:"")+
     `<button class="ready-go">▶ 같이 시작해요</button>`+
@@ -2878,6 +2957,7 @@ function openReady(name,serv,opt={}){
   sh.classList.add("show"); sheetPush();
   sh.onclick=e=>{
     if(e.target.closest(".ready-go")){ startCookMode(f.styleId,d,serv,()=>openHowTo(name)); return; }
+    if(e.target.closest(".tune-reset")){ clearTasteMemo(d.name); toast("원래 레시피 양으로 돌렸어요"); openReady(name,serv,opt); return; }
     if(e.target.closest(".ready-how")){ openHowTo(name); return; }
     const mo=e.target.closest(".me-open"); if(mo){ openMyEdit(mo.dataset.id); return; }
     if(e.target.closest(".dish-add")){ addToCart(lines,d.name); closeDishSheet(); updateCartBadge(); toast("담았어요 · 장바구니 "+loadCart().length+"개"); return; }
@@ -2994,9 +3074,9 @@ function myMetaHtml(h){
   const vid=h.source&&typeof h.source.videoId==="string"&&/^[A-Za-z0-9_-]{11}$/.test(h.source.videoId)?h.source.videoId:"";
   return `<div class="howto-meta">${src} · ⏱ ${esc(h.time)}</div>`+`<button class="me-open" data-id="${escAttr(h.id||"")}">✏️ 고치기</button>`+(vid?`<button class="src-open" data-video="${escAttr(vid)}">▶ 원본 영상 보기</button>`:"")+(h.warnings&&h.warnings.length?`<ul class="howto-warn">${h.warnings.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:"");
 }
-/* 이름이 바뀌면 인분·아이 반응 기록도 새 이름으로 옮긴다 */
+/* 이름이 바뀌면 인분·아이 반응·입맛 기억도 새 이름으로 옮긴다 */
 function moveNameKeys(from,to){
-  [COOK_SERV_KEY,KID_LOG_KEY].forEach(k=>{ try{ const o=JSON.parse(localStorage.getItem(k)||"{}");
+  [COOK_SERV_KEY,KID_LOG_KEY,TASTE_MEMO_KEY].forEach(k=>{ try{ const o=JSON.parse(localStorage.getItem(k)||"{}");
     if(o&&typeof o==="object"&&from in o){ if(to) o[to]=o[from]; delete o[from]; localStorage.setItem(k,JSON.stringify(o)); } }catch(e){} });
 }
 /* ✏️ 고치기: 저장된 값(영상 인분 기준)을 그대로 보여 주고 고친다. draft 는 아직 저장 안 한 새 레시피 */
@@ -3495,6 +3575,7 @@ function openDishPicker(styleId){
     else if(e.target.closest(".dish-how")){ how=true; draw(); }
     else if(e.target.closest(".dish-cook")){ startCookMode(styleId,dishes[di],serv,()=>{ how=true; draw(); sh.onclick=pickClick; }); }
     else if(e.target.closest(".dish-back")){ how=false; draw(); }
+    else if(e.target.closest(".tune-reset")){ clearTasteMemo(dishes[di].name); draw(); toast("원래 레시피 양으로 돌렸어요"); }
     else if(ad){ const d=dishes[di]; addToCart(dishLines(styleId,d,serv), d.name); saveCookServ(d.name,serv); closeDishSheet(); updateCartBadge(); toast("담았어요 · 장바구니 "+loadCart().length+"개"); }
   };
   sh.onclick=pickClick;
@@ -3819,7 +3900,7 @@ function startCookMode(styleId,dish,serv,onBack){
     const c=_cook; if(!c) return;
     sh.innerHTML=`<div class="dishsheet cookmode" role="dialog" aria-label="요리 모드">`+
       `<div class="cook-head"><button class="dish-back" data-ck="exit">← 만드는 법</button><div class="cook-prog">${progHtml(c.i)}</div><div class="cook-bar"><i style="width:${Math.round((c.i+1)/steps.length*100)}%"></i></div><div class="cook-dock"></div></div>`+
-      `<section class="cook-prepcard"><h3>불 켜기 전에, 이것만 준비해요</h3>`+measureBarHtml()+`<div class="cook-prep">${prepLines.map((l,k)=>`<label><input type="checkbox" data-prep="${k}"${c.prep[k]?" checked":""}> <span>${esc(l.name)}</span><small>${mvHtml(esc(l.spoon||l.qty),l.spoon||l.qty)}</small></label>`).join("")}</div>`+
+      `<section class="cook-prepcard"><h3>불 켜기 전에, 이것만 준비해요</h3>`+tuneNoteHtml(dish.name,false)+measureBarHtml()+`<div class="cook-prep">${prepLines.map((l,k)=>`<label><input type="checkbox" data-prep="${k}"${c.prep[k]?" checked":""}> <span>${esc(l.name)}${l.tune?`<i class="tune-mark">${l.tune==="down"?"▼":"▲"}${l.tuneHint?(l.tune==="down"?" 조금 덜":" 조금 더"):""}</i>`:""}</span><small>${mvHtml(esc(l.spoon||l.qty),l.spoon||l.qty)}</small></label>`).join("")}</div>`+
       `<div class="cook-nav"><button class="primary" data-ck="prepdone"${prepLines.every((_,k)=>c.prep[k])?"":" disabled"}>다 준비했어요 ▼</button></div></section>`+
       steps.map((_,i)=>cardHtml(i)).join("")+
       `<div class="cook-nav cook-end"><button class="primary" data-ck="taste">다 했어요! 맛보기 ▶</button></div><div class="cook-tail"></div></div>`;
@@ -3866,7 +3947,9 @@ function startCookMode(styleId,dish,serv,onBack){
     const go=e.target.closest(".cook-dock [data-go]");
     if(go){ const gi=+go.dataset.go; scrollToStep(gi,true); setNow(gi); return; }
     const b=e.target.closest("[data-ck]"), fx=e.target.closest("[data-fix]");
-    if(fx){ [...sh.querySelectorAll(".cook-taste .chip")].forEach(x=>x.classList.toggle("on",x===fx)); $("cookFix").innerHTML=fixHtml(weight, fx.dataset.fix); return; }
+    if(fx){ [...sh.querySelectorAll(".cook-taste .chip")].forEach(x=>x.classList.toggle("on",x===fx));
+      const id=fx.dataset.fix; recordTasteFix(dish.name,id,c.tasteFix); c.tasteFix=id;
+      $("cookFix").innerHTML=fixHtml(weight,id)+tuneSavedHtml(id); return; }
     if(!b){ if(e.target===sh&&cookLeaveOk()){ endCookMode(); closeDishSheet(); } return; }
     const k=b.dataset.ck, bi=+b.dataset.i;
     if(k==="prepdone"){ if(prepLines.every((_,j)=>c.prep[j])) scrollToStep(0,true); }
@@ -3885,7 +3968,7 @@ function startCookMode(styleId,dish,serv,onBack){
     else if(k==="more30"){ runTimer(bi,30000); updateTimer(bi); updateDock(); }
     else if(k==="dismiss"){ delete c.timers[bi]; timerAlertCancel(bi); updateTimer(bi); updateDock(); }
     else if(k==="move"){ const st=c.mv&&c.mv.i===bi&&moveState(); if(st&&!st.fin) stopMove(); else startMove(bi); refreshMove(bi); }
-    else if(k==="good"){ endCookMode(); closeDishSheet(); toast("잘 만들었어요! 😋"); }
+    else if(k==="good"){ if(c.tasteFix){ recordTasteFix(dish.name,null,c.tasteFix); c.tasteFix=null; } endCookMode(); closeDishSheet(); toast("잘 만들었어요! 😋"); }
     else if(k==="close"){ if(cookLeaveOk()){ endCookMode(); closeDishSheet(); } }
     else if(k==="exit"){ if(cookLeaveOk()){ endCookMode(); onBack&&onBack(); } }
   };
