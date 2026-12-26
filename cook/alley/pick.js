@@ -40,21 +40,25 @@ const memo=new WeakMap(),of=r=>{let v=memo.get(r);if(!v)memo.set(r,v=read(r));re
 /* 사용자가 쓴 글 → 낱말. 아는 재료면 재료 이름으로, 아니면 글 그대로 */
 const words=q=>[...new Set(String(q).split(/[\s,./·]+/).map(x=>x.trim()).filter(Boolean))];
 const known=w=>WIDE[w]||(name(w)?[name(w)]:null);
-/* 가진 재료로 만들 수 있는 정도. hit 쓰는 재료, miss 더 있어야 하는 재료 */
+/* "고기"처럼 여러 재료를 뜻하는 말. 이 말로만 맞으면 어느 재료인지 확인해야 한다 */
+const broad=w=>WIDE[w]&&WIDE[w].length>1;
+/* 가진 재료로 만들 수 있는 정도. hit 쓰는 재료, miss 더 있어야 하는 재료,
+   check 넓은 말로만 맞아서 그 재료가 맞는지 확인할 재료("고기"는 있는데 돼지고기인지 모름) */
 function match(r,have){
-  const{need,extra}=of(r),hit=new Set(),miss=[];
+  const{need,extra}=of(r),hit=new Set(),miss=[],check=[];
   const sets=have.map(w=>[w,known(w)]);
-  for(const n of need){const h=sets.filter(([,k])=>k&&k.some(x=>n.includes(x)));if(h.length)h.forEach(([w])=>hit.add(w));else miss.push(n[0]);}
+  for(const n of need){const h=sets.filter(([,k])=>k&&k.some(x=>n.includes(x)));if(!h.length){miss.push(n[0]);continue;}
+    h.forEach(([w])=>hit.add(w));if(h.every(([w])=>broad(w)&&!n.includes(name(w))))check.push(n.find(x=>h.some(([,k])=>k.includes(x))));}
   for(const[w,k]of sets)if(k?k.some(x=>extra.has(x)):r.ing.join(' ').includes(w))hit.add(w);
-  return{r,hit:[...hit],miss};
+  return{r,hit:[...hit],miss,check};
 }
 /* 찾기: 가게를 가리지 않고 한 번에. 요리 이름으로도 찾는다 */
 function search(list,q,chosen=[]){
   const have=[...new Set([...chosen,...words(q)])],text=String(q).trim();
-  if(!have.length)return{have,ready:[],near:[],more:[],named:[]};
+  if(!have.length)return{have,ready:[],check:[],near:[],more:[],named:[]};
   const named=text?list.filter(r=>r.name.includes(text)):[],strange=words(q).filter(w=>!known(w)&&!list.some(r=>r.ing.join(' ').includes(w)));
   const m=list.filter(r=>!named.includes(r)).map(r=>match(r,have.filter(w=>!strange.includes(w)))).filter(x=>x.hit.length).sort((a,b)=>a.miss.length-b.miss.length||b.hit.length-a.hit.length);
-  return{have,strange,named,ready:m.filter(x=>!x.miss.length),near:m.filter(x=>x.miss.length>0&&x.miss.length<3),more:m.filter(x=>x.miss.length>2)};
+  return{have,strange,named,ready:m.filter(x=>!x.miss.length&&!x.check.length),check:m.filter(x=>!x.miss.length&&x.check.length),near:m.filter(x=>x.miss.length>0&&x.miss.length<3),more:m.filter(x=>x.miss.length>2)};
 }
 /* 골라줘 */
 const DRINK=/^(c6[4-9]|c7\d|n-tb-.*|n-bbq-sauce|n-bbq-pajeori|n-sashimi-chogochu)$/;
@@ -68,13 +72,13 @@ const WHO={solo:r=>!LOTS.test(r.id),two:()=>true,kid:r=>!KIDNO.test(r.id)&&!spic
 /* 조건에 맞는 요리 n개. 하나도 없으면 시간, 재료 순서로 조건을 풀고 무엇을 풀었는지 알려 준다 */
 function choose(list,{who='two',max=0,have=[]}={},n=1,seen=new Set(),rnd=Math.random){
   const pool=list.filter(r=>!DRINK.test(r.id)&&r.steps.length&&WHO[who](r)),inTime=r=>!max||mins(r)<=max;
-  const uses=a=>{if(!have.length)return a.map(r=>({r,hit:[],miss:[]}));const m=a.map(r=>match(r,have)).filter(x=>x.hit.some(w=>(known(w)||[]).some(k=>of(x.r).need.some(q=>q.includes(k)))));if(!m.length)return[];const b=Math.min(...m.map(x=>x.miss.length));return m.filter(x=>x.miss.length<=Math.max(b,1));};
+  const uses=a=>{if(!have.length)return a.map(r=>({r,hit:[],miss:[],check:[]}));const m=a.map(r=>match(r,have)).filter(x=>x.hit.some(w=>(known(w)||[]).some(k=>of(x.r).need.some(q=>q.includes(k)))));if(!m.length)return[];const b=Math.min(...m.map(x=>x.miss.length));return m.filter(x=>x.miss.length<=Math.max(b,1));};
   let loose='',c=uses(pool.filter(inTime));
   if(!c.length&&max&&have.length){c=uses(pool);loose='time';}
-  if(!c.length){c=pool.filter(inTime).map(r=>({r,hit:[],miss:[]}));loose=have.length?'have':'';}
-  if(!c.length){c=pool.map(r=>({r,hit:[],miss:[]}));loose='time';}
+  if(!c.length){c=pool.filter(inTime).map(r=>({r,hit:[],miss:[],check:[]}));loose=have.length?'have':'';}
+  if(!c.length){c=pool.map(r=>({r,hit:[],miss:[],check:[]}));loose='time';}
   let f=c.filter(x=>!seen.has(x.r.id));if(f.length<n){c.forEach(x=>seen.delete(x.r.id));f=c;}
-  const out=[],bag=f.map(x=>({x,k:Math.pow(rnd(),1/(1+x.hit.length*2+(x.miss.length?0:1)))})).sort((a,b)=>b.k-a.k);
+  const out=[],bag=f.map(x=>({x,k:Math.pow(rnd(),1/(1+x.hit.length*2+(x.miss.length||x.check.length?0:1)))})).sort((a,b)=>b.k-a.k);
   for(const{x}of bag.slice(0,n)){seen.add(x.r.id);out.push(x);}
   return{list:out,loose,count:c.length};
 }

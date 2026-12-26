@@ -159,6 +159,26 @@ test("골라줘 계산: 아이, 시간, 재료 조건을 지키고 못 지키면
   assert.notStrictEqual(a, b);
 });
 
+test("'고기'라고만 쓰면 돼지고기 요리는 '바로 만들 수 있어요'가 아니라 확인할 재료로 남는다", () => {
+  const Pick = require("../alley/pick.js"), R = new Function(fs.readFileSync(path.join(ROOT, "alley/recipes.js"), "utf8") + ";return ALLEY_RECIPES")();
+  const names = a => a.map(x => x.r.name), jj = "구수한 돼지고기 김치찌개", rest = " 김치 두부 대파 양파";
+  const wide = Pick.search(R, "고기" + rest);
+  assert.ok(!names(wide.ready).includes(jj), "넓은 말만으로 준비 완료가 되면 안 된다");
+  const c = wide.check.find(x => x.r.name === jj);
+  assert.ok(c, "넓게 찾기는 그대로: 확인할 요리에는 나온다");
+  assert.deepStrictEqual([...c.check], ["돼지고기"]);
+  for (const q of ["돼지고기", "삼겹", "고기 돼지고기"]) {
+    const s = Pick.search(R, q + rest);
+    assert.ok(names(s.ready).includes(jj), q);
+    assert.ok(!names(s.check).includes(jj), q);
+  }
+  assert.ok(!names(Pick.search(R, "닭고기" + rest).ready).includes(jj), "닭고기는 여전히 부족");
+  const egg = Pick.search(R, "달걀, 치즈", ["식빵"]);
+  assert.strictEqual(egg.ready.length, 3, "정확히 쓴 재료는 전과 같다");
+  for (const { r, check } of Pick.choose(R, { have: ["고기", "김치", "두부", "대파", "양파"] }, 999).list)
+    if (check.length) assert.ok(Pick.of(r).need.some(n => n.includes(check[0])), r.name);
+});
+
 test("간판, 아래 가게 버튼, 들어간 가게가 늘 같은 곳을 가리킨다", () => withTown(async ({ page, town, walk }) => {
   const f = page.frames().find(x => x.url().endsWith("/alley/index.html"));
   await f.waitForFunction(() => window.__t);

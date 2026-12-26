@@ -161,12 +161,12 @@ const have=new Set(keep.get('have',[]));
 const chips=n=>btn([...[...have].filter(x=>!COMMON.slice(0,n).includes(x)),...COMMON.slice(0,n)].map(x=>[x]),x=>have.has(x))+(have.size?'<button type="button" class="clear" aria-label="고른 재료 모두 지우기">지우기</button>':'');
 function chipTap(e){const b=e.target.closest('button');if(!b)return false;if(b.className==='clear')have.clear();else{const v=b.dataset.v;have.has(v)?have.delete(v):have.add(v);}keep.set('have',[...have]);blip(460);return true;}
 const obj=a=>{const c=a[a.length-1].charCodeAt(a[a.length-1].length-1)-44032;return a.join(', ')+(c>=0&&c%28?'을':'를');};
-const LACK=m=>m.length?`<i class="miss" style="font-style:normal">${esc(m.join(', '))}만 더 있으면 돼요</i>`:'';
+const LACK=(m,c=[])=>(m.length?`<i class="miss" style="font-style:normal">${esc(m.join(', '))}만 더 있으면 돼요</i>`:'')+(c.length?`<i class="miss" style="font-style:normal">${esc(c.join(', '))}인지 확인해요</i>`:'');
 function search(){shut();
-  $('qc').innerHTML=chips(15);const q=$('q').value,s=Pick.search(REC,q,[...have]),row=x=>card(x.r,`${esc(x.r.time)}, ${shopOf(x.r)[1]}${LACK(x.miss)}`),sec=(t,a,n=99)=>a.length?`<h3>${t} <small>${a.length}개</small></h3>`+grid(a.slice(0,n).map(row))+(a.length>n?`<p class="note">${a.length-n}개가 더 있어요. 재료를 더 고르면 좁혀져요.</p>`:''):'';
+  $('qc').innerHTML=chips(15);const q=$('q').value,s=Pick.search(REC,q,[...have]),row=x=>card(x.r,`${esc(x.r.time)}, ${shopOf(x.r)[1]}${LACK(x.miss,x.check)}`),sec=(t,a,n=99)=>a.length?`<h3>${t} <small>${a.length}개</small></h3>`+grid(a.slice(0,n).map(row))+(a.length>n?`<p class="note">${a.length-n}개가 더 있어요. 재료를 더 고르면 좁혀져요.</p>`:''):'';
   if(!s.have.length){$('found').innerHTML='<p class="note">있는 재료를 누르거나 위에 적어 주세요. 모든 가게에서 한 번에 찾아 드려요.</p>';return;}
-  const none=!(s.named.length+s.ready.length+s.near.length+s.more.length);
-  $('found').innerHTML=(s.strange.length&&!s.named.length?`<p class="note">${esc(s.strange.join(', '))} 들어간 요리는 아직 없어요.${none?' 다른 재료로 찾아보세요.':''}</p>`:'')+sec('이름으로 찾은 요리',s.named.map(r=>({r,miss:[]})))+sec('바로 만들 수 있어요',s.ready)+sec('한두 가지만 더 있으면 돼요',s.near)+sec('이 재료가 들어가요',s.more,12)+(none?'':'<p class="note">소금, 간장, 고추장, 식용유, 마늘 같은 기본 양념은 집에 있다고 보고 찾았어요.</p>');
+  const none=!(s.named.length+s.ready.length+s.check.length+s.near.length+s.more.length);
+  $('found').innerHTML=(s.strange.length&&!s.named.length?`<p class="note">${esc(s.strange.join(', '))} 들어간 요리는 아직 없어요.${none?' 다른 재료로 찾아보세요.':''}</p>`:'')+sec('이름으로 찾은 요리',s.named.map(r=>({r,miss:[]})))+sec('바로 만들 수 있어요',s.ready)+sec('재료 종류만 맞으면 바로 돼요',s.check)+sec('한두 가지만 더 있으면 돼요',s.near)+sec('이 재료가 들어가요',s.more,12)+(none?'':'<p class="note">소금, 간장, 고추장, 식용유, 마늘 같은 기본 양념은 집에 있다고 보고 찾았어요.</p>');
 }
 $('q').oninput=search;$('qc').onclick=e=>{if(chipTap(e))search();};
 $('qf').onsubmit=e=>{e.preventDefault();const w=Pick.words($('q').value);if(w.length&&w.every(x=>Pick.known(x)&&!REC.some(r=>r.name.includes(x)&&Pick.known(x)[0]!==x))){w.forEach(x=>have.add(x));keep.set('have',[...have]);$('q').value='';}$('q').blur();search();};
@@ -183,8 +183,8 @@ const LID='<svg viewBox="0 0 100 105" aria-hidden="true"><rect width="100" heigh
 function ask(){got=null;$('pt').textContent='오늘 뭐 먹지?';$('pp').textContent='골라만 두세요. 메뉴는 곰 셰프가 정할게요.';
   $('pb').innerHTML=`<h3>누구랑 먹어요?</h3><div class="seg" data-k="who">${btn(WHO,v=>v===want.who)}</div><h3>요리할 시간은요?</h3><div class="seg" data-k="max">${btn(MAX,v=>v===want.max)}</div><h3>쓰고 싶은 재료 <small>없으면 비워 두세요</small></h3><div class="chips">${chips(15)}</div>`;
   $('pf').innerHTML='<button class="big" data-p="go">골라줘</button>';}
-function why({r,hit,miss}){const w={solo:'혼자 먹기 좋아요.',two:'둘이 먹기 좋아요.',kid:'맵지 않아서 아이랑 먹기 좋아요.',many:'여럿이 나눠 먹기 좋아요.'}[want.who];
-  return`<p>${shopOf(r)[1]}, ${esc(r.time)}</p><p>${w}</p>`+(hit.length?`<p>${esc(obj(hit))} 써요.${miss.length?' '+esc(miss.join(', '))+'만 더 있으면 돼요.':' 재료가 다 있어요.'}</p>`:'');}
+function why({r,hit,miss,check=[]}){const w={solo:'혼자 먹기 좋아요.',two:'둘이 먹기 좋아요.',kid:'맵지 않아서 아이랑 먹기 좋아요.',many:'여럿이 나눠 먹기 좋아요.'}[want.who];
+  return`<p>${shopOf(r)[1]}, ${esc(r.time)}</p><p>${w}</p>`+(hit.length?`<p>${esc(obj(hit))} 써요.${miss.length?' '+esc(miss.join(', '))+'만 더 있으면 돼요.':check.length?' '+esc(check.join(', '))+'인지 확인해요.':' 재료가 다 있어요.'}</p>`:'');}
 function choose(){if(!REC.length)return;const kid=want.who==='kid';got=Pick.choose(REC,{...want,have:[...have]},kid?3:1,seen);look=kid?-1:0;opened=new Set(kid?[]:[0]);[400,500,630].forEach((f,j)=>setTimeout(()=>blip(f),j*90));show();$('pb').scrollTop=0;}
 function show(){const kid=want.who==='kid',x=got.list[look];$('pt').textContent=!x?'어떤 뚜껑을 열까?':kid?'짠! 오늘은 이거':'오늘은 이거 어때요?';
   $('pp').textContent={time:'그 시간 안에 되는 게 없어서 시간을 조금 늘렸어요.',have:'그 재료로 되는 게 없어서 재료는 빼고 골랐어요.'}[got.loose]||(!x?'아이가 하나를 콕 누르게 해 주세요.':kid?'마음이 바뀌면 다른 뚜껑도 열어 보세요.':'고른 조건에 맞춰 셰프가 정했어요.');
