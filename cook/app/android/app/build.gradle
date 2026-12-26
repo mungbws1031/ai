@@ -21,6 +21,15 @@ android {
     def cjKeystorePath = System.getenv("CJ_KEYSTORE_PATH")
     def cjSigningReady = cjKeystorePath && file(cjKeystorePath).exists()
     signingConfigs {
+        // 시험용(debug) 앱 고정 키: GitHub 빌드 서버는 매번 새 debug 키를 만들어서,
+        // 키를 고정하지 않으면 새 테스트 앱이 예전 테스트 앱 위에 덮어 설치되지 않는다.
+        // 공개 시험용 키이므로 플레이 정식 앱(release) 키와는 절대 같이 쓰지 않는다.
+        testDebug {
+            storeFile file("test-debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
         release {
             if (cjSigningReady) {
                 storeFile file(cjKeystorePath)
@@ -35,6 +44,7 @@ android {
         debug {
             applicationIdSuffix ".test"
             versionNameSuffix "-test"
+            signingConfig signingConfigs.testDebug
         }
         release {
             if (cjSigningReady) {
