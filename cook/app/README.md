@@ -85,3 +85,10 @@ CI 에서는 `npm ci` 를 쓰므로 `package-lock.json` 도 커밋되어 있어�
 `capacitor.config.json` 에 `server.allowNavigation` 을 **일부러 넣지 않았습니다.**
 그래서 쇼핑몰 같은 외부 주소는 WebView 안에서 이동하지 않고 기본 브라우저/앱으로 열립니다
 (`index.html` 이 `window.open(url, "_system")` 을 쓰는 이유). 이 설정을 추가하지 마세요.
+
+## 시험용 앱(debug) 서명 키
+
+`android/app/test-debug.keystore` 는 폰에 직접 까는 **시험용 앱(전자혀 테스트, `com.jeonjahyeo.app.test`) 전용** 공개 키입니다.
+GitHub 빌드 서버는 빌드할 때마다 새 debug 키를 만들기 때문에, 이 키로 고정해야 새 테스트 앱이 예전 테스트 앱 위에 **덮어 설치**되고 앱 안 기록도 남습니다.
+비밀번호는 Android 기본값(`android`)이고 저장소가 공개라 누구나 같은 키로 서명할 수 있으니, 시험용 앱은 이 저장소의 GitHub Actions 빌드에서 받은 파일만 까세요.
+플레이 정식 앱(release) 키는 여기와 상관없이 따로 보관합니다.
