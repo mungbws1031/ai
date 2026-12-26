@@ -193,6 +193,51 @@ button:focus-visible,.load-btn:focus-within{outline:3px solid var(--cobalt);outl
 .dex-item{border:1.5px solid var(--line);border-radius:14px;box-shadow:0 2px 0 var(--line);font-weight:600}
 .dex-item.locked{background:transparent;border-style:dashed;box-shadow:none}
 #map-info{font-weight:700}
+/* 광산 */
+#tabs button{position:relative}
+#mine-badge{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--ok,#3fb26b);font-size:0;box-shadow:0 0 0 2px #fff}
+.mine-sum{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:6px}
+.mine-rate{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.mine-rate:before{content:'⛏️ '}
+.mine-sub{font-size:15px;color:var(--muted);margin-top:4px;word-break:keep-all}
+.miner-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:8px}
+.miner-card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.miner-card[data-status=run]{border-color:var(--ok,#3fb26b)}
+.miner-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:19px}
+.miner-lv{font-weight:800;color:#fff;background:var(--ink);border-radius:8px;padding:2px 8px;font-size:15px}
+.miner-st{margin-left:auto;font-size:15px;font-weight:700;word-break:keep-all}
+.miner-st[data-st=run]{color:#1f8a4c}.miner-st[data-st=full],.miner-st[data-st=idle]{color:#b3541e}
+.xp{height:10px;border-radius:6px;background:#eee6d6;overflow:hidden}
+.xp i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff8c42);transition:width .4s}
+.miner-meta{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.res-pick{display:flex;flex-wrap:wrap;gap:6px}
+.res-btn{min-height:48px;min-width:48px;padding:4px 10px;font-size:15px;display:flex;align-items:center;gap:4px}
+.res-btn .em{font-size:20px}
+.res-btn[aria-pressed=true],.mm-btn[aria-pressed=true]{background:var(--ink);color:#fff}
+.mode-pick-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mm-btn{min-height:48px;font-size:15px;padding:0 12px}
+.step{min-height:48px;min-width:48px;font-size:22px;padding:0}
+.tgt{font-weight:800;min-width:56px;text-align:center}
+.miner-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}
+.run-btn{min-height:52px}
+.hire-btn{min-height:64px;border:2px dashed var(--line);box-shadow:none}
+.store-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.store-item{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:8px 4px;font-size:14px}
+.store-item .em{font-size:26px}
+.store-item b{font-family:"Space Grotesk",system-ui,sans-serif;font-size:16px}
+.save-note.small{font-size:14px;color:var(--muted)}
+.village-box{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin-bottom:24px}
+.vil-now{font-weight:800;font-size:18px;word-break:keep-all}
+.vil-next{font-size:16px;word-break:keep-all}
+.costs{display:flex;flex-wrap:wrap;gap:6px}
+.cost{border-radius:10px;padding:4px 8px;background:#f6e3e0;font-size:15px;font-weight:700}
+.cost.ok{background:#dff4e6}
+@media (max-width:600px){.miner-list{grid-template-columns:1fr}.mine-rate{font-size:22px}}
+.miner-card,.miner-list>*{min-width:0}
+.miner-list>p{grid-column:1/-1;margin:0}
+/* 폰: 탭이 5개라 위 막대를 조금 줄인다 (가로로 넘치지 않게) */
+@media (max-width:480px){#top{gap:4px;padding:6px 8px}#tabs{gap:2px;padding:3px}#tabs button{min-width:42px;padding:0 6px}
+  #save-menu,#mute{min-width:46px;padding:0 6px}}
 </style>
 </head>
 <body>
@@ -204,6 +249,7 @@ button:focus-visible,.load-btn:focus-within{outline:3px solid var(--cobalt);outl
       <button data-tab="lab">🧪<span class="t"> 실험실</span></button>
       <button data-tab="dex">📖<span class="t"> 도감</span></button>
       <button data-tab="map">🗺️<span class="t"> 지도</span></button>
+      <button data-tab="mine" aria-label="광산">⛏️<span class="t"> 광산</span><span id="mine-badge" hidden></span></button>
     </nav>
     <button id="save-menu" aria-label="설정: 난이도, 저장, 불러오기">⚙️</button>
     <button id="mute" aria-label="소리 켜기/끄기">🔊</button>
@@ -424,19 +470,25 @@ function judge(group) {
 
 /* ================= SAVE ================= */
 const SAVE_KEY = 'atomciv.v1';
-function defaultState() { return { found: [], missionIdx: 0, muted: false, placed: {} }; }
+// gameNo: 몇 번째 게임인지. '처음부터 다시하기'와 파일 불러오기 때만 커진다 (첫 게임과 예전 저장은 0).
+// 탭이 여러 개일 때 번호가 큰 저장이 언제나 이긴다: 예전 게임을 들고 있던 탭이 새 게임을 덮어쓰지 못한다.
+const gameNoOf = s => (s && Number.isSafeInteger(s.gameNo) && s.gameNo > 0 ? s.gameNo : 0);
+const nextGameNo = s => Math.max(Date.now(), gameNoOf(s) + 1);
+function defaultState() { return { gameNo: 0, found: [], missionIdx: 0, muted: false, placed: {}, mine: defaultMine() }; }
 function loadState() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return defaultState();
     const s = JSON.parse(raw);
-    return { ...defaultState(), ...s, found: Array.isArray(s.found) ? s.found : [], placed: cleanPlaced(s.placed) };
+    const found = Array.isArray(s.found) ? s.found : [];
+    // 광산이 없던 예전 저장도 그대로 읽는다 (광산은 빈 상태로 시작)
+    return { ...defaultState(), ...s, gameNo: gameNoOf(s), found, placed: cleanPlaced(s.placed), mine: cleanMine(s.mine, found) };
   } catch (e) { return defaultState(); }
 }
 // 파일로 저장/불러오기: 다른 기기로 옮기거나 따로 보관할 때
 function exportSave(s) {
   return JSON.stringify({ app: 'atomciv', version: 1, savedAt: new Date().toISOString(),
-    state: { found: s.found, muted: !!s.muted, trayIntro: !!s.trayIntro, endingEras: s.endingEras || 0, mode: modeOf(s), placed: s.placed || {}, hintUsed: s.hintUsed || {} } }, null, 1);
+    state: { found: s.found, muted: !!s.muted, trayIntro: !!s.trayIntro, endingEras: s.endingEras || 0, mode: modeOf(s), placed: s.placed || {}, hintUsed: s.hintUsed || {}, mine: s.mine || defaultMine() } }, null, 1);
 }
 function importSave(text) {
   let obj;
@@ -445,7 +497,9 @@ function importSave(text) {
   const st = obj.state;
   const found = [...new Set(st.found.filter(k => typeof k === 'string' && (MOLECULES[k] || ITEMS[k])))];
   return { ...defaultState(), found, muted: !!st.muted, trayIntro: !!st.trayIntro,
-    endingEras: Number.isInteger(st.endingEras) ? st.endingEras : 0, mode: modeOf(st), placed: cleanPlaced(st.placed), hintUsed: cleanHints(st.hintUsed) };
+    endingEras: Number.isInteger(st.endingEras) ? st.endingEras : 0, mode: modeOf(st), placed: cleanPlaced(st.placed), hintUsed: cleanHints(st.hintUsed),
+    // 파일 속 시각부터 다시 세면 같은 파일을 여러 번 불러와 공짜 수확을 받을 수 있다: 불러온 순간부터 센다
+    mine: { ...cleanMine(st.mine, found), lastTick: Date.now(), last: null } };
 }
 function cleanHints(h) {
   const out = {};
@@ -458,7 +512,10 @@ function cleanPlaced(p) {
     if (ITEMS[id] && ITEMS[id].build && Array.isArray(p[id]) && p[id].length === 2 && p[id].every(Number.isInteger)) out[id] = p[id];
   return out;
 }
+let onNewerGame = null; // 화면이 준비되면 채운다: 다른 탭에서 새 게임이 시작된 것을 알았을 때
+function storedGameNo() { try { return gameNoOf(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch (e) { return 0; } }
 function saveState(s) {
+  if (storedGameNo() > gameNoOf(s)) { if (onNewerGame) onNewerGame(); return; } // 예전 게임으로 새 게임을 덮어쓰지 않는다
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* 저장 불가: 계속 진행 */ }
 }
 
@@ -1016,7 +1073,154 @@ function validSites(id, found, placed = {}) {
 function allErasDone(found) { return ERAS.every(e => e.goal.every(g => found.includes(g))); }
 
 
-window.AtomCiv = { validSites, terrainAt, modeOf, missionHint, REACTION_NOTE,  ATOMS, MOLECULES, formulaKey, freeHands, canBond, addBond, components, judge, topic, loadState, saveState, exportSave, importSave, ITEMS, RECIPES, ERAS, matchRecipe, combineTray, eraIndex, allErasDone, MISSIONS, currentMission, hintText, MAP_TILES, MAP_RADIUS, territory, hexDist /*EXPORTS*/ };
+/* ================= MINE (광부 자동 채굴) =================
+ * 플레이어가 직접 발명에 써 본 자연 재료만 광부가 반복해서 캔다.
+ * 실험실·미션은 서랍 재료를 그대로 무한히 쓴다 (광산 창고와 따로 논다).
+ * 생산량은 저장된 시각(lastTick)과 지금 시각의 차이로만 계산한다: 같은 시간을 두 번 세지 않는다. */
+const MINE_STEP = 1000;                   // 1초씩 나눠 계산 (레벨업·창고·목표량 경계를 정확히)
+const MINE_OFFLINE_CAP = 8 * 3600 * 1000; // 자리를 비운 시간은 8시간까지만 센다
+const MINE_BASE_PER_MIN = 6;              // 1레벨 광부: 1분에 6개
+const MINER_MAX_LEVEL = 10;
+const MINER_NAMES = ['돌쇠', '단비', '바위', '모래'];
+const VILLAGE_LEVELS = [
+  { id: 'camp',     name: '광부 캠프',  emoji: '⛺', slots: 1, cap: 50,  speed: 0,    cost: {} },
+  { id: 'hut',      name: '광부 오두막', emoji: '🛖', slots: 2, cap: 100, speed: 0,    cost: { wood: 20, clay: 10 } },
+  { id: 'storage',  name: '큰 창고',    emoji: '📦', slots: 2, cap: 200, speed: 0.1,  cost: { flint: 20, copper_ore: 15 } },
+  { id: 'smithy',   name: '대장간',     emoji: '🔨', slots: 3, cap: 200, speed: 0.2,  cost: { copper_ore: 30, tin_ore: 20, iron_ore: 10 } },
+  { id: 'railway',  name: '광산 철도',  emoji: '🚂', slots: 3, cap: 400, speed: 0.35, cost: { iron_ore: 40, coal: 30 } },
+  { id: 'electric', name: '전기 광산',  emoji: '⚡', slots: 4, cap: 400, speed: 0.5,  cost: { zinc_ore: 30, lodestone: 20, coal: 40 } },
+  { id: 'city',     name: '광산 도시',  emoji: '🏙️', slots: 4, cap: 999, speed: 0.75, cost: { oil: 40, aluminum_ore: 30, limestone: 40 } },
+];
+function defaultMine(now = Date.now()) { return { lastTick: now, village: 0, store: {}, miners: [], last: null }; }
+// 레벨: 경험치(캔 개수) 10 → 2레벨, 40 → 3레벨, 90 → 4레벨 ...
+function minerLevel(xp) { return Math.min(MINER_MAX_LEVEL, 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 10))); }
+function xpForLevel(l) { return 10 * (l - 1) * (l - 1); }
+// 1분에 몇 개: 레벨마다 15%씩, 마을 발전 보너스를 곱한다
+function minerRate(w, mine) {
+  return MINE_BASE_PER_MIN * (1 + 0.15 * (minerLevel(w.xp) - 1)) * (1 + VILLAGE_LEVELS[mine.village].speed);
+}
+// 광부가 캘 수 있는 재료: 열린 시대의 자연 재료 중 플레이어가 직접 발명에 써 본 것
+function mineableRaws(found) {
+  const made = new Set(found);
+  return ERAS.slice(0, eraIndex(found) + 1).flatMap(e => e.raws)
+    .filter(r => RECIPES.some(rc => made.has(rc.output) && rc.inputs.includes(r)));
+}
+function cleanMine(m, found, now = Date.now()) {
+  const out = defaultMine(now);
+  if (!m || typeof m !== 'object') return out;
+  const int = v => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  out.village = Math.min(int(m.village), VILLAGE_LEVELS.length - 1);
+  if (Number.isFinite(m.lastTick) && m.lastTick > 0) out.lastTick = m.lastTick;
+  const lv = VILLAGE_LEVELS[out.village];
+  if (m.store && typeof m.store === 'object') for (const k in m.store)
+    if (ITEMS[k] && ITEMS[k].raw) { const n = Math.min(int(m.store[k]), lv.cap); if (n) out.store[k] = n; }
+  const ok = new Set(mineableRaws(found));
+  if (Array.isArray(m.miners)) for (const w of m.miners) {
+    if (out.miners.length >= lv.slots) break;
+    if (!w || typeof w !== 'object') continue;
+    const res = ok.has(w.res) ? w.res : null;
+    const mode = w.mode === 'target' ? 'target' : 'loop';
+    const target = Math.max(1, Math.min(int(w.target) || 20, 999));
+    const got = Math.min(int(w.got), mode === 'target' ? target : Infinity);
+    out.miners.push({ name: MINER_NAMES[out.miners.length], res, mode, target, got, xp: int(w.xp),
+      carry: Number.isFinite(w.carry) && w.carry >= 0 && w.carry < 1 ? w.carry : 0,
+      running: !!w.running && !!res && !(mode === 'target' && got >= target) });
+  }
+  if (m.last && typeof m.last === 'object' && m.last.gains && typeof m.last.gains === 'object') {
+    const gains = {};
+    for (const k in m.last.gains) if (ITEMS[k] && ITEMS[k].raw && int(m.last.gains[k])) gains[k] = int(m.last.gains[k]);
+    out.last = { at: int(m.last.at), ms: int(m.last.ms), gains };
+  }
+  return out;
+}
+// lastTick부터 now까지 일한 만큼 창고에 넣고 lastTick을 now로 옮긴다.
+// 시계가 뒤로 갔으면(시간 역행) 아무것도 주지 않고 기준만 지금으로 맞춘다.
+function settleMine(mine, now) {
+  const out = { gains: {}, ms: 0, reversed: false, capped: false, levelUps: [], done: [] };
+  if (!Number.isFinite(now)) return out;
+  let dt = now - mine.lastTick;
+  if (dt < 0) { mine.lastTick = now; out.reversed = true; return out; }
+  if (dt > MINE_OFFLINE_CAP) { dt = MINE_OFFLINE_CAP; out.capped = true; }
+  const lv = VILLAGE_LEVELS[mine.village];
+  const live = mine.miners.filter(w => w.running && w.res);
+  const lvBefore = live.map(w => minerLevel(w.xp));
+  for (let t = 0; t < dt && live.some(w => w.running); t += MINE_STEP) {
+    const step = Math.min(MINE_STEP, dt - t);
+    for (const w of live) {
+      if (!w.running) continue;
+      const space = lv.cap - (mine.store[w.res] || 0);
+      const left = w.mode === 'target' ? w.target - w.got : Infinity;
+      const p = w.carry + minerRate(w, mine) * step / 60000;
+      const n = Math.floor(p + 1e-9); // 0.1을 60번 더해도 6이 되게 (부동소수 오차 보정)
+      const got = Math.max(0, Math.min(n, space, left));
+      w.carry = got < n ? 0 : Math.max(0, p - n); // 창고가 꽉 차면 캐다 만 것은 버린다
+      if (got) {
+        mine.store[w.res] = (mine.store[w.res] || 0) + got;
+        w.got += got; w.xp += got;
+        out.gains[w.res] = (out.gains[w.res] || 0) + got;
+      }
+      if (w.mode === 'target' && w.got >= w.target) { w.running = false; w.carry = 0; out.done.push(w.name); }
+    }
+  }
+  live.forEach((w, i) => { if (minerLevel(w.xp) > lvBefore[i]) out.levelUps.push({ name: w.name, level: minerLevel(w.xp) }); });
+  out.ms = dt;
+  mine.lastTick = now;
+  return out;
+}
+function minerStatus(w, mine) {
+  if (!w.res) return 'idle';
+  if (!w.running) return w.mode === 'target' && w.got >= w.target ? 'done' : 'paused';
+  return (mine.store[w.res] || 0) >= VILLAGE_LEVELS[mine.village].cap ? 'full' : 'run';
+}
+function minePerMin(mine) {
+  const per = {};
+  for (const w of mine.miners) if (minerStatus(w, mine) === 'run') per[w.res] = (per[w.res] || 0) + minerRate(w, mine);
+  return per;
+}
+function hireMiner(mine) {
+  if (mine.miners.length >= VILLAGE_LEVELS[mine.village].slots) return false;
+  mine.miners.push({ name: MINER_NAMES[mine.miners.length], res: null, mode: 'loop', target: 20, got: 0, xp: 0, carry: 0, running: false });
+  return true;
+}
+// 재료를 고르면 바로 일을 시작한다
+function assignMiner(mine, i, res, found) {
+  const w = mine.miners[i];
+  if (!w || !mineableRaws(found).includes(res)) return false;
+  if (w.res !== res) { w.res = res; w.got = 0; w.carry = 0; }
+  if (w.mode === 'target' && w.got >= w.target) w.got = 0;
+  w.running = true;
+  return true;
+}
+function setMinerMode(mine, i, mode, target) {
+  const w = mine.miners[i];
+  if (!w) return false;
+  const next = mode === 'target' ? 'target' : 'loop';
+  if (next !== w.mode) w.got = 0; // 모드를 바꾸면 이번 판 개수는 0부터 (계속 캐기에서 캔 개수로 목표가 바로 끝나지 않게)
+  w.mode = next;
+  if (Number.isFinite(target)) w.target = Math.max(1, Math.min(Math.floor(target), 999));
+  if (w.mode === 'target' && w.got >= w.target) { w.got = Math.min(w.got, w.target); w.running = false; }
+  return true;
+}
+function toggleMiner(mine, i) {
+  const w = mine.miners[i];
+  if (!w || !w.res) return false;
+  if (!w.running && w.mode === 'target' && w.got >= w.target) w.got = 0; // 목표를 채웠으면 새로 시작
+  w.running = !w.running;
+  return true;
+}
+function canUpgradeVillage(mine) {
+  const next = VILLAGE_LEVELS[mine.village + 1];
+  return !!next && Object.entries(next.cost).every(([k, n]) => (mine.store[k] || 0) >= n);
+}
+function upgradeVillage(mine) {
+  if (!canUpgradeVillage(mine)) return false;
+  const next = VILLAGE_LEVELS[mine.village + 1];
+  for (const [k, n] of Object.entries(next.cost)) { mine.store[k] -= n; if (!mine.store[k]) delete mine.store[k]; }
+  mine.village++;
+  return true;
+}
+
+window.AtomCiv = { validSites, terrainAt, modeOf, missionHint, REACTION_NOTE,  ATOMS, MOLECULES, formulaKey, freeHands, canBond, addBond, components, judge, topic, loadState, saveState, exportSave, importSave, ITEMS, RECIPES, ERAS, matchRecipe, combineTray, eraIndex, allErasDone, MISSIONS, currentMission, hintText, MAP_TILES, MAP_RADIUS, territory, hexDist, defaultMine, cleanMine, settleMine, minerLevel, xpForLevel, minerRate, mineableRaws, minerStatus, minePerMin, hireMiner, assignMiner, setMinerMode, toggleMiner, canUpgradeVillage, upgradeVillage, VILLAGE_LEVELS, MINE_OFFLINE_CAP /*EXPORTS*/ };
 
 /* ================= UI ================= */
 const $ = s => document.querySelector(s);
@@ -1564,16 +1768,18 @@ $('#card-cancel').addEventListener('click', () => { const c = cardOpen; cardOpen
 
 /* ---- tabs & panel ---- */
 function setTab(t) {
-  if (t === 'dex' || t === 'map') { openPanel(t); }
+  if (t === 'dex' || t === 'map' || t === 'mine') { openPanel(t); }
   else { tab = t; $('#panel').hidden = true; $('#app').dataset.mode = t; renderMission(); }
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', String(b.dataset.tab === t)));
 }
 function openPanel(kind) {
   const body = $('#panel-body');
   body.textContent = '';
-  $('#panel-title').textContent = kind === 'dex' ? '📖 도감' : kind === 'save' ? '⚙️ 설정' : '🗺️ 영토 지도';
+  $('#panel-title').textContent = kind === 'dex' ? '📖 도감' : kind === 'save' ? '⚙️ 설정' : kind === 'mine' ? '⛏️ 광산' : '🗺️ 영토 지도';
   if (kind !== 'map') placing = null; // 다른 화면으로 가면 세우기 모드는 끝
-  if (kind === 'dex') renderDex(body); else if (kind === 'save') renderSave(body); else renderMap(body);
+  panelKind = kind;
+  if (kind === 'mine') settleNow();
+  if (kind === 'dex') renderDex(body); else if (kind === 'save') renderSave(body); else if (kind === 'mine') renderMine(body); else renderMap(body);
   $('#panel').hidden = false;
   renderGuide();
 }
@@ -1863,8 +2069,11 @@ function renderSave(body) {
 // 이 게임의 저장만 지우고 첫 화면으로 (같은 주소의 다른 앱 저장은 건드리지 않는다)
 function resetGame() {
   placing = null;
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 저장 막힘 */ }
-  state = defaultState();
+  // 저장을 지우는 대신 새 번호의 빈 게임을 저장한다: 멈춰 있던 탭도 나중에 저장을 보고 초기화를 알 수 있다
+  state = { ...defaultState(), gameNo: Math.max(nextGameNo(state), storedGameNo() + 1), needMode: true };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+  catch (e) { try { localStorage.removeItem(SAVE_KEY); } catch (e2) { /* 저장 막힘 */ } }
+  mineSig = '';
   tray = []; shownEra = null;
   removeAtoms(bench.atoms.map(a => a.id));
   $('#panel').hidden = true;
@@ -1873,6 +2082,7 @@ function resetGame() {
   showModePick();
 }
 function downloadSave() {
+  settleNow(); // 파일에 지금까지 캔 재료까지 담는다
   const blob = new Blob([exportSave(state)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = el('a', { href: url, download: `atomciv-save-${new Date().toISOString().slice(0, 10)}.json` });
@@ -1884,7 +2094,8 @@ function loadSaveFile(file) {
   file.text().then(text => {
     const loaded = importSave(text);
     if (!loaded) { toast('이 파일은 불러올 수 없어 😢'); beep(220, 0.12); return; }
-    state = loaded; saveState(state);
+    state = { ...loaded, gameNo: Math.max(nextGameNo(state), storedGameNo() + 1) }; saveState(state);
+    renderMineBadge();
     tray = []; shownEra = null; placing = null;
     removeAtoms(bench.atoms.map(a => a.id));
     renderDrawer(); renderTray(); checkEra(); renderMute();
@@ -1909,7 +2120,7 @@ function modeButtons(box, onPick) {
   }
 }
 function setMode(id) {
-  state.mode = id; saveState(state);
+  state.mode = id; delete state.needMode; saveState(state);
   renderDrawer(); renderMission(); renderBench();
 }
 function showModePick() {
@@ -1926,8 +2137,242 @@ window.addEventListener('resize', () => {
   renderBench(); // renderBench가 손가락 안내도 다시 그린다
 });
 
+/* ---- 광산 (광부 자동 채굴) ---- */
+const STATUS_TEXT = { idle: '😴 쉬는 중 · 재료를 골라 줘', run: '⛏️ 캐는 중', paused: '⏸️ 멈춤', full: '📦 창고가 꽉 찼어', done: '🎯 목표 달성!' };
+let panelKind = null, mineSig = '', mineAway = null;
+const rawName = r => ITEMS[r].emoji + ' ' + ITEMS[r].name;
+const perMinText = n => (Math.round(n * 10) / 10).toLocaleString('ko-KR');
+function durText(ms) {
+  const m = Math.floor(ms / 60000), h = Math.floor(m / 60);
+  return h ? `${h}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : `${Math.max(1, m)}분`;
+}
+function gainsText(g) { return Object.entries(g).map(([k, n]) => `${ITEMS[k].emoji}${ITEMS[k].name} +${n}`).join(', '); }
+function hasWork() { return state.mine.miners.some(w => w.running && w.res); }
+// 다른 탭이 저장한 것과 이 탭의 상태를 합친다. 어느 쪽이 먼저 저장했든 진행이 사라지지 않게:
+// 발견·건물·힌트·엔딩은 합치고(늘어나기만 한다), 음소거·난이도는 마지막 저장을 따르고,
+// 광산은 더 늦게 정산한 쪽을 따른다 (같은 시간을 두 번 받지 않게)
+function syncMineFromStorage() {
+  let s;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return; /* 저장 막힘 */ }
+  // 저장이 없으면 아무것도 하지 않는다: 저장이 안 되는 브라우저(비공개 모드 등)에서 진행을 지우지 않게.
+  if (!s || typeof s !== 'object') return;
+  if (gameNoOf(s) > gameNoOf(state)) { onNewerGame(); return; }        // 다른 탭의 새 게임: 합치지 않고 통째로 따른다
+  if (gameNoOf(s) < gameNoOf(state)) { saveState(state); return; }     // 예전 게임이 잠깐 덮어썼다: 되돌린다
+  const saved = loadState();
+  const found = [...state.found];
+  for (const k of saved.found) if (!found.includes(k)) found.push(k);
+  const hintUsed = { ...(saved.hintUsed || {}) };
+  for (const [k, n] of Object.entries(state.hintUsed || {})) hintUsed[k] = Math.max(n, hintUsed[k] || 0);
+  const newerMine = Number.isFinite(saved.mine.lastTick) && saved.mine.lastTick > state.mine.lastTick;
+  const merged = { ...state, ...saved, found,
+    placed: { ...(state.placed || {}), ...(saved.placed || {}) }, hintUsed,
+    endingEras: Math.max(state.endingEras || 0, saved.endingEras || 0),
+    trayIntro: !!(state.trayIntro || saved.trayIntro),
+    mine: newerMine ? cleanMine(saved.mine, found) : state.mine };
+  const newFound = found.length !== state.found.length;
+  // 이 탭에만 있는 진행이 있을 때만 다시 저장한다 (순서만 다른 것은 같은 것이다: 두 탭이 끝없이 주고받지 않게)
+  const onlyHere = state.found.some(k => !saved.found.includes(k))
+    || Object.keys(state.placed || {}).some(k => !saved.placed[k])
+    || Object.entries(state.hintUsed || {}).some(([k, n]) => n > ((saved.hintUsed || {})[k] || 0))
+    || (state.endingEras || 0) > (saved.endingEras || 0) || (state.trayIntro && !saved.trayIntro)
+    || state.mine.lastTick > saved.mine.lastTick;
+  state = merged;
+  if (saved.mode) delete state.needMode;
+  if (newFound) { renderDrawer(); checkEra(); }
+  if (onlyHere) saveState(state);
+}
+// 다른 탭에서 새 게임(초기화·파일 불러오기)이 시작됐다: 새로 열어 그 저장으로 이어 간다.
+// 닫히면서 저장하려 해도 saveState가 번호를 보고 막는다.
+onNewerGame = () => location.reload();
+// 저장이 통째로 지워졌다 (브라우저 기록 삭제 등): 이 탭의 옛 진행을 다시 저장하지 않도록 비우고 새로 연다
+function onOtherTabReset() {
+  if (state.found.length || state.mine.miners.length) { state = defaultState(); location.reload(); }
+}
+// 정산하고, 달라진 것이 있으면 바로 저장한다 (창고와 기준 시각은 언제나 함께 저장된다)
+function settleNow({ report = false } = {}) {
+  const r = settleMine(state.mine, Date.now());
+  const any = Object.keys(r.gains).length > 0;
+  if (report && any && r.ms >= 60000) state.mine.last = { at: Date.now(), ms: r.ms, gains: r.gains };
+  if (any || r.reversed || r.done.length || report) saveState(state);
+  return r;
+}
+function showReturnCard(r) {
+  if (r.reversed) { toast('⏰ 기기 시계가 거꾸로 갔어. 이번에는 수확이 없어!', 3500); return; }
+  if (!Object.keys(r.gains).length || r.ms < 60000) return;
+  queueCard({ plain: true, emoji: '⛏️', tag: '광부들이 일했어!', name: `${durText(r.ms)} 동안 캔 재료`,
+    why: `${gainsText(r.gains)} — 창고에 쏙 넣어 뒀어!` + (r.capped ? ' (광부는 8시간까지만 일하고 쉬어)' : '') +
+      (r.done.length ? ` 🎯 ${r.done.join(', ')}: 목표량을 다 채웠어.` : ''),
+    okText: '고마워!' });
+}
+function onlineNews(r) {
+  for (const u of r.levelUps) { toast(`👷 ${u.name}가 레벨 ${u.level}이 됐어! 더 빨리 캐!`, 2500); beep(880, 0.12); }
+  for (const n of r.done) toast(`🎯 ${n}가 목표량을 다 캤어!`, 2500);
+}
+function mineAction(fn) {
+  settleNow();
+  if (fn() !== false) { saveState(state); renderMineBadge(); if (panelKind === 'mine' && !$('#panel').hidden) refreshMine(true); }
+}
+function renderMineBadge() {
+  const b = $('#mine-badge'), per = Object.values(minePerMin(state.mine)).reduce((a, n) => a + n, 0);
+  b.hidden = !per; b.textContent = per ? '●' : '';
+}
+function mineSignature() {
+  const m = state.mine;
+  return JSON.stringify([m.village, mineableRaws(state.found), m.miners.map(w => [w.res, w.mode, w.target, minerStatus(w, m), minerLevel(w.xp)]),
+    VILLAGE_LEVELS[m.village + 1] ? canUpgradeVillage(m) : null, m.last && m.last.at]);
+}
+function refreshMine(force) {
+  const body = $('#panel-body');
+  const sig = mineSignature();
+  if (force || sig !== mineSig) { const y = $('#panel').scrollTop; body.textContent = ''; renderMine(body); $('#panel').scrollTop = y; return; }
+  updateMineLive(body);
+}
+function updateMineLive(body) {
+  const m = state.mine, cap = VILLAGE_LEVELS[m.village].cap;
+  const per = minePerMin(m), total = Object.values(per).reduce((a, n) => a + n, 0);
+  const set = (k, v) => { const e = body.querySelector(`[data-live="${k}"]`); if (e && e.textContent !== v) e.textContent = v; };
+  const full = m.miners.some(w => minerStatus(w, m) === 'full');
+  set('rate', total ? `1분에 ${perMinText(total)}개` : full ? '창고가 꽉 차서 쉬는 중' : '지금은 쉬는 중');
+  m.miners.forEach((w, i) => {
+    const lv = minerLevel(w.xp), next = xpForLevel(lv + 1);
+    set(`xp${i}`, lv >= MINER_MAX_LEVEL ? '최고 레벨!' : `경험치 ${w.xp} / ${next}`);
+    const bar = body.querySelector(`[data-live="xpbar${i}"]`);
+    if (bar) bar.style.width = (lv >= MINER_MAX_LEVEL ? 100 : Math.round(100 * (w.xp - xpForLevel(lv)) / (next - xpForLevel(lv)))) + '%';
+    set(`prog${i}`, w.mode === 'target' ? `${w.got} / ${w.target}개` : `지금까지 ${w.got}개`);
+    set(`spd${i}`, `1분에 ${perMinText(minerRate(w, m))}개`);
+  });
+  for (const k of Object.keys(ITEMS)) if (ITEMS[k].raw) set(`st-${k}`, `${m.store[k] || 0} / ${cap}`);
+}
+function renderMine(body) {
+  const m = state.mine, lv = VILLAGE_LEVELS[m.village], raws = mineableRaws(state.found);
+  mineSig = mineSignature();
+  const sum = el('div', { class: 'mine-sum' });
+  sum.append(el('div', { class: 'mine-rate', 'data-live': 'rate' }), el('div', { class: 'mine-sub' },
+    `${lv.emoji} ${lv.name} · 광부 ${m.miners.length}/${lv.slots}명 · 창고 칸마다 ${lv.cap}개`));
+  if (m.last) sum.append(el('div', { class: 'mine-sub' }, `지난 복귀 수확 (${durText(m.last.ms)}): ${gainsText(m.last.gains)}`));
+  body.append(sum);
+
+  body.append(el('h3', {}, '👷 광부'));
+  if (!raws.length) body.append(el('p', { class: 'save-note' }, '먼저 실험실에서 직접 발명을 해 봐! 발명에 써 본 자연 재료만 광부가 캘 수 있어.'));
+  const list = el('div', { class: 'miner-list' });
+  m.miners.forEach((w, i) => {
+    const st = minerStatus(w, m), lvl = minerLevel(w.xp);
+    const card = el('div', { class: 'miner-card', 'data-miner': String(i), 'data-status': st });
+    const head = el('div', { class: 'miner-head' });
+    head.append(el('b', {}, `👷 ${w.name}`), el('span', { class: 'miner-lv' }, `Lv.${lvl}`), el('span', { class: 'miner-st', 'data-st': st }, STATUS_TEXT[st]));
+    card.append(head);
+    const xp = el('div', { class: 'xp' }); const bar = el('i', { 'data-live': `xpbar${i}` }); xp.append(bar);
+    card.append(xp, el('div', { class: 'miner-meta' }, ''));
+    card.lastChild.append(el('span', { 'data-live': `xp${i}` }), el('span', { 'data-live': `spd${i}` }));
+    const pick = el('div', { class: 'res-pick', role: 'group', 'aria-label': `${w.name}가 캘 재료` });
+    for (const r of raws) {
+      const b = el('button', { class: 'res-btn', 'data-res': r, 'aria-pressed': String(w.res === r), 'aria-label': ITEMS[r].name + ' 캐기' });
+      b.append(el('span', { class: 'em' }, ITEMS[r].emoji), el('span', {}, ITEMS[r].name));
+      b.addEventListener('click', () => mineAction(() => assignMiner(state.mine, i, r, state.found)));
+      pick.append(b);
+    }
+    card.append(pick);
+    const mode = el('div', { class: 'mode-pick-row' });
+    const loopB = el('button', { class: 'mm-btn', 'data-mm': 'loop', 'aria-pressed': String(w.mode === 'loop') }, '🔁 계속 캐기');
+    const tgtB = el('button', { class: 'mm-btn', 'data-mm': 'target', 'aria-pressed': String(w.mode === 'target') }, '🎯 목표량');
+    loopB.addEventListener('click', () => mineAction(() => setMinerMode(state.mine, i, 'loop')));
+    tgtB.addEventListener('click', () => mineAction(() => setMinerMode(state.mine, i, 'target')));
+    mode.append(loopB, tgtB);
+    if (w.mode === 'target') {
+      const minus = el('button', { class: 'step', 'data-step': '-', 'aria-label': '목표 10개 줄이기' }, '−');
+      const plus = el('button', { class: 'step', 'data-step': '+', 'aria-label': '목표 10개 늘리기' }, '+');
+      minus.addEventListener('click', () => mineAction(() => setMinerMode(state.mine, i, 'target', Math.max(10, w.target - 10))));
+      plus.addEventListener('click', () => mineAction(() => setMinerMode(state.mine, i, 'target', w.target + 10)));
+      mode.append(minus, el('span', { class: 'tgt' }, `${w.target}개`), plus);
+    }
+    card.append(mode);
+    const foot = el('div', { class: 'miner-foot' });
+    foot.append(el('span', { 'data-live': `prog${i}` }));
+    if (w.res) {
+      const run = el('button', { class: 'run-btn', 'data-run': String(i) }, w.running ? '⏸️ 멈추기' : st === 'done' ? '🔁 다시 캐기' : '▶️ 다시 시작');
+      run.addEventListener('click', () => mineAction(() => toggleMiner(state.mine, i)));
+      foot.append(run);
+    }
+    card.append(foot);
+    list.append(card);
+  });
+  if (m.miners.length < lv.slots) {
+    const hire = el('button', { id: 'hire-btn', class: 'hire-btn', disabled: raws.length ? null : '' }, `👷 광부 고용하기 (${m.miners.length}/${lv.slots})`);
+    hire.addEventListener('click', () => mineAction(() => { const ok = hireMiner(state.mine); if (ok) toast(`👷 ${state.mine.miners.at(-1).name}가 왔어! 캘 재료를 골라 줘`); return ok; }));
+    list.append(hire);
+  } else if (VILLAGE_LEVELS.slice(m.village + 1).some(l => l.slots > lv.slots)) {
+    list.append(el('p', { class: 'save-note' }, '마을을 발전시키면 광부를 더 고용할 수 있어.'));
+  }
+  body.append(list);
+
+  body.append(el('h3', {}, '📦 창고 (자동 입고)'));
+  const shown = [...new Set([...raws, ...Object.keys(m.store)])];
+  const grid = el('div', { class: 'store-grid' });
+  for (const k of shown) {
+    const c = el('div', { class: 'store-item', 'data-store': k });
+    c.append(el('span', { class: 'em' }, ITEMS[k].emoji), el('span', {}, ITEMS[k].name), el('b', { 'data-live': `st-${k}` }));
+    grid.append(c);
+  }
+  if (!shown.length) grid.append(el('p', { class: 'save-note' }, '아직 비어 있어.'));
+  body.append(grid);
+  body.append(el('p', { class: 'save-note small' }, '창고 재료는 마을 발전에만 써. 실험실 서랍 재료는 언제나 마음껏 쓸 수 있어!'));
+
+  body.append(el('h3', {}, '🏘️ 마을 발전'));
+  const next = VILLAGE_LEVELS[m.village + 1];
+  const vil = el('div', { class: 'village-box' });
+  vil.append(el('div', { class: 'vil-now' }, `지금: ${lv.emoji} ${lv.name} (${m.village + 1}/${VILLAGE_LEVELS.length}단계)` + (lv.speed ? ` · 캐는 속도 +${Math.round(lv.speed * 100)}%` : '')));
+  if (next) {
+    const gains = [];
+    if (next.slots > lv.slots) gains.push(`광부 ${next.slots}명`);
+    if (next.cap > lv.cap) gains.push(`창고 ${next.cap}개`);
+    if (next.speed > lv.speed) gains.push(`속도 +${Math.round(next.speed * 100)}%`);
+    vil.append(el('div', { class: 'vil-next' }, `다음: ${next.emoji} ${next.name} → ${gains.join(' · ')}`));
+    const costs = el('div', { class: 'costs' });
+    for (const [k, n] of Object.entries(next.cost)) {
+      const have = m.store[k] || 0;
+      costs.append(el('span', { class: 'cost' + (have >= n ? ' ok' : ''), 'data-cost': k }, `${ITEMS[k].emoji}${ITEMS[k].name} ${Math.min(have, n)}/${n}`));
+    }
+    vil.append(costs);
+    const up = el('button', { id: 'village-up', disabled: canUpgradeVillage(m) ? null : '' }, `${next.emoji} ${next.name} 짓기`);
+    up.addEventListener('click', () => mineAction(() => {
+      const ok = upgradeVillage(state.mine);
+      if (ok) { fanfare(); queueCard({ plain: true, emoji: next.emoji, tag: '🏘️ 마을이 커졌어!', name: next.name + ' 완성!', why: '광부들이 신났어: ' + gains.join(', ') + '!' }); }
+      return ok;
+    }));
+    vil.append(up);
+    if (!raws.some(r => next.cost[r] !== undefined) && Object.keys(next.cost).some(k => !raws.includes(k)))
+      vil.append(el('p', { class: 'save-note small' }, '필요한 재료 중 아직 광부가 못 캐는 것이 있어. 실험실에서 그 재료로 직접 발명해 봐!'));
+  } else vil.append(el('div', { class: 'vil-next' }, '🏆 마을을 끝까지 발전시켰어!'));
+  body.append(vil);
+  updateMineLive(body);
+}
+// 1초마다: 보이는 화면에서만 일을 계산한다 (숨은 탭은 돌아왔을 때 한 번에 정산)
+setInterval(() => {
+  if (document.hidden) return;
+  const r = settleNow();
+  onlineNews(r);
+  renderMineBadge();
+  if (panelKind === 'mine' && !$('#panel').hidden) refreshMine();
+}, 1000);
+function leavePage() { if (!state.mine.miners.length) return; settleMine(state.mine, Date.now()); saveState(state); }
+function comeBack() {
+  syncMineFromStorage();
+  const r = settleNow({ report: true });
+  showReturnCard(r);
+  renderMineBadge();
+  if (panelKind === 'mine' && !$('#panel').hidden) refreshMine(true);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) leavePage(); else comeBack(); });
+window.addEventListener('pagehide', leavePage);
+window.addEventListener('pageshow', e => { if (e.persisted) comeBack(); }); // 뒤로 가기 캐시에서 돌아옴
+window.addEventListener('storage', e => {
+  if (e.key === null) { onOtherTabReset(); return; } // 저장소 전체를 비움
+  if (e.key !== SAVE_KEY) return;
+  if (e.newValue === null) { onOtherTabReset(); return; }
+  syncMineFromStorage(); renderMineBadge();
+});
 /*INIT_MORE*/
-const FIRST_RUN = (() => { try { return !localStorage.getItem(SAVE_KEY); } catch (e) { return false; } })();
+const FIRST_RUN = (() => { try { return !localStorage.getItem(SAVE_KEY) || !!state.needMode; } catch (e) { return false; } })();
 renderDrawer();
 renderTray();
 checkEra();
@@ -1935,6 +2380,8 @@ renderMute();
 setTab(START_TAB());
 renderBench();
 if (FIRST_RUN) showModePick();
+else showReturnCard(settleNow({ report: true })); // 꺼져 있던 동안 광부가 캔 만큼 한 번만 정산
+renderMineBadge();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
