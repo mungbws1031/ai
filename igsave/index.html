@@ -25,6 +25,7 @@ button.sec{background:var(--card);color:var(--fg);border:1px solid #3a3a3c}
 .grid{display:grid;gap:12px;margin-top:12px}
 .item{background:var(--card);border-radius:14px;overflow:hidden}
 .item img,.item video{display:block;width:100%;max-height:70vh;object-fit:contain;background:#000}
+.txt{white-space:pre-wrap;word-break:break-word;padding:14px 12px;font-size:16px;line-height:1.55;user-select:text;-webkit-user-select:text}
 .item .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;color:var(--mut);font-size:14px}
 </style>
 </head>
@@ -50,6 +51,7 @@ const ERR = {
   unknown: "가져오는 중 알 수 없는 오류가 났어요. 링크를 확인하거나 잠시 뒤 다시 해보세요."
 };
 let items = [];
+let postText = "";
 
 function setMsg(t, ok){ const m=$("msg"); m.textContent=t||""; m.className=ok?"ok":""; }
 function extOf(it){ return it.type==="video" ? "mp4" : "jpg"; }
@@ -80,8 +82,22 @@ async function saveOne(it,i,noShare){
   setTimeout(()=>URL.revokeObjectURL(a.href), 10000);
 }
 
+async function copyText(btn){
+  try{ await navigator.clipboard.writeText(postText); btn.textContent="복사됨"; }
+  catch(e){ const r=document.createRange(); r.selectNodeContents(btn.closest(".item").querySelector(".txt")); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); btn.textContent="선택됨 — 길게 눌러 복사"; }
+  setTimeout(()=>{ btn.textContent="텍스트 복사"; },2500);
+}
+
 function render(){
   const list=$("list"); list.textContent="";
+  if(postText){
+    const card=document.createElement("div"); card.className="item";
+    const body=document.createElement("div"); body.className="txt"; body.textContent=postText;
+    const bar=document.createElement("div"); bar.className="bar";
+    const label=document.createElement("span"); label.textContent="게시물 글";
+    const btn=document.createElement("button"); btn.textContent="텍스트 복사"; btn.onclick=()=>copyText(btn);
+    bar.append(label,btn); card.append(body,bar); list.append(card);
+  }
   items.forEach((it,i)=>{
     const card=document.createElement("div"); card.className="item";
     const media=document.createElement(it.type==="video"?"video":"img");
@@ -97,12 +113,16 @@ function render(){
 
 async function run(url){
   url=(url||"").trim(); if(!url) return;
-  $("go").disabled=true; setMsg("가져오는 중…",true); items=[]; render();
+  $("go").disabled=true; setMsg("가져오는 중…",true); items=[]; postText=""; render();
   try{
     const res = await fetch("api/resolve?url="+encodeURIComponent(url));
     const data = await res.json();
     if(!data.ok){ setMsg(ERR[data.error]||"알 수 없는 오류가 났어요."); }
-    else { items=data.items; setMsg(items.length+"개를 찾았어요.",true); render(); }
+    else {
+      items=data.items; postText=data.text||"";
+      const parts=[]; if(postText) parts.push("글"); if(items.length) parts.push("사진·영상 "+items.length+"개");
+      setMsg(parts.join(" + ")+"을(를) 찾았어요.",true); render();
+    }
   }catch(e){ setMsg("서버에 연결하지 못했어요."); }
   $("go").disabled=false;
 }

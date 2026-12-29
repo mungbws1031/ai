@@ -41,3 +41,12 @@ def test_media_host_allows_cdn_suffix_only():
 def test_media_host_rejects_non_default_port():
     assert not is_allowed_media_host("https://scontent.cdninstagram.com:22/x")
     assert is_allowed_media_host("https://scontent.cdninstagram.com:443/x")
+
+
+def test_is_threads_url_only_for_threads_hosts():
+    from _validate import is_threads_url
+
+    assert is_threads_url("https://www.threads.net/@u/post/X")
+    assert is_threads_url("https://threads.com/@u/post/X")
+    assert not is_threads_url("https://www.instagram.com/p/X/")
+    assert not is_threads_url("https://threads.net.evil.com/@u/post/X")

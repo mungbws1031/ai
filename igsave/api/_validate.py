@@ -6,6 +6,7 @@ POST_HOSTS = {
     "threads.net", "www.threads.net",
     "threads.com", "www.threads.com",
 }
+THREADS_HOSTS = {"threads.net", "www.threads.net", "threads.com", "www.threads.com"}
 MEDIA_HOST_SUFFIXES = ("cdninstagram.com", "fbcdn.net")
 
 
@@ -34,3 +35,9 @@ def is_allowed_media_host(url):
     if parsed.scheme != "https" or port not in (None, 443):
         return False
     return any(host == s or host.endswith("." + s) for s in MEDIA_HOST_SUFFIXES)
+
+
+def is_threads_url(url):
+    """True for a validated post URL that lives on Threads."""
+    clean = validate_post_url(url)
+    return clean is not None and (urlparse(clean).hostname or "") in THREADS_HOSTS

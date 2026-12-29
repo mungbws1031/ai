@@ -75,3 +75,53 @@ def test_specific_error_beats_unknown(monkeypatch):
     monkeypatch.setattr(resolver, "_gallery_dl", lambda u: (_ for _ in ()).throw(resolver.ExtractorError("unknown")))
     monkeypatch.setattr(resolver, "_yt_dlp", lambda u: (_ for _ in ()).throw(resolver.ExtractorError("private_or_login")))
     assert resolver.resolve("https://www.instagram.com/p/ABC/")["error"] == "private_or_login"
+
+
+THREADS = "https://www.threads.net/@user/post/ABC123"
+
+
+def test_extract_text_reads_og_description_and_decodes_entities():
+    html = ('<html><head><meta property="og:description" '
+            'content="첫 줄&#10;둘째 줄 &amp; &quot;인용&quot;"></head></html>')
+    assert resolver.extract_text(html) == '첫 줄\n둘째 줄 & "인용"'
+
+
+def test_extract_text_none_when_missing_or_blank():
+    assert resolver.extract_text("<html><head></head></html>") is None
+    assert resolver.extract_text('<meta property="og:description" content="   ">') is None
+
+
+def test_threads_text_only_post_is_ok_with_empty_items(monkeypatch):
+    _patch(monkeypatch, [])
+    monkeypatch.setattr(resolver, "_fetch_text", lambda url: "글만 있는 게시물")
+    assert resolve(THREADS) == {"ok": True, "items": [], "text": "글만 있는 게시물"}
+
+
+def test_threads_returns_media_and_text_together(monkeypatch):
+    _patch(monkeypatch, [{"type": "image", "url": CDN + "1.jpg", "thumb": None}])
+    monkeypatch.setattr(resolver, "_fetch_text", lambda url: "캡션")
+    out = resolve(THREADS)
+    assert out["ok"] is True and out["text"] == "캡션" and len(out["items"]) == 1
+
+
+def test_threads_extractor_failure_still_returns_text(monkeypatch):
+    _patch(monkeypatch, error="not_found")
+    monkeypatch.setattr(resolver, "_fetch_text", lambda url: "글")
+    assert resolve(THREADS) == {"ok": True, "items": [], "text": "글"}
+
+
+def test_threads_without_media_or_text_is_not_found(monkeypatch):
+    _patch(monkeypatch, [])
+    monkeypatch.setattr(resolver, "_fetch_text", lambda url: None)
+    assert resolve(THREADS) == {"ok": False, "error": "not_found"}
+
+
+def test_instagram_url_never_fetches_text(monkeypatch):
+    _patch(monkeypatch, [{"type": "image", "url": CDN + "1.jpg", "thumb": None}])
+
+    def boom(url):
+        raise AssertionError("text fetch is Threads-only")
+
+    monkeypatch.setattr(resolver, "_fetch_text", boom)
+    out = resolve("https://www.instagram.com/p/ABC/")
+    assert out["ok"] is True and "text" not in out
