@@ -52,6 +52,13 @@ function match(r,have){
   for(const[w,k]of sets)if(k?k.some(x=>extra.has(x)):r.ing.join(' ').includes(w))hit.add(w);
   return{r,hit:[...hit],miss,check};
 }
+/* 받침이 있으면 '이', 없으면 '가' */
+const ga=s=>{const c=s.charCodeAt(s.length-1)-44032;return c>=0&&c<11172&&c%28?'이':'가';};
+/* 더 있어야 할 재료와 종류를 확인할 재료를 한 문장으로. 둘 다 있으면 어느 하나만이라고 읽히지 않게 */
+function lack(miss=[],check=[]){const m=miss.join(', '),c=check.join(', ');
+  if(miss.length&&check.length)return`${m}${ga(m)} 더 있어야 하고, ${c}인지도 확인해요.`;
+  if(miss.length)return`${m}만 더 있으면 돼요.`;
+  return check.length?`${c}인지 확인해요.`:'';}
 /* 찾기: 가게를 가리지 않고 한 번에. 요리 이름으로도 찾는다 */
 function search(list,q,chosen=[]){
   const have=[...new Set([...chosen,...words(q)])],text=String(q).trim();
@@ -82,6 +89,6 @@ function choose(list,{who='two',max=0,have=[]}={},n=1,seen=new Set(),rnd=Math.ra
   for(const{x}of bag.slice(0,n)){seen.add(x.r.id);out.push(x);}
   return{list:out,loose,count:c.length};
 }
-return{of,match,search,choose,mins,spicy,known,words};
+return{of,match,search,choose,mins,spicy,known,words,lack};
 })();
 if(typeof module!=='undefined')module.exports=Pick;

@@ -179,6 +179,22 @@ test("'고기'라고만 쓰면 돼지고기 요리는 '바로 만들 수 있어�
     if (check.length) assert.ok(Pick.of(r).need.some(n => n.includes(check[0])), r.name);
 });
 
+test("재료가 부족하고 종류도 확인해야 하면 '골라줘'와 찾기 둘 다 두 가지를 함께 알려 준다", () => {
+  const Pick = require("../alley/pick.js"), R = new Function(fs.readFileSync(path.join(ROOT, "alley/recipes.js"), "utf8") + ";return ALLEY_RECIPES")();
+  const jj = R.find(r => r.id === "n-gm-kimchijjigae"), m = Pick.match(jj, ["고기", "김치", "두부", "대파"]);
+  assert.deepStrictEqual([[...m.miss], [...m.check]], [["양파"], ["돼지고기"]]);
+  const t = Pick.lack(m.miss, m.check);
+  assert.ok(t.includes("양파") && t.includes("돼지고기인지"), t);
+  assert.ok(!t.includes("양파만"), "하나만 있으면 된다고 읽히면 안 된다: " + t);
+  assert.strictEqual(Pick.lack(["양파"], []), "양파만 더 있으면 돼요.");
+  assert.strictEqual(Pick.lack([], ["돼지고기"]), "돼지고기인지 확인해요.");
+  assert.strictEqual(Pick.lack(["대파"], ["식빵"]), "대파가 더 있어야 하고, 식빵인지도 확인해요.");
+  assert.strictEqual(Pick.lack([], []), "");
+  const html = fs.readFileSync(path.join(ROOT, "alley/index.html"), "utf8");
+  assert.match(html.match(/const LACK=[^\n]*/)[0], /Pick\.lack\(/, "찾기 카드가 같은 문장을 쓴다");
+  assert.match(html.match(/function why\([\s\S]*?\n/)[0] + html.split(/function why\(/)[1].split("\n")[1], /Pick\.lack\(/, "골라줘가 같은 문장을 쓴다");
+});
+
 test("간판, 아래 가게 버튼, 들어간 가게가 늘 같은 곳을 가리킨다", () => withTown(async ({ page, town, walk }) => {
   const f = page.frames().find(x => x.url().endsWith("/alley/index.html"));
   await f.waitForFunction(() => window.__t);
