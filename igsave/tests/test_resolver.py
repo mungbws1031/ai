@@ -125,3 +125,46 @@ def test_instagram_url_never_fetches_text(monkeypatch):
     monkeypatch.setattr(resolver, "_fetch_text", boom)
     out = resolve("https://www.instagram.com/p/ABC/")
     assert out["ok"] is True and "text" not in out
+
+
+YT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+GV = "https://rr3---sn-abc.googlevideo.com/videoplayback?id=1"
+
+
+def test_youtube_skips_gallery_dl_and_returns_video(monkeypatch):
+    def boom(url):
+        raise AssertionError("gallery-dl does not handle YouTube")
+
+    monkeypatch.setattr(resolver, "_gallery_dl", boom)
+    monkeypatch.setattr(resolver, "_yt_dlp", lambda url: [{"type": "video", "url": GV, "thumb": "https://i.ytimg.com/vi/x/hq.jpg"}])
+    out = resolve(YT)
+    assert out["ok"] is True and out["items"][0]["type"] == "video"
+    assert "text" not in out
+
+
+def test_youtube_never_fetches_page_text(monkeypatch):
+    monkeypatch.setattr(resolver, "_yt_dlp", lambda url: [{"type": "video", "url": GV, "thumb": None}])
+
+    def boom(url):
+        raise AssertionError("text fetch is Threads-only")
+
+    monkeypatch.setattr(resolver, "_fetch_text", boom)
+    assert resolve(YT)["ok"] is True
+
+
+def test_youtube_bot_check_maps_to_blocked(monkeypatch):
+    def fail(url):
+        raise ExtractorError(resolver.classify_error("Sign in to confirm you're not a bot"))
+
+    monkeypatch.setattr(resolver, "_yt_dlp", fail)
+    assert resolve(YT) == {"ok": False, "error": "blocked"}
+
+
+def test_classify_bot_check_is_blocked_not_login():
+    assert resolver.classify_error("Sign in to confirm you’re not a bot") == "blocked"
+    assert resolver.classify_error("Sign in to confirm your age") == "private_or_login"
+
+
+def test_youtube_format_selector_is_single_file_https():
+    sel = resolver.YT_FORMAT
+    assert "protocol=https" in sel and "ext=mp4" in sel

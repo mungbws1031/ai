@@ -6,9 +6,11 @@ import urllib.error
 import urllib.request
 from html.parser import HTMLParser
 
-from _validate import is_allowed_media_host, is_threads_url, validate_post_url
+from _validate import is_allowed_media_host, is_threads_url, is_youtube_url, validate_post_url
 
 TIMEOUT_SEC = 12  # two extractors in sequence must fit Vercel maxDuration (30s)
+# One file with audio+video over plain https (no DASH/HLS pieces to stitch) so it can be proxied as-is.
+YT_FORMAT = "best[ext=mp4][protocol=https]/best[protocol=https]"
 VIDEO_EXT = (".mp4", ".mov", ".webm", ".m4v")
 
 
@@ -18,7 +20,9 @@ class ExtractorError(Exception):
 
 def classify_error(message):
     m = (message or "").lower()
-    if "login" in m or "private" in m or "401" in m or "authentication" in m or "cookies" in m:
+    if "not a bot" in m:  # YouTube's cloud-IP bot check; mentions cookies but is a block, not a private video
+        return "blocked"
+    if "login" in m or "private" in m or "401" in m or "authentication" in m or "cookies" in m or "sign in" in m:
         return "private_or_login"
     if "429" in m or "too many" in m or "rate limit" in m or "403" in m or "challenge" in m or "proxy" in m:
         return "blocked"
@@ -55,7 +59,8 @@ def _yt_dlp(url):
     import yt_dlp
 
     try:
-        with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, "socket_timeout": TIMEOUT_SEC}) as ydl:
+        opts = {"quiet": True, "skip_download": True, "socket_timeout": TIMEOUT_SEC, "noplaylist": True, "format": YT_FORMAT}
+        with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as exc:  # yt-dlp raises many types
         raise ExtractorError(classify_error(str(exc)))
@@ -68,6 +73,8 @@ def _yt_dlp(url):
 
 def _run_extractors(url):
     """Try gallery-dl first (photos/carousels/threads), then yt-dlp (reels)."""
+    if is_youtube_url(url):
+        return _yt_dlp(url)  # gallery-dl has no YouTube support
     last = None
     try:
         items = _gallery_dl(url)

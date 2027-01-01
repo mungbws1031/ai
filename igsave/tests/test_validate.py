@@ -50,3 +50,28 @@ def test_is_threads_url_only_for_threads_hosts():
     assert is_threads_url("https://threads.com/@u/post/X")
     assert not is_threads_url("https://www.instagram.com/p/X/")
     assert not is_threads_url("https://threads.net.evil.com/@u/post/X")
+
+
+def test_youtube_post_urls_are_accepted():
+    from _validate import validate_post_url
+
+    for u in ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ",
+              "https://m.youtube.com/watch?v=x", "https://www.youtube.com/shorts/abc"):
+        assert validate_post_url(u) == u
+    assert validate_post_url("https://youtube.com.evil.com/watch?v=x") is None
+    assert validate_post_url("http://www.youtube.com/watch?v=x") is None
+
+
+def test_googlevideo_cdn_allowed_but_lookalike_not():
+    from _validate import is_allowed_media_host
+
+    assert is_allowed_media_host("https://rr3---sn-abc.googlevideo.com/videoplayback?x=1")
+    assert is_allowed_media_host("https://i.ytimg.com/vi/x/hq.jpg")
+    assert not is_allowed_media_host("https://googlevideo.com.evil.com/videoplayback")
+
+
+def test_is_youtube_url():
+    from _validate import is_youtube_url
+
+    assert is_youtube_url("https://youtu.be/abc")
+    assert not is_youtube_url("https://www.instagram.com/p/X/")

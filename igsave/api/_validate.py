@@ -1,13 +1,15 @@
-"""URL validation: only Instagram/Threads post links in, only their CDNs out."""
+"""URL validation: only Instagram/Threads/YouTube post links in, only their CDNs out."""
 from urllib.parse import urlparse
 
 POST_HOSTS = {
     "instagram.com", "www.instagram.com",
     "threads.net", "www.threads.net",
     "threads.com", "www.threads.com",
+    "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
 }
+YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
 THREADS_HOSTS = {"threads.net", "www.threads.net", "threads.com", "www.threads.com"}
-MEDIA_HOST_SUFFIXES = ("cdninstagram.com", "fbcdn.net")
+MEDIA_HOST_SUFFIXES = ("cdninstagram.com", "fbcdn.net", "googlevideo.com", "ytimg.com")
 
 
 def validate_post_url(url):
@@ -41,3 +43,9 @@ def is_threads_url(url):
     """True for a validated post URL that lives on Threads."""
     clean = validate_post_url(url)
     return clean is not None and (urlparse(clean).hostname or "") in THREADS_HOSTS
+
+
+def is_youtube_url(url):
+    """True for a validated post URL that lives on YouTube."""
+    clean = validate_post_url(url)
+    return clean is not None and (urlparse(clean).hostname or "") in YOUTUBE_HOSTS
