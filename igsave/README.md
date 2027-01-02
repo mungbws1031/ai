@@ -23,6 +23,9 @@
 2. 폰(같은 와이파이)에서 `http://PC의IP:8000` (PC IP는 `ipconfig`). 방화벽 창이 뜨면 "개인 네트워크" 허용.
 3. 밖에서 쓰려면 PC와 폰에 Tailscale 설치 후 Tailscale 주소로 접속.
 
+### https로 쓰기 (Tailscale Serve)
+PWA 설치·공유 시트는 https에서만 동작해요. 한 번만 설정: Tailscale 관리 콘솔(login.tailscale.com/admin/dns)에서 **MagicDNS**와 **HTTPS Certificates**를 켜세요. 이후 `start-windows-https.bat`을 실행하면 `tailscale serve --bg 8000`으로 `https://PC이름.tailnet.ts.net` 주소가 생깁니다(내 Tailscale 기기끼리만 접속, 인터넷 공개 아님). 끄려면 `tailscale serve reset`.
+
 ## 구조
 - `index.html`, `manifest.webmanifest`, `sw.js`, `icon.svg`: 폰용 PWA
 - `api/resolve.py`: 링크 → 미디어 목록 (gallery-dl, 실패 시 yt-dlp)
