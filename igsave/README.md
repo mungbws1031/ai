@@ -26,6 +26,9 @@
 ### https로 쓰기 (Tailscale Serve)
 PWA 설치·공유 시트는 https에서만 동작해요. 한 번만 설정: Tailscale 관리 콘솔(login.tailscale.com/admin/dns)에서 **MagicDNS**와 **HTTPS Certificates**를 켜세요. 이후 `start-windows-https.bat`을 실행하면 `tailscale serve --bg 8000`으로 `https://PC이름.tailnet.ts.net` 주소가 생깁니다(내 Tailscale 기기끼리만 접속, 인터넷 공개 아님). 끄려면 `tailscale serve reset`.
 
+### 윈도우 시작 시 자동 실행
+`install-autostart-windows.bat` 더블클릭 → 시작 프로그램에 바로가기가 생겨 로그인 후 25초 뒤(네트워크·Tailscale 준비 대기) 최소화 창으로 서버가 켜져요. 해제는 `remove-autostart-windows.bat`. 전원 설정에서 절전 안 함으로 두세요.
+
 ## 구조
 - `index.html`, `manifest.webmanifest`, `sw.js`, `icon.svg`: 폰용 PWA
 - `api/resolve.py`: 링크 → 미디어 목록 (gallery-dl, 실패 시 yt-dlp)
