@@ -18,6 +18,11 @@
 - 유튜브는 클라우드 IP에 "봇이 아닌지 확인" 차단을 자주 걸어서 Vercel에서는 실패할 수 있어요(차단 메시지가 뜹니다). 영상 주소가 요청 IP에 묶여 있어 다운로드도 실패할 수 있으니, 안정적으로 쓰려면 집 PC의 `python server.py`를 쓰세요.
 - Vercel의 4.5MB 응답 제한 때문에 유튜브 영상은 대부분 Vercel에서 받을 수 없습니다.
 
+## Windows 집 PC에서 실행
+1. Python 3.10+ 설치(설치 시 "Add Python to PATH" 체크) 후 이 폴더에서 `start-windows.bat` 더블클릭. (처음 실행 땐 패키지를 설치하고, 이후엔 yt-dlp도 자동 업데이트)
+2. 폰(같은 와이파이)에서 `http://PC의IP:8000` (PC IP는 `ipconfig`). 방화벽 창이 뜨면 "개인 네트워크" 허용.
+3. 밖에서 쓰려면 PC와 폰에 Tailscale 설치 후 Tailscale 주소로 접속.
+
 ## 구조
 - `index.html`, `manifest.webmanifest`, `sw.js`, `icon.svg`: 폰용 PWA
 - `api/resolve.py`: 링크 → 미디어 목록 (gallery-dl, 실패 시 yt-dlp)
